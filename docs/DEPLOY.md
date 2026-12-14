@@ -7,17 +7,26 @@ Never put database credentials or API keys in Git or a `VITE_` variable.
 
 Decisions ([launch.md](decisions/launch.md#5-hosting-api-proxy-cost-and-pre-launch-mode)):
 
-- **API proxied through Vercel (Option A), chosen 2026-10-25; custom domain (Option B) decided
-  before launch.** The browser only talks to the app's own origin. `frontend/proxy.ts` (Vercel
+- **API proxied through Vercel (Option A), chosen 2026-10-25. No custom domain (Option B not
+  taken, 2026-12-14):** production runs on `binhopper.vercel.app`. The browser only talks to the app's own origin. `frontend/proxy.ts` (Vercel
   Routing Middleware, registered in `frontend/vercel.json` for `/api/:path*`) forwards each `/api`
   request to that environment's Railway API, so sign-in cookies (#38) stay first-party. The
   frontend always calls plain `/api`: Vite proxies it locally, and Vercel proxies it when deployed.
 - **Binhopper stays free for users; no paid tiers.**
 
-## 0. Pre-launch hosting mode (until v1 ships)
+## 0. Hosting mode
 
-Decided 2026-10-27. Keep costs near zero while the MVP is unfinished. Sections 1–3 describe the
-full setup; until launch, apply only the staging parts:
+**Live since 2026-12-14 (v1 soft launch, #214; sign-off #199).** Production is the Vercel
+project's production domain `https://binhopper.vercel.app` and a Railway `production` environment
+with services `binhopper` (the API, `binhopper-production.up.railway.app`) and `MySQL-production`.
+Owner decisions for the soft launch: production sleeps like staging; Railway stays on **Hobby**, so
+there are **no automated volume backups** (they need Pro; take a manual dump, see
+[Manual database backup](#manual-database-backup)); **no custom domain**, so email sign-up only reaches
+the Resend account owner and Google sign-in stays in Testing mode (listed test users). The `worker`
+and the Discogs import stay off in production until stock should sync (#215).
+
+The pre-launch mode below (decided 2026-10-27) kept costs near zero until v1 shipped. It is kept as
+the record of how staging is set up; its Ignored Build Step was removed at launch.
 
 - **Railway:** first set a **usage limit** in the workspace's billing settings. Then create
   **only** the `staging` environment, watching the `staging` branch. Don't create a production
@@ -28,7 +37,8 @@ full setup; until launch, apply only the staging parts:
   wait up to 20 seconds for it (`wait_for_server_on_connect`, #132). The logs show
   "Database not ready … retrying" meanwhile; the first request after idle is just slower.
 - **Vercel:** Production Branch stays `main`, but hold back production builds under
-  Settings → Git → **Ignored Build Step**, so that only the `staging` branch builds:
+  Settings → **Build and Deployment** → **Ignored Build Step** (moved from Settings → Git), so that
+  only the `staging` branch builds:
 
   ```bash
   if [ "$VERCEL_GIT_COMMIT_REF" = "staging" ]; then exit 1; else exit 0; fi
@@ -71,7 +81,7 @@ is set up (#119). Until then, enter the settings below by hand and keep this tab
    | Pre-deploy Command | `alembic upgrade head && python -m scripts.seed_sample` | `alembic upgrade head` **only** |
    | Healthcheck Path | `/api/health` | `/api/health` |
    | Restart Policy | On Failure | On Failure |
-   | Serverless (app sleeping) | on | decide at launch (#119) |
+   | Serverless (app sleeping) | on | on (soft launch, #119) |
    | Public domain | generated (step 4) | generated (step 4) |
 
    The sample seed is fictional and safe to repeat. Production must never run sample or test seeds.
@@ -92,8 +102,22 @@ is set up (#119). Until then, enter the settings below by hand and keep this tab
    Railway's edge connects from changing private IPs; don't change it unless you know the peers.
    Set the API's **`ORIGIN_SECRET`** as described in [Origin secret](#origin-secret-only-the-vercel-proxy-reaches-the-api),
    so direct calls to the Railway URL can't fake those headers.
-6. Enable MySQL volume backups in each environment; take a manual backup before schema
-   changes and rehearse restore on staging. Check backup availability/retention in your plan.
+6. **Backups:** volume backups (manual, scheduled and restore) need **Railway Pro**; on Hobby the
+   Backups tab only lists existing ones. Binhopper stays on Hobby for now (owner, 2026-12-14), so
+   take a [manual database backup](#manual-database-backup) before schema changes and data loads.
+
+**Service names are project-wide.** A service exists once per project, with an instance in each
+environment, so a new production MySQL can't also be called `MySQL`. Railway adds a random suffix
+(`MySQL-ISse`); rename it (production uses `MySQL-production`) and set `DATABASE_URL` with
+**Add Reference** on that service, never by typing `${{MySQL…}}`, which would name staging's
+service. Renaming doesn't change the private host (production's is still `mysql-isse.railway.internal`);
+the reference keeps up. Pending changes (names, images, variables, proxies) only take effect after
+**Apply changes / Deploy** on the canvas.
+
+**MySQL version:** Railway's MySQL template now starts `mysql:9`, but CI and staging run MySQL 8.4.
+Set the image to `mysql:8` (Settings → Source) before the database holds data. MySQL can't
+downgrade a data folder ("Cannot downgrade from 90704 to 80413"), so if 9 already started, wipe
+the empty volume (volume → Settings → Wipe Volume) and let 8 start fresh.
 
 Railway supplies `PORT` and `RAILWAY_GIT_COMMIT_SHA`. Do not hardcode them. The health
 response is `status` plus `commit`; it reports process health, not database readiness.
@@ -115,7 +139,10 @@ old deployment reuses its old code/SHA and won't satisfy the check when backend 
    build: `npm run build`; output: `dist`; Node: 24.x.
 2. Set Production Branch to `main` in project Git settings. The `staging` branch is a
    Preview deployment; do not make staging the production branch. Pre-launch, add the
-   Ignored Build Step from section 0.
+   Ignored Build Step from section 0 (removed at launch). The production domain is listed under
+   Settings → Domains (`binhopper.vercel.app`, marked Production) even before the first production
+   build. After adding a variable, Vercel offers **Redeploy**: dismiss it while there's no working
+   production deployment, because the next build from `main` picks the variables up.
 3. Add the server-side variable `API_ORIGIN` (not a `VITE_` variable, so it never reaches the
    browser bundle) for **Preview → specific branch `staging`**, set to the staging Railway API
    origin. At launch, add it for **Production** with the production Railway API origin. Do not
@@ -155,7 +182,9 @@ proxies `/api` to `http://127.0.0.1:8000` (vite.config.ts), and no proxy middlew
 ## 3. GitHub environment variables and gates
 
 Under Settings → Environments, create/open `staging` and `production`. Set **Variables**
-(not repository secrets). Pre-launch, set them on `staging` only:
+(not repository secrets). Railway and Vercel also create environments such as
+"Binhopper / production" for their own deployment statuses; the workflows don't read those, so
+don't put variables there. Pre-launch, they were set on `staging` only:
 
 | Setting | staging | production (at launch) |
 | --- | --- | --- |
@@ -239,7 +268,8 @@ credentials are needed. CI uploads a Playwright report on failure; link the run 
 
 ## Going live (v1 launch)
 
-Do these in order only when v1 is done and the release sign-off says go:
+Done 2026-12-14 (#119, #199). Kept as the checklist for rebuilding production. Do these in order
+only when the release sign-off says go:
 
 1. **Railway:** create the `production` environment with its own `MySQL` and `api` service
    (section 1's production column: source branch `main`, Wait for CI, `DATABASE_URL` reference,
@@ -254,9 +284,9 @@ Do these in order only when v1 is done and the release sign-off says go:
 3. **Vercel:** remove the **Ignored Build Step** command (Settings → Git), so `main` builds production.
 4. **GitHub:** set `API_URL` and `APP_URL` on the `production` environment, so the Deploy check
    runs instead of skipping.
-5. **Shops:** load the verified shop directory into production:
-   `python -m scripts.load_shops ../data/shops/connecticut.csv` through `railway run` (see
-   [VERIFY.md](shops/VERIFY.md#staging-and-production-railway)), after a database backup.
+5. **Data:** after the first production deploy has run the migrations, follow
+   [Loading production data](#loading-production-data): a manual backup, then all US ZIP codes,
+   the verified shops and the catalog.
 6. **Promote:** use Promote → main, check CI, and merge staging → main with a merge commit.
    Approve production verification when prompted. Confirm the production API SHA directly and
    through `<app>/api/health`, frontend HTTP 200, sign-in cookies set on the app's own origin,
@@ -297,11 +327,11 @@ Git, in chat or in `VITE_` variables.
 
 | Railway `api` variable | Staging | Production (at launch) |
 | --- | --- | --- |
-| `PUBLIC_APP_URL` | `https://binhopper-git-staging-garrib11.vercel.app` | the production app URL |
+| `PUBLIC_APP_URL` | `https://binhopper-git-staging-garrib11.vercel.app` | `https://binhopper.vercel.app` |
 | `EMAIL_BACKEND` | `resend` | `resend` |
-| `RESEND_API_KEY` (secret) | a **Sending access** key | its own key |
-| `EMAIL_FROM` | `Binhopper <onboarding@resend.dev>` | `Binhopper <hello@your-domain>` |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret) | from Google Cloud | the same client, with the production redirect URI added |
+| `RESEND_API_KEY` (secret) | a **Sending access** key | its own **Sending access** key |
+| `EMAIL_FROM` | `Binhopper <onboarding@resend.dev>` | unset (the same default; no custom domain) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret) | from Google Cloud | not set yet; the same client, with `https://binhopper.vercel.app/api/auth/google/callback` added (#215) |
 
 `PUBLIC_APP_URL` builds the links in emails and Google's redirect URI, and it's the only
 `Origin` the API accepts on POSTs, so open staging at that address (not a per-deployment
@@ -354,7 +384,8 @@ monitors exist, send yourself a test alert from one of them to confirm it arrive
 
 ### Uptime monitors
 
-Production only, set up at launch (#119); staging isn't monitored. In a monitor group named
+Production only; deferred at the soft launch until real users (#215), because frequent checks keep a
+sleeping service awake. Staging isn't monitored. In a monitor group named
 **Binhopper**:
 
 | Monitor | URL | Expect | Interval |
@@ -414,11 +445,56 @@ recovery SHA rather than weakening the gate.
 reviewed forward migration compatible with the current data. An application rollback
 requires schema compatibility. Never blindly run `alembic downgrade`: review its downgrade
 code, rehearse it on a staging restore and take a backup first. For data loss or an unsafe
-migration, restore the appropriate MySQL volume backup into an isolated recovery service,
+migration, restore the appropriate MySQL volume backup (on Hobby: the latest
+[manual dump](#manual-database-backup), loaded with `mysql` through a TCP proxy) into an isolated recovery service,
 validate the data and Alembic revision, then deliberately switch the affected environment's
 DATABASE_URL reference to the recovered service. Restoring an old backup loses later writes;
 record that recovery window. Keep staging and production isolated throughout. Resume service,
 verify the API/catalog and frontend, and document the incident and corrected promotion.
+
+## Manual database backup
+
+Railway Hobby has no automated backups, so dump the database to your own machine before schema
+changes and data loads. The credential stays inside `railway run`; never print or commit it.
+
+1. In Railway → `MySQL-production` (or staging's `MySQL`) → Settings → Networking, add a **TCP Proxy**
+   on port 3306 and apply. That adds `MYSQL_PUBLIC_URL` to the service's variables.
+2. From `backend/`, with the MySQL client tools installed:
+
+   ```bash
+   mkdir -p ~/Binhopper-backups && chmod 700 ~/Binhopper-backups
+   railway run --no-local -e production -s MySQL-production python3 -I -c '
+   import os, subprocess, sys
+   from urllib.parse import urlparse, unquote
+   u = urlparse(os.environ["MYSQL_PUBLIC_URL"])
+   env = dict(os.environ, MYSQL_PWD=unquote(u.password))
+   with open(sys.argv[1], "w") as out:
+       subprocess.run(["mysqldump", "-h", u.hostname, "-P", str(u.port), "-u", unquote(u.username),
+                       "--single-transaction", "--routines", "--no-tablespaces", "--set-gtid-purged=OFF",
+                       u.path.lstrip("/")], env=env, stdout=out, check=True)
+   ' ~/Binhopper-backups/production-$(date +%Y%m%d-%H%M).sql
+   chmod 600 ~/Binhopper-backups/*.sql
+   ```
+
+3. Check the file ends with `-- Dump completed`, then remove the TCP proxy (step 1) and apply.
+   Removing it restarts MySQL; a request in that moment can fail once with "Can't connect … timed out".
+
+## Loading production data
+
+With the TCP proxy on (above) and a fresh backup taken, run each loader locally from `backend/`
+on a checkout of the deployed `main` commit, with the backend virtualenv. Each command passes the
+public URL in-process, as in [VERIFY.md](shops/VERIFY.md#staging-and-production-railway):
+
+```bash
+run() { railway run --no-local -e production -s MySQL-production .venv/bin/python -c 'import os,runpy,sys; os.environ["DATABASE_URL"]=os.environ["MYSQL_PUBLIC_URL"]; sys.argv=sys.argv[1:]; runpy.run_module("scripts."+sys.argv[0],run_name="__main__")' "$@"; }
+run load_zip_codes /path/to/2026_Gaz_zcta_national.txt   # all US ZIPs (README.md); safe to re-run
+run load_shops ../data/shops/connecticut.csv              # verified shops only
+run import_discogs_dump --sample                         # the 30-release CC0 sample; or --path for the monthly dumps
+```
+
+Never run `seed_sample` or `seed_test_data` against production. At the soft launch (2026-12-14) this
+loaded 33,791 ZIPs, 25 shops and the 30-release sample catalog, with no stock until the worker runs.
+Remove the TCP proxy afterwards.
 
 ## Provider references
 

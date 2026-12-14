@@ -40,6 +40,24 @@ test('switching Albums / Artists / Genre & year doesn’t move the page', async 
   await expect(page.getByRole('link', { name: 'Search', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
+test('#180: on desktop the title sits over the results, level with the tabs; filters stay one row on phones', async ({ page }, info) => {
+  await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: {} }));
+  await page.goto('/search');
+  await page.evaluate(() => document.fonts.ready);
+  const title = (await page.locator('h1').first().boundingBox())!;
+  const tabs = (await page.getByRole('navigation', { name: 'Search by' }).boundingBox())!;
+  const results = (await page.getByRole('region', { name: 'Search results' }).boundingBox())!;
+  if (info.project.name.startsWith('desktop')) {
+    expect(Math.abs(title.y - tabs.y)).toBeLessThan(2);
+    expect(Math.abs(title.x - results.x)).toBeLessThan(2);
+  } else {
+    expect(title.y).toBeLessThan(tabs.y);
+    const chips = await page.locator('.search-filters label').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(chips).size).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
 test('Search rules 1 and 5: genres and styles from the search box and the picker', async ({ page }) => {
   await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: {} }));
   await page.route('**/api/genres', (route) => route.fulfill({ json: { genres: [

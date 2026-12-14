@@ -77,11 +77,20 @@ export function YouPage() {
   </main>;
 }
 
+/** How long a "Saved" confirmation stays on screen. */
+const OK_MESSAGE_MS = 5000;
+
 type Save = (change: SettingsChange) => Promise<AccountSettings>;
 
 /** Saves a change right away and says so, or says why it couldn't. */
 function useSaver(save: Save) {
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  // Confirmations clear after about 5 s; errors stay until the next try (#180).
+  useEffect(() => {
+    if (message?.tone !== 'ok') return;
+    const timer = setTimeout(() => setMessage(null), OK_MESSAGE_MS);
+    return () => clearTimeout(timer);
+  }, [message]);
   const run = async (change: SettingsChange, done = 'Saved') => {
     try { await save(change); setMessage({ tone: 'ok', text: done }); return true; } catch (err) {
       setMessage({ tone: 'error', text: err instanceof ApiError && err.status < 500 ? err.message : "Couldn't save. Try again." });

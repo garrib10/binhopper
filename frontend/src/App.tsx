@@ -125,6 +125,7 @@ export function AppShell() {
       <Route path="/records/:id" element={<RecordPage />} />
       <Route path="/wishlist" element={signedIn(<WishlistPage />)} />
       <Route path="/collection" element={signedIn(<CollectionPage />)} />
+      <Route path="/collection/add" element={signedIn(<AddCopyPage />)} />
       <Route path="/collection/add/:albumId" element={signedIn(<AddCopyPage />)} />
       <Route path="/collection/:id" element={signedIn(<OwnedPage />)} />
       <Route path="/import" element={signedIn(<ImportPage />)} />

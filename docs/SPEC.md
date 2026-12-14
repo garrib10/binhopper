@@ -112,7 +112,11 @@ Each v1 feature below lists the rules the build must follow; numbered rules map 
 
 ### Collection
 
-1. Add from search, album page, wishlist hand-off, or Discogs import.
+1. **Ways to add:** from Collection, an album page, the wishlist hand-off, or a Discogs import.
+   - **Collection › Add a record** opens the add form at a "Which record?" search. It follows the same rules as Search: 2+ characters, a short pause. Picking a result fills in the cover, title and artist.
+   - **An album page's Add to collection** opens the same form with that album already chosen.
+   - **On the form,** the pencil next to the chosen record brings the search back, so a different record can be picked.
+   - Mockup: `design/mockups/AddRecord.dc.html` (#187).
 2. Each copy records pressing, media grade and sleeve grade (M, NM, VG+, VG, G+, G, P), price paid, where bought, notes. Only the pressing is required; the rest can be added or changed anytime, and copies without a condition show an "Add condition" nudge in the grid and list.
 3. Adding a pressing you already own warns "You already own this pressing" and offers "Add as 2nd copy."
 4. Views: grid or list; sort by recently added, artist A–Z, genre, year.

@@ -28,7 +28,7 @@ export function CollectionPage() {
       <h1 className="display">Collection</h1>
       <nav aria-label="Collection actions" className="collection-actions">
         <Link className="button button--secondary" to="/import">Import from Discogs</Link>
-        <Link className="button button--primary" to="/search">Add a record</Link>
+        <Link className="button button--primary" to="/collection/add">Add a record</Link>
       </nav>
     </header>
     {state.kind === 'loaded' && <dl className="collection-stats">

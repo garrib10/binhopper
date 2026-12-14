@@ -30,6 +30,7 @@ function api(routes: Record<string, Handler>) {
 function renderAt(path: string) {
   return render(<MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/collection" element={<CollectionPage />} />
+    <Route path="/collection/add" element={<AddCopyPage />} />
     <Route path="/collection/add/:albumId" element={<AddCopyPage />} />
     <Route path="/collection/:id" element={<OwnedPage />} />
   </Routes></MemoryRouter>);
@@ -157,5 +158,39 @@ describe('Rule 6 and the condition nudges', () => {
     expect(await screen.findByText('Add condition')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'List' }));
     expect(screen.getByRole('link', { name: 'Add condition: Rumours' })).toHaveAttribute('href', '/collection/5');
+  });
+});
+
+describe('Collection rule 1: Add a record searches without leaving the collection (#187)', () => {
+  const found = { ...album, format: 'LP', store_count: 0 };
+  it('Add a record → "Which record?" → pick → the form is filled in; the pencil changes the record', async () => {
+    const fetch = api({ 'GET /api/me/collection': () => ({ body: { items: [], stats: { records: 0, artists: 0, wishlist: 0, duplicates: 0 } } }),
+      'GET /api/search': () => ({ body: { albums: [found], artists: [], genres: [] } }), 'GET /api/albums/1': () => ({ body: album }) });
+    renderAt('/collection');
+    await userEvent.click(await screen.findByRole('link', { name: 'Add a record' }));
+    const field = screen.getByLabelText('Which record?');
+    expect(field).toHaveFocus();
+    await userEvent.type(field, 'R');
+    await new Promise((r) => setTimeout(r, 400));
+    expect(fetch.mock.calls.some(([url]) => String(url).startsWith('/api/search'))).toBe(false);  // 2+ characters, like Search
+    await userEvent.type(field, 'um');
+    await userEvent.click(await screen.findByRole('link', { name: /Rumours.*Fleetwood Mac · 1977 · LP/ }));
+    const searched = new URL(String(fetch.mock.calls.find(([url]) => String(url).startsWith('/api/search'))![0]), 'http://test');
+    expect([searched.searchParams.get('q'), searched.searchParams.get('type')]).toEqual(['Rum', 'albums']);
+    expect(await screen.findByRole('heading', { name: 'Add to collection' })).toBeVisible();
+    expect(screen.getByText('Rumours · Fleetwood Mac')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Which pressing?' })).toBeVisible();
+    expect(screen.getByRole('link', { name: '← Collection' })).toHaveAttribute('href', '/collection');
+    await userEvent.click(screen.getByRole('link', { name: 'Change record (now Rumours)' }));
+    expect(screen.getByLabelText('Which record?')).toHaveValue('Rum');           // the search comes back as it was
+    expect(await screen.findByRole('link', { name: /Rumours.*Fleetwood Mac/ })).toBeVisible();
+  });
+
+  it('from an album page the form opens with that album already chosen', async () => {
+    api({ 'GET /api/albums/1': () => ({ body: album }) });
+    renderAt('/collection/add/1');
+    expect(await screen.findByText('Rumours · Fleetwood Mac')).toBeVisible();
+    expect(screen.getByRole('link', { name: '← Rumours' })).toHaveAttribute('href', '/albums/1');
+    expect(screen.getByRole('link', { name: 'Change record (now Rumours)' })).toHaveAttribute('href', '/collection/add?from=collection');
   });
 });

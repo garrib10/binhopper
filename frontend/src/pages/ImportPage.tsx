@@ -51,7 +51,8 @@ export function ImportPage() {
       : <>
         <section className="import-card" aria-label="Discogs connection">
           <p>Connected to Discogs as <strong>{status.username}</strong></p>
-          <button type="button" className="text-button" disabled={running} onClick={async () => {
+          {/* Allowed during an import too: disconnecting stops it (SPEC › Discogs import rule 1). */}
+          <button type="button" className="text-button" onClick={async () => {
             try { await disconnectDiscogs(); await load(); } catch { setError("Couldn't disconnect. Try again."); }
           }}>Disconnect</button>
         </section>

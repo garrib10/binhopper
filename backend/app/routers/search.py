@@ -185,7 +185,7 @@ def search(session: Annotated[Session, Depends(get_session)], now: Annotated[dat
 
 @router.get('/browse', dependencies=[per_ip(SEARCH)])
 def browse(session: Annotated[Session, Depends(get_session)], now: Annotated[datetime, Depends(get_now)],
-           genre: Annotated[list[str], Query()] = [],
+           genre: Annotated[list[str] | None, Query()] = None,
            decade: Annotated[int | None, Query(ge=1900, le=2100)] = None,
            year: Annotated[int | None, Query(ge=1900, le=2109)] = None,
            sort: Literal['popular', 'near'] = 'popular',
@@ -194,7 +194,7 @@ def browse(session: Annotated[Session, Depends(get_session)], now: Annotated[dat
            in_stock_nearby: bool = False, limit: Annotated[int, Query(ge=1, le=100)] = 50,
            offset: Annotated[int, Query(ge=0, le=10000)] = 0):
     """Albums in any of the picked genres or styles, in a decade or year, or both (Search rule 5)."""
-    genre = list(dict.fromkeys(g.strip() for g in genre if g.strip()))
+    genre = list(dict.fromkeys(g.strip() for g in genre or [] if g.strip()))
     if len(genre) > MAX_BROWSE_GENRES or any(len(g) > 60 for g in genre):
         raise HTTPException(422, f'Pick up to {MAX_BROWSE_GENRES} genres')
     if not genre and decade is None and year is None:

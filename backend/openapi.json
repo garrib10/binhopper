@@ -1501,12 +1501,18 @@
             "name": "genre",
             "required": false,
             "schema": {
-              "default": [],
-              "items": {
-                "type": "string"
-              },
-              "title": "Genre",
-              "type": "array"
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Genre"
             }
           },
           {

@@ -56,6 +56,21 @@ Version 1 ships the core loop plus account settings; everything that depends on 
 
 Each v1 feature below lists the rules the build must follow; numbered rules map to the acceptance criteria later in this doc.
 
+### Navigation (app shell)
+
+Mockup: `design/mockups/Navigation.dc.html` (#174).
+
+1. **Main sections:** Search, Wishlist, Nearby and Collection. Each shows an icon and its label, has a target of at least 44 px, and the current section has `aria-current`. Search stays current while browsing genres and years.
+2. **Bottom bar:** shown only when the window is under 900 px wide *and* at least 480 px tall.
+3. **Sidebar:** shown everywhere else, on the left.
+   - From 1200 px it shows icons and labels. It can be collapsed to icons only, and the choice is remembered per browser.
+   - From 900 to 1199 px, and on phones turned sideways, it is always icons only.
+   - When labels are hidden, each item keeps its name for screen readers and shows it as a tooltip on hover or focus.
+4. **Header:** BINHOPPER, the search bar and You (or Sign in).
+   - Under 600 px the search bar has its own row.
+   - From 600 px all three share one row.
+   - The search bar shows on every page (owner to confirm; the alternative is the Search section only).
+
 ### Onboarding
 
 1. Four steps: location, default radius, favorite genres, then import (scanning arrives with barcode scan in v1.1). Back and Continue on every step; the last step offers "Skip for now." It runs once, right after sign-up: a new email account goes there from its confirmation link, a new Google account straight after Google. Signed-out visitors keep using the ZIP box.

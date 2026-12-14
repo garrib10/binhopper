@@ -151,6 +151,15 @@ def test_disconnecting_removes_the_tokens(client, sign_in, session):
     assert session.scalar(select(func.count()).select_from(DiscogsAccount)) == 0
 
 
+def test_disconnecting_during_an_import_stops_it(client, sign_in, session):
+    connect(client, session, sign_in())
+    assert client.post("/api/me/import/discogs", json={"collection": True, "wantlist": True}).status_code == 202
+    assert client.delete("/api/me/discogs").status_code == 204
+    status = client.get("/api/me/import/discogs").json()
+    assert status["connected"] is False
+    assert (status["job"]["status"], status["job"]["error"]) == ("failed", "Discogs was disconnected")
+
+
 # --- Starting -----------------------------------------------------------------------------
 
 def test_an_import_needs_a_connection_and_runs_one_at_a_time(client, sign_in, session):

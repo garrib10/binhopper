@@ -59,6 +59,18 @@ describe('Import from Discogs', () => {
     expect(screen.getByText('Duplicates skipped').nextSibling).toHaveTextContent('4');
   });
 
+  it('disconnects at any time, even while an import is still waiting to run', async () => {
+    const fetch = api([
+      { configured: true, connected: true, username: 'crate_digger', job: job({ status: 'queued' }) },
+      { configured: true, connected: false, username: null, job: job({ status: 'failed', error: 'Discogs was disconnected' }) },
+    ]);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Importing…' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    expect(fetch).toHaveBeenCalledWith('/api/me/discogs', expect.objectContaining({ method: 'DELETE' }));
+    expect(await screen.findByRole('link', { name: 'Connect Discogs' })).toBeVisible();
+  });
+
   it('asks for at least one list', async () => {
     api([{ configured: true, connected: true, username: 'crate_digger', job: null }]);
     renderPage();

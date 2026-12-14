@@ -25,10 +25,10 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('switching Albums / Artists / Genre & year doesn’t move the page', async ({ page }) => {
+test('switching Albums / Artists / Genre / Year doesn’t move the page', async ({ page }) => {
   await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: {} }));
   const spots: string[] = [];
-  for (const path of ['/search', '/search?type=artists', '/genres']) {
+  for (const path of ['/search', '/search?type=artists', '/genres', '/years']) {
     await page.goto(path);
     // Measure with the real fonts: the wider fallback font wraps the header and title differently.
     await page.evaluate(() => document.fonts.ready);
@@ -58,7 +58,7 @@ test('#180: on desktop the title sits over the results, level with the tabs; fil
   }
 });
 
-test('Search rules 1 and 5: genres and styles from the search box and the picker', async ({ page }) => {
+test('Search rules 1, 2 and 5: genres and styles from the search box and the picker', async ({ page }) => {
   await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: {} }));
   await page.route('**/api/genres', (route) => route.fulfill({ json: { genres: [
     { name: 'Rock', albums: 9, styles: ['Shoegaze', 'Pop Rock'] }, { name: 'Brass & Military', albums: 1, styles: [] }] } }));
@@ -68,11 +68,26 @@ test('Search rules 1 and 5: genres and styles from the search box and the picker
   await page.getByLabel('Search records', { exact: true }).fill('shoegaze');
   await page.getByRole('link', { name: 'Browse Shoegaze →' }).click();
   await expect(page.getByRole('heading', { name: 'Shoegaze', level: 1 })).toBeVisible();
-  await page.getByRole('link', { name: 'Change genre or year' }).click();
-  await expect(page.getByRole('button', { name: 'Shoegaze' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('link', { name: 'Change genres' }).click();
+  await expect(page.getByRole('button', { name: 'Remove Shoegaze' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Brass & Military' })).toBeVisible();
+  await page.getByLabel('Add a genre or style').fill('pop');
+  await page.getByRole('button', { name: 'Add Pop Rock' }).click();
+  await expect(page.getByRole('button', { name: 'Remove Pop Rock' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Show Shoegaze + Pop Rock' })).toBeVisible();
   for (const target of await page.getByRole('main').getByRole('button').all()) {
     expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   }
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('Search rule 2: Albums · Artists · Genre · Year fit a 344 px phone', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 800 });
+  await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: {} }));
+  await page.goto('/years');
+  const tabs = page.getByRole('navigation', { name: 'Search by' });
+  await expect(tabs.getByRole('link')).toHaveText(['Albums', 'Artists', 'Genre', 'Year']);
+  expect(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  for (const link of await tabs.getByRole('link').all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

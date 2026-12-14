@@ -1,8 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import type { NearbyStockResponse } from '../api';
 import { NearbyStockPage } from './NearbyStockPage';
+
+vi.mock('../catalog', () => ({ getCatalog: vi.fn().mockResolvedValue({ album_title: 'Rumours', artist_name: 'Fleetwood Mac', sellers: [] }) }));
 
 function mockApi(body: Partial<NearbyStockResponse>) {
   return vi.spyOn(globalThis, 'fetch').mockResolvedValue(
@@ -19,7 +22,7 @@ function mockError(status: number, body: unknown) {
   );
 }
 
-const page = <NearbyStockPage albumId={1} albumTitle="Rumours" artistName="Fleetwood Mac" />;
+const page = <MemoryRouter><NearbyStockPage albumId={1} albumTitle="Rumours" artistName="Fleetwood Mac" /></MemoryRouter>;
 
 describe('NearbyStockPage', () => {
   it('lists stores in the order the API returns', async () => {
@@ -27,17 +30,45 @@ describe('NearbyStockPage', () => {
       stores: [
         { listing_id: 1, store_id: 1, store_name: 'Spin Cycle Records', area: 'Chelsea', distance_mi: 3.2,
           pressing_id: 1, pressing_note: '180g reissue', price: 26, condition: 'New', quantity: 2,
-          freshness: 'current', last_updated_at: null },
+          freshness: 'current', last_updated_at: null, lat: 40.75, lng: -74, phone: null },
         { listing_id: 2, store_id: 2, store_name: 'Groove Merchant', area: null, distance_mi: 21.4,
           pressing_id: 1, pressing_note: null, price: 28, condition: 'New', quantity: 3,
-          freshness: 'out_of_date', last_updated_at: null },
+          freshness: 'out_of_date', last_updated_at: null, lat: 40.75, lng: -74, phone: null },
       ],
     });
     render(page);
     expect(await screen.findByRole('heading', { name: '2 stores have it' })).toBeInTheDocument();
     const names = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(names).toEqual(['Spin Cycle Records', 'Groove Merchant']);
-    expect(screen.getByText('May be out of date: call to confirm')).toBeInTheDocument();
+    expect(screen.getByText(/^May be out of date: stock last updated over a week ago. It may have sold. Call before you make the trip.$/)).toBeInTheDocument();
+  });
+
+  it('AC-17 lists shops without online inventory below the stock, not counted', async () => {
+    mockApi({
+      stores: [{ listing_id: 1, store_id: 1, store_name: 'Spin Cycle Records', area: 'Chelsea', distance_mi: 3.2,
+        pressing_id: 1, pressing_note: null, price: 26, condition: 'New', quantity: 2,
+        freshness: 'current', last_updated_at: null, lat: 40.75, lng: -74, phone: null }],
+      other_shops: [
+        { store_id: 5, name: 'Side B Listening Room', area: 'Hoboken, NJ', distance_mi: 1.6, phone: '(201) 555-0142', lat: 40.7, lng: -74 },
+        { store_id: 6, name: 'Crate Corner', area: null, distance_mi: 12, phone: null, lat: 40.9, lng: -74 },
+      ],
+    });
+    render(page);
+    expect(await screen.findByRole('heading', { name: '1 store has it' })).toBeInTheDocument();
+    const stock = screen.getByRole('list', { name: '1 store has it' });
+    expect(within(stock).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Spin Cycle Records']);
+    const others = screen.getByRole('list', { name: 'Other record shops nearby' });
+    expect(within(others).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Side B Listening Room', 'Crate Corner']);
+    expect(screen.getByText('No online inventory. Call to check.')).toBeInTheDocument();
+    expect(others.textContent).not.toContain('$');
+  });
+
+  it('AC-17 shows call-to-check shops even when nobody nearby has the album', async () => {
+    mockApi({ stores: [], nearest_outside_mi: 60,
+      other_shops: [{ store_id: 5, name: 'Side B Listening Room', area: null, distance_mi: 6, phone: null, lat: 40.7, lng: -74 }] });
+    render(page);
+    expect(await screen.findByRole('heading', { name: 'Nothing within 25 mi' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Other record shops nearby' })).toBeInTheDocument();
   });
 
   it('shows the empty state with the nearest copy and a wider radius', async () => {  // AC-03
@@ -60,6 +91,27 @@ describe('NearbyStockPage', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a 5-digit ZIP code');
     expect(fetchSpy.mock.calls.length).toBe(callsBefore);
+  });
+
+  it('keeps the map and shops on screen while a new radius loads', async () => {
+    const store = { listing_id: 1, store_id: 1, store_name: 'Spin Cycle Records', area: 'Chelsea', distance_mi: 3.2,
+      pressing_id: 1, pressing_note: null, price: 26, condition: 'New', quantity: 2,
+      freshness: 'current' as const, last_updated_at: null, lat: 40.75, lng: -74, phone: null };
+    let answer: (r: Response) => void = () => {};
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.startsWith('/api/listings/')) return new Promise<Response>(() => {});  // Hold or buy, fetched early
+      if (url.includes('radius=50')) return new Promise<Response>((resolve) => { answer = resolve; });
+      return Promise.resolve(new Response(JSON.stringify({ album_id: 1, zip: '10011', radius_mi: 25, stores: [store], nearest_outside_mi: null })));
+    });
+    render(page);
+    expect(await screen.findByRole('heading', { name: '1 store has it' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '50 mi' }));
+    expect(screen.getByRole('region', { name: /Map of shops/ })).toBeInTheDocument();  // not blanked
+    expect(screen.getByRole('heading', { name: 'Spin Cycle Records' })).toBeInTheDocument();
+    expect(screen.queryByText('Finding shops…')).toBeNull();
+    answer(new Response(JSON.stringify({ album_id: 1, zip: '10011', radius_mi: 50, stores: [store, { ...store, listing_id: 2, store_id: 2, store_name: 'Dead Wax Exchange' }], nearest_outside_mi: null })));
+    expect(await screen.findByRole('heading', { name: '2 stores have it' })).toBeInTheDocument();
   });
 
   describe('errors', () => {
@@ -96,6 +148,13 @@ describe('NearbyStockPage', () => {
       render(page);
       expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach Binhopper right now.");
       expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    });
+
+    it('treats the deployed proxy\'s "API not configured" 503 as unreachable', async () => {
+      mockError(503, { detail: 'API not configured' });
+      render(page);
+      expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach Binhopper right now.");
+      expect(screen.queryByText('API not configured')).not.toBeInTheDocument();
     });
 
     it('Try again fetches the stores again', async () => {

@@ -6,7 +6,8 @@ and track your collection. React web app (mobile + desktop) + Python FastAPI + M
 ## Where things are
 
 - `docs/SPEC.md`: what to build. Feature rules, data model, API endpoints, acceptance
-  criteria (AC-01 to AC-16). Follow it; if code and spec disagree, ask before changing either.
+  criteria (AC-01 to AC-21). Follow it; if code and spec disagree, ask before changing either.
+- `docs/TESTING.md`: test levels, AC-01 to AC-21 → tests map, test data, mocking rules, CI gates.
 - `design/mockups/*.dc.html`: the visual target for every screen. `design/README.md` explains
   the file format and maps each file to its spec section.
 - `frontend/src/styles/tokens.css`: all colors, fonts, radii and spacing, light + dark.
@@ -45,20 +46,27 @@ docker compose up -d                      # MySQL 8 on localhost:3306
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env
-alembic revision --autogenerate -m "initial tables"   # first time only
-alembic upgrade head
+alembic upgrade head                     # creates/updates tables from migrations/versions/
+# Changed a model? alembic revision --autogenerate -m "what changed", review it, commit it
+# Changed an API model? python -m scripts.export_openapi  (regenerates frontend/src/api-types.ts)
 python -m scripts.seed_sample            # fictional sample data
+python -m scripts.seed_test_data         # test cases: radius edges, every freshness tier (not for demos)
 # All US ZIPs: download + unzip the Census ZCTA Gazetteer file first (see README.md), then
 python -m scripts.load_zip_codes 2026_Gaz_zcta_national.txt   # safe to re-run
 uvicorn app.main:app --reload            # API on :8000, try it at /docs
 pytest                                   # backend tests (SQLite, no MySQL needed)
+# Same tests on MySQL (CI "integration" job); test DB setup in README.md › Tests
+TEST_DATABASE_URL=mysql+pymysql://binhopper:binhopper@127.0.0.1:3306/binhopper_test pytest
 
 # Frontend (from frontend/)
 npm install
 npm run dev                              # http://localhost:5173 (proxies /api to :8000)
 npm test                                 # Vitest
 npx playwright install chromium          # first time only
-npm run e2e                              # Playwright, API mocked
+npm run e2e                              # Playwright, API mocked (Chromium)
+npm run e2e:all                          # same, plus WebKit (Safari) and Firefox; first: npx playwright install webkit firefox
+npm run e2e:system                       # Playwright, real API + seeded MySQL (setup: README.md › Tests)
+npm run visual:docker                    # screenshot comparison in Docker (light + dark); visual:update accepts changes
 npm run build                            # type-check + production build
 ```
 

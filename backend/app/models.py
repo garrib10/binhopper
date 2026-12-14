@@ -1,17 +1,20 @@
 """Database tables (SPEC.md › Data model).
 
 Times are stored as naive UTC datetimes. Store locations are plain lat/lng
-columns with a composite index: the nearby search filters by a bounding box
+columns (DOUBLE: MySQL's FLOAT keeps only ~7 digits, enough to push a store
+at exactly 25.0 mi outside a 25 mi radius) with a composite index: the nearby search filters by a bounding box
 in SQL, then checks exact distance in Python (see app/geo.py).
 """
 
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
     Boolean,
+    BigInteger,
     DateTime,
-    Float,
+    Double,
     ForeignKey,
     Index,
     Integer,
@@ -20,6 +23,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -35,8 +39,13 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(40), unique=True)
     email: Mapped[str] = mapped_column(String(255), unique=True)
-    auth_provider: Mapped[str] = mapped_column(String(20), default="email")  # email | apple | google
+    auth_provider: Mapped[str] = mapped_column(String(20), default="email")  # email | google
+    # Argon2id; None for accounts that only sign in with Google.
     password_hash: Mapped[str | None] = mapped_column(String(255))
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Email sign-ups confirm their address by link before the first sign-in.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     home_zip: Mapped[str | None] = mapped_column(String(5))
     default_radius_mi: Mapped[int] = mapped_column(Integer, default=25)
     theme: Mapped[str] = mapped_column(String(10), default="system")  # light | dark | system
@@ -59,6 +68,56 @@ class UserSettings(Base):
     user: Mapped[User] = relationship(back_populates="settings")
 
 
+class UserSession(Base):
+    """A signed-in browser. Only the SHA-256 of the cookie token is stored."""
+
+    __tablename__ = "sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AuthToken(Base):
+    """Single-use emailed link: verify_email (24 h) or reset_password (1 h)."""
+
+    __tablename__ = "auth_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(20))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class OAuthState(Base):
+    """A Google sign-in in progress (state, nonce and PKCE verifier), kept 10 minutes."""
+
+    __tablename__ = "oauth_states"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    state_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    code_verifier: Mapped[str] = mapped_column(String(128))
+    nonce: Mapped[str] = mapped_column(String(64))
+    return_to: Mapped[str] = mapped_column(String(500))
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class RateLimitHit(Base):
+    """Fixed-window request counters, in the database so they survive restarts and sleep."""
+
+    __tablename__ = "rate_limit_hits"
+
+    bucket: Mapped[str] = mapped_column(String(120), primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(DateTime, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class Artist(Base):
     __tablename__ = "artists"
 
@@ -66,6 +125,9 @@ class Artist(Base):
     discogs_artist_id: Mapped[int | None] = mapped_column(Integer, unique=True)
     name: Mapped[str] = mapped_column(String(255), index=True)
     bio: Mapped[str | None] = mapped_column(Text)
+    origin: Mapped[str | None] = mapped_column(String(120))
+    image_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    api_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
     image_url: Mapped[str | None] = mapped_column(String(500))
 
 
@@ -80,6 +142,9 @@ class Album(Base):
     title: Mapped[str] = mapped_column(String(255), index=True)
     year: Mapped[int | None] = mapped_column(Integer, index=True)
     cover_url: Mapped[str | None] = mapped_column(String(500))
+    cover_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    api_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    release_type: Mapped[str] = mapped_column(String(20), default="Studio", server_default="Studio")
     # [{"position": "A1", "title": "Second Hand News"}, ...]
     tracklist: Mapped[list[dict]] = mapped_column(JSON, default=list)
     cached_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
@@ -106,7 +171,9 @@ class Pressing(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     discogs_release_id: Mapped[int | None] = mapped_column(Integer, unique=True)
     album_id: Mapped[int] = mapped_column(ForeignKey("albums.id"), index=True)
-    label: Mapped[str | None] = mapped_column(String(255))
+    api_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    exclusive_kind: Mapped[str | None] = mapped_column(String(20))
+    label: Mapped[str | None] = mapped_column(String(255), index=True)
     catalog_no: Mapped[str | None] = mapped_column(String(100))
     barcode: Mapped[str | None] = mapped_column(String(32), index=True)
     format: Mapped[str] = mapped_column(String(60), default="LP")
@@ -124,13 +191,18 @@ class Store(Base):
     name: Mapped[str] = mapped_column(String(255))
     area: Mapped[str | None] = mapped_column(String(120))  # neighborhood or town shown in lists
     address: Mapped[str | None] = mapped_column(String(255))
-    lat: Mapped[float] = mapped_column(Float)
-    lng: Mapped[float] = mapped_column(Float)
+    lat: Mapped[float] = mapped_column(Double)
+    lng: Mapped[float] = mapped_column(Double)
     phone: Mapped[str | None] = mapped_column(String(40))
     website: Mapped[str | None] = mapped_column(String(500))
     hours: Mapped[dict | None] = mapped_column(JSON)
     discogs_seller_name: Mapped[str | None] = mapped_column(String(120), unique=True)
     source: Mapped[str] = mapped_column(String(30), default="manual")  # manual | places
+    inventory_next_sync: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    shop_key: Mapped[str] = mapped_column(String(255), unique=True, default=lambda: "unmapped-" + uuid4().hex)
+    osm_id: Mapped[str | None] = mapped_column(String(40), unique=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class StockListing(Base):
@@ -145,6 +217,7 @@ class StockListing(Base):
     source: Mapped[str] = mapped_column(String(30), default="discogs")  # discogs | manual | report
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    discogs_listing_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
 
     store: Mapped[Store] = relationship()
     pressing: Mapped[Pressing] = relationship()
@@ -162,6 +235,8 @@ class StockReport(Base):
     reported_price: Mapped[float | None] = mapped_column(Numeric(8, 2))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
+    listing: Mapped["StockListing"] = relationship()
+
 
 class WishlistItem(Base):
     __tablename__ = "wishlist_items"
@@ -174,6 +249,8 @@ class WishlistItem(Base):
     max_price: Mapped[float | None] = mapped_column(Numeric(8, 2))
     min_condition: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    album: Mapped["Album"] = relationship()
 
 
 class CollectionItem(Base):
@@ -191,6 +268,54 @@ class CollectionItem(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     added_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
+    pressing: Mapped["Pressing"] = relationship()
+
+
+class DiscogsAccount(Base):
+    """A user's connected Discogs account. OAuth tokens are encrypted at rest (#44)."""
+
+    __tablename__ = "discogs_accounts"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    username: Mapped[str] = mapped_column(String(120))
+    token_enc: Mapped[str] = mapped_column(Text)
+    secret_enc: Mapped[str] = mapped_column(Text)
+    connected_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ImportJob(Base):
+    """A Discogs collection/wantlist import, run page by page by the worker."""
+
+    __tablename__ = "import_jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="queued", index=True)  # queued|running|done|failed
+    collection_page: Mapped[int | None] = mapped_column(Integer)  # next page to fetch; None = finished/not asked
+    wantlist_page: Mapped[int | None] = mapped_column(Integer)
+    added: Mapped[int] = mapped_column(Integer, default=0)
+    wishlisted: Mapped[int] = mapped_column(Integer, default=0)
+    skipped: Mapped[int] = mapped_column(Integer, default=0)
+    unmatched: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ImportPending(Base):
+    """A release not in the catalog yet: waits for the worker's catalog lookup."""
+
+    __tablename__ = "import_pending"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("import_jobs.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # collection | wantlist
+    release_id: Mapped[int] = mapped_column(Integer)
+    media_grade: Mapped[str | None] = mapped_column(String(4))
+    sleeve_grade: Mapped[str | None] = mapped_column(String(4))
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
 
 class ZipCode(Base):
     """ZIP code center points, loaded once at setup."""
@@ -198,5 +323,23 @@ class ZipCode(Base):
     __tablename__ = "zip_codes"
 
     zip: Mapped[str] = mapped_column(String(5), primary_key=True)
-    lat: Mapped[float] = mapped_column(Float)
-    lng: Mapped[float] = mapped_column(Float)
+    lat: Mapped[float] = mapped_column(Double)
+    lng: Mapped[float] = mapped_column(Double)
+
+
+class CatalogJob(Base):
+    """Durable API-gap/image refresh queue, consumed only by the separate worker."""
+    __tablename__ = "catalog_jobs"
+    __table_args__ = (UniqueConstraint("kind", "discogs_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    discogs_id: Mapped[int] = mapped_column(Integer)
+    next_fetch: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class DiscogsCall(Base):
+    """Persist reservations so a worker restart cannot reset its rolling quota."""
+    __tablename__ = "discogs_calls"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reserved_at: Mapped[datetime] = mapped_column(
+        DateTime().with_variant(MYSQL_DATETIME(fsp=6), "mysql"), index=True)

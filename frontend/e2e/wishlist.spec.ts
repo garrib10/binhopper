@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../test/fixtures';
+import { fakeApi as sharedFakeApi } from '../test/fake-api';
 
 const account = { id: 1, username: 'collector-1', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'] };
 const album = { id: 1, title: 'Rumours', artist: { id: 1, name: 'Fleetwood Mac' }, year: 1977, cover_url: null,
@@ -57,3 +58,21 @@ test('signed out, the heart sends you to sign in and back', async ({ page }) => 
   await page.getByRole('link', { name: 'Sign in to save' }).click();
   await expect(page).toHaveURL(/\/sign-in\?return_to=%2Falbums%2F1$/);
 });
+
+// #182: on small phones Find it matches Wishlist.dc.html (14 px, one line, 44 px tall) and
+// leaves the stock text room instead of squeezing it.
+for (const width of [344, 360, 412]) {
+  test(`Wishlist rule: Find it stays compact at ${width} px`, async ({ page }) => {
+    await sharedFakeApi(page);
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/wishlist');
+    const button = page.getByRole('link', { name: 'Find it: Rumours' });
+    await expect(button).toBeVisible();
+    const box = (await button.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeLessThan(50);  // one line
+    expect(await button.evaluate((el) => getComputedStyle(el).fontSize)).toBe('14px');
+    const text = (await page.locator('.wishlist-card__stock-text').first().boundingBox())!;
+    expect(text.width).toBeGreaterThan(box.width * 2);
+  });
+}

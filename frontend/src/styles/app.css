@@ -501,7 +501,9 @@ a {
 .wishlist-card__stock-text .muted { font-size: 12px; }
 .wishlist-card__in-stock { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--color-ok-text); }
 .wishlist-card__in-stock::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--color-ok); }
-.wishlist-card__stock .button { display: inline-flex; align-items: center; min-height: var(--touch-target); text-decoration: none; }
+/* Find it matches Wishlist.dc.html: 14 px label, snug padding, never wraps or squeezes the stock text (#182). */
+.wishlist-card__stock .button { display: inline-flex; flex: none; align-items: center; min-height: var(--touch-target);
+  padding: 0 var(--space-4); font-size: 14px; white-space: nowrap; text-decoration: none; }
 .wishlist-card__actions { display: flex; gap: var(--space-4); }
 .wishlist-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); align-items: end; }
 .text-field select { width: 100%; min-height: 48px; padding: 0 var(--space-3); border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 16px; }

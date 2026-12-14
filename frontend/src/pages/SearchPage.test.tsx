@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../App';
+import { resultCount } from './SearchPage';
 
 const album = { id: 1, title: 'Rumours', artist: { id: 1, name: 'Fleetwood Mac' }, year: 1977,
   format: 'LP', cover_url: null, label: 'Warner Bros.', store_count: 3, lowest_price: 26, nearest_outside_mi: null,
@@ -121,4 +122,12 @@ it('keeps Appearance out of the header: it lives in You › Settings only', () =
   setup();
   expect(screen.getByRole('banner')).not.toHaveTextContent('Match system');
   expect(screen.queryByRole('group', { name: 'Appearance' })).toBeNull();
+});
+
+describe('Result count (#180)', () => {
+  it('says "1 result" and "2 results"', () => {
+    expect(resultCount(1)).toBe('1 result');
+    expect(resultCount(0)).toBe('0 results');
+    expect(resultCount(2)).toBe('2 results');
+  });
 });

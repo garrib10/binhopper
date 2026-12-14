@@ -23,18 +23,28 @@ export function TextField({ label, hint, id, ...input }: FieldProps) {
   </div>;
 }
 
-/** A password input with a Show/Hide toggle. */
+/** The eye (or eye-slash when the password is showing) on the password toggle. */
+function EyeIcon({ slashed }: { slashed: boolean }) {
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+    {slashed && <path d="M4 4l16 16" />}
+  </svg>;
+}
+
+/** A password input with an eye toggle that shows or hides what was typed (#180). */
 export function PasswordField(props: FieldProps) {
   const [visible, setVisible] = useState(false);
   const inputId = useId();
   return <div className="text-field">
     <label htmlFor={inputId}>{props.label}</label>
-    <div className="text-field__row">
+    <div className="password-field">
       <input {...props} id={inputId} type={visible ? 'text' : 'password'}
         aria-describedby={props.hint ? `${inputId}-hint` : undefined} />
-      <button type="button" className="text-button" aria-pressed={visible}
+      <button type="button" className="password-field__toggle" aria-pressed={visible}
         aria-label={visible ? 'Hide password' : 'Show password'}
-        onClick={() => setVisible(!visible)}>{visible ? 'Hide' : 'Show'}</button>
+        onClick={() => setVisible(!visible)}><EyeIcon slashed={visible} /></button>
     </div>
     {props.hint && <p id={`${inputId}-hint`} className="text-field__hint">{props.hint}</p>}
   </div>;

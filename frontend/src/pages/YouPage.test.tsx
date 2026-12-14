@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -91,6 +91,27 @@ describe('You', () => {
     renderAt('/you/profile');
     await userEvent.click(await screen.findByRole('button', { name: 'Save username' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken');
+  });
+
+  it('clears a "Saved" confirmation after about 5 seconds, but keeps errors (#180)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let fail = false;
+      api(() => (fail ? { status: 409, body: { detail: 'That username is taken' } } : {}));
+      renderAt('/you/profile');
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(await screen.findByRole('button', { name: 'Save username' }));
+      expect(await screen.findByRole('status')).toHaveTextContent(/saved/i);
+      act(() => { vi.advanceTimersByTime(4500); });
+      expect(screen.getByRole('status')).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      fail = true;
+      await user.click(screen.getByRole('button', { name: 'Save username' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken');
+      act(() => { vi.advanceTimersByTime(6000); });
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
   });
 
   it('links the Privacy Policy and Terms of Use from You › Account (#85)', async () => {

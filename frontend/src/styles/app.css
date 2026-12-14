@@ -436,7 +436,7 @@ a {
 .stock-map .leaflet-popup-close-button { min-width: var(--touch-target); min-height: var(--touch-target); }
 .stock-map .leaflet-popup-content { margin-right: 44px; }
 .store-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
-.store-card__actions .button { display: flex; align-items: center; justify-content: center; flex: 1; text-align: center; border: 1px solid var(--color-border); text-decoration: none; background: var(--color-surface); color: var(--color-text); }
+.store-card__actions .button { display: flex; align-items: center; justify-content: center; flex: 1 1 auto; white-space: nowrap; text-align: center; border: 1px solid var(--color-border); text-decoration: none; background: var(--color-surface); color: var(--color-text); }
 .online-sellers { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px dashed var(--color-border); }
 .online-sellers ul { list-style: none; padding: 0; display: grid; gap: var(--space-2); }
 .online-sellers li a { display: flex; justify-content: space-between; align-items: center; min-height: var(--touch-target); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); font-weight: 700; text-decoration: none; }
@@ -448,9 +448,12 @@ a {
 }
 
 /* Centered under every page, whatever its layout (a wide grid or the policies' single column). */
-.app-data-credit { max-width: 760px; margin: 0 auto; padding: 0 var(--space-5) 100px; color: var(--color-text-muted); font-size: var(--text-sm); text-align: center; }
+/* A full-width rule marks the footer as the page's, not the last column's, so it reads as
+   centered under two-column layouts like You and Search (#180). */
+.app-data-credit { max-width: 1360px; margin: var(--space-6) auto 0; padding: var(--space-5) var(--space-5) 100px; border-top: 1px solid var(--color-border); color: var(--color-text-muted); font-size: var(--text-sm); text-align: center; }
+.app-data-credit > * { max-width: 720px; margin-inline: auto; }
 .app-data-credit a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
-.app-data-credit p { margin: 0 0 var(--space-2); }
+.app-data-credit p { margin: 0 auto var(--space-2); }
 .app-legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-4); }
 .auth-legal { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .auth-legal a { color: var(--color-link); }
@@ -464,8 +467,14 @@ a {
 .text-field label { font-size: var(--text-sm); font-weight: 600; }
 .text-field input { width: 100%; min-height: 48px; padding: 0 var(--space-3); border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 16px; }
 .text-field input:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
-.text-field__row { display: flex; gap: var(--space-2); align-items: center; }
-.text-field__row .text-button { padding: 0 var(--space-2); min-width: var(--touch-target); }
+/* Password eye sits inside the field's right edge (#180). */
+.password-field { position: relative; }
+.text-field .password-field input { padding-right: calc(var(--touch-target) + var(--space-1)); }
+.password-field__toggle { position: absolute; top: 50%; right: 2px; transform: translateY(-50%); display: grid; place-items: center;
+  width: var(--touch-target); height: var(--touch-target); padding: 0; border: 0; border-radius: var(--radius-md);
+  background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.password-field__toggle:hover { color: var(--color-text); }
+.password-field__toggle:focus-visible { outline: 2px solid var(--color-link); outline-offset: -4px; }
 .text-field__hint { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .button--block { display: flex; align-items: center; justify-content: center; width: 100%; text-align: center; text-decoration: none; }
 .button--secondary { background: var(--color-surface); color: var(--color-text); border: 1.5px solid var(--color-border-strong); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
@@ -514,11 +523,16 @@ a {
 .collection-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-3); }
 .collection-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .collection-actions .button { display: inline-flex; align-items: center; text-decoration: none; }
-.collection-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--space-2); margin: 0; }
+.collection-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: var(--space-2); margin: 0; }
 .collection-stats div { padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface); border: 1px solid var(--color-border); }
 .collection-stats dt { font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
 .collection-stats dd { margin: 2px 0 0; font-family: var(--font-display); font-weight: 800; font-stretch: 85%; font-size: 26px; }
 .collection-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* Phones: sort labels stay on one line ("Artist A–Z" never splits); the row scrolls if it must (#180). */
+@media (max-width: 599px) {
+  .collection-controls .segmented:not(.segmented--compact) { flex-basis: 100%; grid-auto-columns: auto; overflow-x: auto; scrollbar-width: none; }
+  .collection-controls .segmented__option { white-space: nowrap; }
+}
 .collection-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-4); }
 .collection-tile { position: relative; display: flex; flex-direction: column; gap: 4px; color: var(--color-text); text-decoration: none; }
 .collection-tile .muted { font-size: 12px; }

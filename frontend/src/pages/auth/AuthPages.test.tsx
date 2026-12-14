@@ -104,6 +104,22 @@ describe('Create account', () => {
   });
 });
 
+describe('Password eye toggle (#180)', () => {
+  it('is an icon button that says what it does and whether it is on', async () => {
+    renderAt('/create-account', <CreateAccountPage />);
+    const show = screen.getByRole('button', { name: 'Show password' });
+    expect(show).toHaveAttribute('aria-pressed', 'false');
+    expect(show).toHaveTextContent('');
+    expect(show.querySelector('svg')).not.toBeNull();
+    await userEvent.click(show);
+    const hide = screen.getByRole('button', { name: 'Hide password' });
+    expect(hide).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
+    await userEvent.click(hide);
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
+  });
+});
+
 describe('Emailed links', () => {
   it('AC-19 verifies the link once and signs in', async () => {
     window.history.replaceState(null, '', '/verify#token=tok-1');

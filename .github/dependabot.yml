@@ -46,6 +46,11 @@ updates:
     ignore:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # Playwright 1.65's Firefox crashes the page after an axe scan on screens with an
+      # aria-labelledby region (microsoft/playwright#43967, fixed in 1.66). When moving to 1.66+,
+      # bump the image in ci.yml's visual job and scripts/visual-docker.sh too.
+      - dependency-name: "@playwright/test"
+        versions: ["1.65.x"]
 
   # GitHub Actions versions used in .github/workflows/ci.yml
   - package-ecosystem: "github-actions"

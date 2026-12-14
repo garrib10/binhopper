@@ -275,13 +275,13 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 
 ## Open decisions and next steps
 
-All launch decisions are made (details and sources in `docs/decisions/launch.md`); only the custom domain and USPTO search wait until before the public launch.
+All launch decisions are made (details and sources in `docs/decisions/launch.md`). v1 went live as a soft launch on 2026-12-14 at `binhopper.vercel.app`; the owner decided against a custom domain for now (#215).
 
 **Open decisions**
 
 - [ ] Backend language: decided, Python (FastAPI) with MySQL 8
 - [x] Coverage: available US-wide; shop mapping starts in Connecticut (central ZIP 06037, Berlin) and expands region by region, New York next
-- [ ] Name: decided, Binhopper. Development stays local; hosting will use the default Vercel and Railway addresses. Pick a custom domain (binhopper.com is taken) and run a USPTO search before the public launch
+- [ ] Name: decided, Binhopper. Hosting uses the default Vercel and Railway addresses (`binhopper.vercel.app`); no custom domain for now (owner, 2026-12-14). Run a USPTO search before the public launch
 - [x] Places provider: none at launch. Shops are hand-mapped from OpenStreetMap and Foursquare Open Source Places and stored as manual; Google Places rules out non-Google maps and permanent storage
 - [x] Discogs terms: API content may not be shown more than 6 hours behind Discogs; catalog comes from the CC0 monthly dumps; shop inventory is restricted data; cover images are shown from Discogs' URLs, not re-hosted; show both required notices (see `docs/decisions/launch.md`)
 

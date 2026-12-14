@@ -97,7 +97,7 @@ After reviewing the full verified CSV and staging result, target production
 explicitly (no seed commands and no include-unverified override):
 
 ```bash
-railway run --no-local --environment production --service MySQL python -c 'import os,runpy,sys; os.environ["DATABASE_URL"]=os.environ["MYSQL_PUBLIC_URL"]; sys.argv=["load_shops","../data/shops/connecticut.csv"]; runpy.run_module("scripts.load_shops",run_name="__main__")'
+railway run --no-local --environment production --service MySQL-production python -c 'import os,runpy,sys; os.environ["DATABASE_URL"]=os.environ["MYSQL_PUBLIC_URL"]; sys.argv=["load_shops","../data/shops/connecticut.csv"]; runpy.run_module("scripts.load_shops",run_name="__main__")'
 ```
 
 Remove temporary public database access after loading if no other external

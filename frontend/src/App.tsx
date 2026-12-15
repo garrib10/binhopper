@@ -29,6 +29,7 @@ import { SightingPage } from './pages/SightingPage';
 import { WishlistProvider } from './WishlistContext';
 import { fetchSettings } from './account';
 import { loadsOnIntent, prefetch } from './pageData';
+import { MainNav, useSidebar } from './components/MainNav';
 
 export function App() { return <BrowserRouter><AuthProvider><WishlistProvider><AppShell /></WishlistProvider></AuthProvider></BrowserRouter>; }
 
@@ -100,20 +101,18 @@ const youPage = loadsOnIntent('settings', () => fetchSettings());
 
 export function AppShell() {
   const [theme, setTheme] = useState<ThemePreference>(loadThemePreference);
-  // Browse by genre and year is part of search, so "Search" stays highlighted there too.
-  const searching = /^\/(search|genres|years|browse)(\/|$)/.test(useLocation().pathname);
+  const [sidebarExpanded, setSidebarExpanded] = useSidebar();
   useEffect(() => { applyTheme(theme); saveThemePreference(theme); }, [theme]);
   return <ThemeContext.Provider value={{ theme, setTheme }}>
     <a className="skip-link" href="#content">Skip to content</a>
     <header className="app-header"><div className="shell-header">
       <Link className="app-header__brand" to="/search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></svg>Binhopper</Link>
       <SearchEntry />
-      <nav aria-label="Main" className="main-nav">
-        <Link to="/search" aria-current={searching ? 'page' : undefined}>Search</Link><NavLink to="/wishlist">Wishlist</NavLink>
-        <NavLink to="/albums/1/stores">Nearby</NavLink><NavLink to="/collection" end>Collection</NavLink>
-      </nav>
       <ProfileLink />
     </div></header>
+    <div className={`shell-layout${sidebarExpanded ? '' : ' shell-layout--collapsed'}`}>
+    <MainNav expanded={sidebarExpanded} onToggle={setSidebarExpanded} />
+    <div className="shell-main">
     <Routes>
       <Route path="/" element={<Navigate to="/search" replace />} />
       <Route path="/search" element={<SearchPage />} />
@@ -151,5 +150,6 @@ export function AppShell() {
       <p>This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</p>
       <nav aria-label="Legal" className="app-legal-links"><Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms of Use</Link></nav>
     </footer>
+    </div></div>
   </ThemeContext.Provider>;
 }

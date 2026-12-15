@@ -37,6 +37,7 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | Record.dc.html | Locate, hold, buy, add to collection | Locate, hold, buy | v1 |
 | Collection.dc.html | Collection grid | Collection | v1 |
 | Owned.dc.html | Your copy: pressing, condition, notes | Collection | v1 |
+| AddRecord.dc.html | Add a record: "Which record?" search, then the form (#187) | Collection rule 1 | v1.1 |
 | Import.dc.html | Import from Discogs | Discogs import | v1 |
 | Report.dc.html | Confirm stock + rate a shop | Nearby stock (reports) | v1 |
 | You.dc.html | Account settings, 4 tabs | Account settings | v1 |

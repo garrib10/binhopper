@@ -20,6 +20,7 @@ async function fakeApi(page: Page) {
   await page.route('**/api/me/wishlist/albums', (route) => route.fulfill({ json: { album_ids: [] } }));
   await page.route('**/api/albums/1?*', (route) => route.fulfill({ json: album }));
   await page.route('**/api/albums/1', (route) => route.fulfill({ json: album }));
+  await page.route('**/api/search?*', (route) => route.fulfill({ json: { albums: [{ ...album, format: 'LP', store_count: 0 }], artists: [], genres: [] } }));
   await page.route('**/api/me/collection**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -77,4 +78,25 @@ test('grade chips and pressing choices meet the 44 px touch target', async ({ pa
     const box = (await control.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
   }
+});
+
+test('Collection rule 1 (#187): Add a record → Which record? → pick → form; the pencil changes the record', async ({ page }) => {
+  await fakeApi(page);
+  await page.goto('/collection');
+  await page.getByRole('main').getByRole('link', { name: 'Add a record' }).click();
+  await expect(page).toHaveURL(/\/collection\/add(\?|$)/);
+  const field = page.getByLabel('Which record?');
+  await expect(field).toBeFocused();
+  await field.fill('Rumours');
+  await page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ }).click();
+  await expect(page.getByRole('heading', { name: 'Add to collection' })).toBeVisible();
+  await expect(page.getByText('Rumours · Fleetwood Mac')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Which pressing?' })).toBeVisible();
+  const pencil = page.getByRole('link', { name: 'Change record (now Rumours)' });
+  const box = (await pencil.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
+  await pencil.click();
+  await expect(page.getByLabel('Which record?')).toHaveValue('Rumours');
+  await expect(page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });

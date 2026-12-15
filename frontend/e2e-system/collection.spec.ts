@@ -97,3 +97,19 @@ test('Collection rule 6 when editing: switching a copy to the wanted pressing ta
   await page.goto('/wishlist');
   await expect(page.getByRole('heading', { name: 'Nothing on your wishlist yet' })).toBeVisible();
 });
+
+test('Collection rule 1 (#187): Add a record from Collection searches the real catalog and adds the pick', async ({ page }, testInfo) => {
+  await signUp(page, `addrec-${testInfo.project.name}`);
+  await page.goto('/collection');
+  await page.getByRole('main').getByRole('link', { name: 'Add a record' }).click();
+  await page.getByLabel('Which record?').fill('Fleetwood');
+  await page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ }).click();
+  await page.getByRole('link', { name: 'Change record (now Rumours)' }).click();     // the pencil brings the search back
+  await expect(page.getByLabel('Which record?')).toHaveValue('Fleetwood');
+  await page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ }).click();
+  await page.getByRole('button', { name: /Original press/ }).click();
+  await page.getByRole('button', { name: 'Add to collection' }).click();
+  await expect(page.getByText('In your collection', { exact: true })).toBeVisible();
+  await page.goto('/collection?view=list');
+  await expect(page.getByRole('row', { name: /Rumours/ })).toHaveCount(1);
+});

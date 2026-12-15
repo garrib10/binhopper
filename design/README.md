@@ -62,3 +62,4 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | DesktopAlbum.dc.html | Desktop: album | Album page | v1 |
 | DesktopCollection.dc.html | Desktop: collection | Collection | v1 |
 | DesktopYou.dc.html | Desktop: account settings, 5 tabs | Account settings | v1 |
+| Navigation.dc.html | Bottom bar, header and desktop sidebar (#174) | Navigation (app shell) | v1.1 |

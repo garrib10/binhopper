@@ -56,6 +56,21 @@ Version 1 ships the core loop plus account settings; everything that depends on 
 
 Each v1 feature below lists the rules the build must follow; numbered rules map to the acceptance criteria later in this doc.
 
+### Navigation (app shell)
+
+Mockup: `design/mockups/Navigation.dc.html` (#174).
+
+1. **Main sections:** Search, Wishlist, Nearby and Collection. Each shows an icon and its label, has a target of at least 44 px, and the current section has `aria-current`. Search stays current while browsing genres and years.
+2. **Bottom bar:** shown only when the window is under 900 px wide *and* at least 480 px tall.
+3. **Sidebar:** shown everywhere else, on the left.
+   - From 1200 px it shows icons and labels. It can be collapsed to icons only, and the choice is remembered per browser.
+   - From 900 to 1199 px, and on phones turned sideways, it is always icons only.
+   - When labels are hidden, each item keeps its name for screen readers and shows it as a tooltip on hover or focus.
+4. **Header:** BINHOPPER, the search bar and You (or Sign in).
+   - Under 600 px the search bar has its own row.
+   - From 600 px all three share one row.
+   - The search bar shows on every page (owner to confirm; the alternative is the Search section only).
+
 ### Onboarding
 
 1. Four steps: location, default radius, favorite genres, then import (scanning arrives with barcode scan in v1.1). Back and Continue on every step; the last step offers "Skip for now." It runs once, right after sign-up: a new email account goes there from its confirmation link, a new Google account straight after Google. Signed-out visitors keep using the ZIP box.
@@ -67,10 +82,19 @@ Each v1 feature below lists the rules the build must follow; numbered rules map 
 ### Search
 
 1. One search box matches artist, album title and label. Results appear after 2+ characters, debounced about 300 ms. When the search also names a genre or style, up to three "Browse Shoegaze →" links lead to that genre's or style's results.
-2. A switch picks Albums, Artists or Genre & year. Albums is the default.
+2. A switch picks Albums, Artists, Genre or Year. Albums is the default. All four fit on a 344 px phone.
 3. Filters: In stock nearby, LP, New, Used, Under $30. "In stock nearby" uses the user's current ZIP and radius.
 4. Each album result shows title, artist, year, format and a stock line ("3 stores within 25 mi · from $26" or "Nearest copy is 38 mi away").
-5. Genre & year: pick a genre, then an optional style, then a decade, then an optional year. The picker lists every genre in the catalog, most albums first, and each genre's most common styles. Results sort by Most popular or In stock near me.
+5. **Genre and Year** (mockup `design/mockups/Browse.dc.html`, #179):
+   - **Genre:** pick one or more genres or styles.
+     - The list shows every genre in the catalog, most albums first.
+     - The styles of the picked genres appear as extra options.
+     - **Add a genre** suggests matching genres and styles from the catalog as you type; Enter adds the first suggestion.
+     - Picked genres show as removable chips.
+   - **Year:** pick a decade, then optionally a year.
+   - Genre and Year work alone or together, and switching tabs keeps what was picked.
+   - Results show albums in *any* of the picked genres or styles, within the decade or year if one was picked. They sort by Most popular or In stock near me.
+   - The API takes at most 10 genres and needs at least one genre or a decade or year.
 6. No results → suggest checking spelling and offer browse by genre.
 
 ### Artist page

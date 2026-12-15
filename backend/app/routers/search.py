@@ -117,8 +117,10 @@ def albums(session, now, center, radius, q=None, genre=None, decade=None, year=N
         statement = statement.where(or_(Album.title.ilike(pattern, escape='\\'),
                                          Artist.name.ilike(pattern, escape='\\'), label_match))
     if genre:
+        # Any of the picked genres or styles (Search rule 5): "Punk + Metal" shows both.
+        names = [g.lower() for g in ([genre] if isinstance(genre, str) else genre)]
         statement = statement.where(exists(select(AlbumGenre.id).where(AlbumGenre.album_id == Album.id,
-                   or_(func.lower(AlbumGenre.genre) == genre.lower(), func.lower(AlbumGenre.style) == genre.lower()))))
+                   or_(func.lower(AlbumGenre.genre).in_(names), func.lower(AlbumGenre.style).in_(names)))))
     if decade is not None:
         statement = statement.where(Album.year.between(decade, decade + 9))
     if year is not None:
@@ -157,6 +159,9 @@ def albums(session, now, center, radius, q=None, genre=None, decade=None, year=N
 
 
 
+MAX_BROWSE_GENRES = 10
+
+
 @router.get('/search', dependencies=[per_ip(SEARCH)])
 def search(session: Annotated[Session, Depends(get_session)], now: Annotated[datetime, Depends(get_now)],
            q: Annotated[str, Query(max_length=200)] = '', type: Literal['albums', 'artists'] = 'albums',
@@ -180,7 +185,7 @@ def search(session: Annotated[Session, Depends(get_session)], now: Annotated[dat
 
 @router.get('/browse', dependencies=[per_ip(SEARCH)])
 def browse(session: Annotated[Session, Depends(get_session)], now: Annotated[datetime, Depends(get_now)],
-           genre: Annotated[str, Query(min_length=1, max_length=60)],
+           genre: Annotated[list[str] | None, Query()] = None,
            decade: Annotated[int | None, Query(ge=1900, le=2100)] = None,
            year: Annotated[int | None, Query(ge=1900, le=2109)] = None,
            sort: Literal['popular', 'near'] = 'popular',
@@ -188,6 +193,12 @@ def browse(session: Annotated[Session, Depends(get_session)], now: Annotated[dat
            lp: bool = False, new: bool = False, used: bool = False, under_30: bool = False,
            in_stock_nearby: bool = False, limit: Annotated[int, Query(ge=1, le=100)] = 50,
            offset: Annotated[int, Query(ge=0, le=10000)] = 0):
+    """Albums in any of the picked genres or styles, in a decade or year, or both (Search rule 5)."""
+    genre = list(dict.fromkeys(g.strip() for g in genre or [] if g.strip()))
+    if len(genre) > MAX_BROWSE_GENRES or any(len(g) > 60 for g in genre):
+        raise HTTPException(422, f'Pick up to {MAX_BROWSE_GENRES} genres')
+    if not genre and decade is None and year is None:
+        raise HTTPException(422, 'Pick a genre or a year')
     if decade is not None and (decade % 10 or (year is not None and not decade <= year < decade + 10)):
         raise HTTPException(422, 'Choose a decade boundary and a year inside that decade')
     center = origin(session, zip, radius)

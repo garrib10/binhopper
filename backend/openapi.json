@@ -1493,17 +1493,26 @@
     },
     "/api/browse": {
       "get": {
+        "description": "Albums in any of the picked genres or styles, in a decade or year, or both (Search rule 5).",
         "operationId": "browse_api_browse_get",
         "parameters": [
           {
             "in": "query",
             "name": "genre",
-            "required": true,
+            "required": false,
             "schema": {
-              "maxLength": 60,
-              "minLength": 1,
-              "title": "Genre",
-              "type": "string"
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Genre"
             }
           },
           {

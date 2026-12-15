@@ -1,6 +1,8 @@
 # Dependabot: weekly pull requests to keep dependencies up to date.
 # Docs: https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 # Updates target develop, so they ship through staging like any other change.
+# labels: Dependabot labels its own PRs (the Labeler workflow skips them; see labeler.yml).
+# Setting labels replaces Dependabot's defaults, so "dependencies" and the ecosystem label stay listed.
 
 version: 2
 updates:
@@ -8,6 +10,7 @@ updates:
   - package-ecosystem: "pip"
     directory: "/backend"
     target-branch: "develop"
+    labels: ["dependencies", "python", "backend"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -20,6 +23,7 @@ updates:
   - package-ecosystem: "npm"
     directory: "/frontend"
     target-branch: "develop"
+    labels: ["dependencies", "javascript", "frontend"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -56,5 +60,6 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     target-branch: "develop"
+    labels: ["dependencies", "github_actions", "ci"]
     schedule:
       interval: "monthly"

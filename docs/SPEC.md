@@ -82,10 +82,19 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
 ### Search
 
 1. One search box matches artist, album title and label. Results appear after 2+ characters, debounced about 300 ms. When the search also names a genre or style, up to three "Browse Shoegaze →" links lead to that genre's or style's results.
-2. A switch picks Albums, Artists or Genre & year. Albums is the default.
+2. A switch picks Albums, Artists, Genre or Year. Albums is the default. All four fit on a 344 px phone.
 3. Filters: In stock nearby, LP, New, Used, Under $30. "In stock nearby" uses the user's current ZIP and radius.
 4. Each album result shows title, artist, year, format and a stock line ("3 stores within 25 mi · from $26" or "Nearest copy is 38 mi away").
-5. Genre & year: pick a genre, then an optional style, then a decade, then an optional year. The picker lists every genre in the catalog, most albums first, and each genre's most common styles. Results sort by Most popular or In stock near me.
+5. **Genre and Year** (mockup `design/mockups/Browse.dc.html`, #179):
+   - **Genre:** pick one or more genres or styles.
+     - The list shows every genre in the catalog, most albums first.
+     - The styles of the picked genres appear as extra options.
+     - **Add a genre** suggests matching genres and styles from the catalog as you type; Enter adds the first suggestion.
+     - Picked genres show as removable chips.
+   - **Year:** pick a decade, then optionally a year.
+   - Genre and Year work alone or together, and switching tabs keeps what was picked.
+   - Results show albums in *any* of the picked genres or styles, within the decade or year if one was picked. They sort by Most popular or In stock near me.
+   - The API takes at most 10 genres and needs at least one genre or a decade or year.
 6. No results → suggest checking spelling and offer browse by genre.
 
 ### Artist page

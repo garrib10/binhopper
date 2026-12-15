@@ -65,7 +65,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 | Collection rule 6: adding a copy, or switching one to another pressing, takes the album off the wishlist unless the wish is for another pressing | `test_collection_api.py` (add and edit), `test_handoff_api.py`, `test_discogs_import.py`, `CollectionPage.test.tsx`, `RecordPage.test.tsx`, `e2e-system/collection.spec.ts` (add, and the owner's edit steps) |
 | Discogs import rule 1: disconnect at any time, including during an import, which stops it | `test_discogs_import.py`, `ImportPage.test.tsx` |
 | Search rule 1: "Browse <genre or style> →" from the search box | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts` |
-| Search rule 5: every catalog genre, then its styles, then decade and year | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts` |
+| Search rules 2 and 5: Genre and Year tabs, one or more genres or styles (suggested as you type), decade and year | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts`; #179 Genre and Year tabs, several genres, suggestions: `test_search_api.py` (several genres, year alone, limits), `SearchPage.test.tsx`, `e2e/search.spec.ts` (four tabs at 344 px), `e2e-system/search.spec.ts` |
 | Navigation rules 1–4: icons and labels, bottom bar vs sidebar by window size, collapsible sidebar remembered, one-row header from 600 px | `MainNav.test.tsx`, `e2e/navigation.spec.ts` |
 | Privacy › Policies: both pages signed out, 18+, linked from the footer, You › Account, sign-up and sign-in | `LegalPages.test.tsx`, `YouPage.test.tsx`, `e2e/a11y.spec.ts` (both pages, axe + 44 px), `visual/screens.spec.ts` (privacy) |
 

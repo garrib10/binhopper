@@ -35,7 +35,7 @@ export function NavIcon({ name }: { name: IconName }) {
  */
 export function MainNav({ expanded, onToggle }: { expanded: boolean; onToggle: (expanded: boolean) => void }) {
   // Browse by genre and year is part of search, so "Search" stays highlighted there too.
-  const searching = /^\/(search|genres)(\/|$)/.test(useLocation().pathname);
+  const searching = /^\/(search|genres|years|browse)(\/|$)/.test(useLocation().pathname);
   const item = (name: IconName, label: string) => <><NavIcon name={name} /><span className="main-nav__label">{label}</span></>;
   return <nav aria-label="Main" className="main-nav" id="main-nav">
     <Link to="/search" data-label="Search" aria-current={searching ? 'page' : undefined}>{item('search', 'Search')}</Link>

@@ -4,7 +4,7 @@ import { fakeApi } from '../test/fake-api';
 
 // #74: every screen, signed in and out, at 390 and 1440 px (the two projects), light and dark:
 // zero axe violations (including 4.5:1 contrast) and 44 px touch targets.
-const SIGNED_IN = ['/search?q=rumours', '/genres', '/genres/Rock/years?decade=1970', '/albums/1', '/artists/1',
+const SIGNED_IN = ['/search?q=rumours', '/genres', '/years?decade=1970', '/browse?genre=Rock&decade=1970', '/albums/1', '/artists/1',
   '/albums/1/stores', '/records/1', '/wishlist', '/collection', '/collection?view=list', '/collection/add/1', '/collection/5',
   '/import', '/you/profile', '/you/settings', '/you/privacy', '/you/account', '/onboarding', '/stock/1/report',
   '/stores/9/report?album=1', '/not-a-page'];

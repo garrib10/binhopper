@@ -38,7 +38,7 @@ export function Placeholder({ title }: { title: string }) {
     <p className="muted">This part of Binhopper is coming soon.</p>
     <nav aria-label="Explore Binhopper" className="explore-links">
       <Link to="/search">Search records</Link><Link to="/genres">Browse genres</Link>
-      <Link to="/genres/Rock/years">Browse years</Link><Link to="/albums/1">Sample album</Link><Link to="/artists/1">Sample artist</Link>
+      <Link to="/years">Browse years</Link><Link to="/albums/1">Sample album</Link><Link to="/artists/1">Sample artist</Link>
       <Link to="/albums/1/stores">Find nearby stock</Link><Link to="/import">Import from Discogs</Link>
       <Link to="/collection/1">Your copy</Link><Link to="/records/1">Locate, hold or buy</Link>
       <Link to="/onboarding">Get started</Link><Link to="/stock/1/report">Report stock</Link>
@@ -118,6 +118,8 @@ export function AppShell() {
       <Route path="/search" element={<SearchPage />} />
       <Route path="/genres" element={<SearchPage />} />
       <Route path="/genres/:genre/years" element={<SearchPage />} />
+      <Route path="/years" element={<SearchPage />} />
+      <Route path="/browse" element={<SearchPage />} />
       <Route path="/artists/:id" element={<ArtistPage />} />
       <Route path="/albums/:id" element={<AlbumPage />} />
       <Route path="/albums/:id/stores" element={<NearbyRoute />} />

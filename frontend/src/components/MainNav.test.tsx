@@ -24,8 +24,8 @@ describe('Main navigation (#174)', () => {
     expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('keeps Search current while browsing genres and years', () => {
-    render(<Shell path="/genres/Rock/years" />);
+  it.each(['/genres', '/years?decade=1970', '/browse?genre=Rock&decade=1970'])('keeps Search current while browsing (%s)', (path) => {
+    render(<Shell path={path} />);
     expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Collection' })).not.toHaveAttribute('aria-current');
   });

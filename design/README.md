@@ -47,8 +47,8 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | StaleStock.dc.html | Warning: stale stock data | Nearby stock rule 5 | v1 |
 | ScanNoMatch.dc.html | Error: scan found no match | | v1.1 |
 | Scan.dc.html | Scan barcode or cover | | v1.1 |
-| Alert.dc.html | Price + distance alert | | v1.1 |
-| Inbox.dc.html | Notifications inbox | | v1.1 |
+| Alert.dc.html | Price + distance alert | Alerts and notifications (#51) | v1.1 |
+| Inbox.dc.html | Notifications inbox | Alerts and notifications (#51) | v1.1 |
 | Holds.dc.html | Holds & orders | | v1.1 |
 | HoldExpired.dc.html | Error: hold expired | | v1.1 |
 | Store.dc.html | Store profile + new arrivals | Store profiles (#53) | v1.1 |

@@ -124,7 +124,7 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
 4. Each store shows name, distance, area, quantity, condition, price and a freshness label.
 5. Freshness: Discogs-sourced inventory is hidden at six hours since its last successful sync, even if a user verified it more recently. Manual and user-report stock verified in the last 24 h shows "Verified"; otherwise older than 7 days shows "May be out of date" with "Call to confirm." Two missing reports in 24 h show "Reported missing today". Discogs cards link their individual listing with "Data provided by Discogs."
 6. Two or more "not on the shelf" reports in 24 h mark the listing "Reported missing" and drop it to the bottom.
-7. No stores in radius → show the nearest copy's distance and offer the next radius up and online sellers. Alerts stay hidden until v1.1.
+7. No stores in radius → show the nearest copy's distance and offer the next radius up and online sellers. Alerts are set from the wishlist (Alerts and notifications rule 1).
 8. Below the store list: "Can't make it? Buy online" with search links for Discogs marketplace, eBay, Amazon and Urban Outfitters. Include the official artist store only when its verified HTTPS URL is configured. No scraped prices or availability claims.
 9. Below the stock list, above "Can't make it? Buy online": "Other record shops nearby — no online inventory. Call to check." It lists active shops within the radius that have no Discogs seller account and no listing for this album, sorted by distance, each with name, distance, area, phone (tap to call) and Directions. They never show a price or stock claim, never count toward "N stores have it" or search stock lines, and aren't pinned on the map. When a user reports the album there as on the shelf, the shop moves into the stock list as a user-reported listing under the freshness rules (rule 5).
 
@@ -163,10 +163,19 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
 4. **Follow:** signed-in collectors can follow a shop ("Follow" / "Following", a toggle). Following says "You'll get new arrivals from this shop in your inbox"; the inbox comes with alerts (#51). Signed out, Follow goes to sign in and comes back. Follows are private: no one else can see who follows a shop or which shops you follow. They are in "Download my data" and are deleted with the account.
 5. Not yet: a storefront photo and "I'm here: confirm stock" from the mockup. Shops have no photos yet, and stock is confirmed per record (Report stock, I saw it here).
 
+### Alerts and notifications (v1.1)
+
+1. **Alert me** on a wishlist item (mockup `Alert.dc.html`, #51) sets when to hear about it: a max price ($20, $30, $40, $60, $100 or none), a distance from your home ZIP (10, 25, 50, 100 mi or any) and a minimum condition (NM, VG+, VG or any). Price and condition are the wishlist item's own (Wishlist rule 2), so the wishlist's stock line and the alert always agree. The item keeps its pressing rule. "Turn off alert" stops it. An alert needs a home ZIP; without one the page asks for it first.
+2. **What notifies:** a copy that matches an alert (Wishlist rule 3, within the alert's distance) and is in stock now notifies once: "Blue is in stock nearby" with shop, distance, price and condition. If the copy was first seen above the alert price and later drops under it, the notification is "Price drop on Blue". A followed shop's new arrivals (Store profiles rule 3) notify once per batch: "Spin Cycle Records: 3 new arrivals", saying how many are on your wishlist. Stock follows the Nearby stock rules (Discogs listings older than six hours never count).
+3. **Inbox** (`/inbox`, mockup `Inbox.dc.html`): newest first, unread ones marked, with "Mark all read". Opening one marks it read and goes to the shop (new arrivals) or the album's nearby stock (stock and price). The header shows an unread count. Notifications are in-app only for now: no email or push.
+4. **Notification settings** (You › Notifications, mockup `NotifySettings.dc.html`): how often (Instantly; Daily digest, held until 6 pm Eastern; Weekly, Sunday 6 pm Eastern) and which kinds (Wishlist in stock, Price drops, Followed stores; all on by default). Holds come with #52 and Record Store Day with v1.2. Quiet hours wait for push notifications.
+5. **When:** the app looks for news when you open it or the inbox, at most once a minute, and at once after saving an alert, so alerts don't wait for the background worker (Discogs stock still needs it, #215).
+6. Notifications and alert settings are private, are in "Download my data", and are deleted with the account. Inbox entries older than 90 days are removed.
+
 ### Account settings ("You")
 
 1. Opened from the profile button in the header on every main screen, mobile and desktop.
-2. Tabs: Profile, Settings, Privacy, Account (side tabs on desktop). Desktop's Notifications tab arrives with alerts in v1.1.
+2. Tabs: Profile, Settings, Privacy, Account (side tabs on desktop). A Notifications tab came with alerts in v1.1 (Alerts and notifications rule 4).
 3. Profile: initials avatar (photo upload comes later), username, favorite genres, connected accounts (Discogs in v1; Spotify and Apple Music listen links need no account).
 4. Settings: home ZIP, default radius, current-location toggle (off by default), appearance (Light, Dark, Match system; default Match system). Appearance is chosen only here, not in the header; signed-out visitors follow their device.
 5. Privacy: profile, collection and wishlist each set to Everyone or Only me (default Only me); a Friends option comes with the social features (Later). Export collection (CSV) and download all data.
@@ -174,20 +183,22 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
 
 ## Data model
 
-Nineteen tables cover v1 and v1.1 so far in MySQL 8: the eleven below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
+Twenty-one tables cover v1 and v1.1 so far in MySQL 8: the thirteen below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
 
 | Table | Key fields | Relates to |
 | --- | --- | --- |
 | users | id, username, email, auth\_provider, email\_verified\_at, google\_sub, password\_hash, home\_zip, default\_radius\_mi, theme, created\_at | settings, wishlist\_items, collection\_items |
-| user\_settings | user\_id, use\_current\_location, privacy\_profile, privacy\_collection, privacy\_wishlist, favorite\_genres (JSON) | users (1:1) |
+| user\_settings | user\_id, use\_current\_location, privacy\_profile, privacy\_collection, privacy\_wishlist, favorite\_genres (JSON), notify\_frequency, notify\_stock, notify\_price, notify\_stores | users (1:1) |
 | artists | id, discogs\_artist\_id, name, bio, image\_url | albums |
 | albums (Discogs "master") | id, discogs\_master\_id, artist\_id, title, year, cover\_url, tracklist (JSON with side positions) | artists, pressings |
 | pressings (Discogs "release") | id, discogs\_release\_id, album\_id, label, catalog\_no, barcode, format, variant\_note, exclusive\_to | albums, stock\_listings |
 | stores | shop\_key (unique), osm\_id (nullable, unique), active, verified\_at, id, name, address, lat, lng, phone, website, hours, discogs\_seller\_name, source | stock\_listings, stock\_reports |
 | stock\_listings | id, store\_id, pressing\_id, price, condition, quantity, source, last\_synced\_at, last\_verified\_at, first\_seen\_at | stores, pressings |
-| store\_follows | id, user\_id, store\_id, created\_at (one per user and shop) | users, stores |
+| store\_follows | id, user\_id, store\_id, created\_at, checked\_at (one per user and shop) | users, stores |
+| notifications | id, user\_id, kind (stock / price / store), key (unique per user), title, body, link, created\_at, deliver\_at, read\_at | users |
+| alert\_listings | id, user\_id, listing\_id, first\_price, notified\_at (a copy an alert has seen) | users, stock\_listings |
 | stock\_reports | id, listing\_id, user\_id, result (present / missing / different\_price), reported\_price, created\_at | stock\_listings, users |
-| wishlist\_items | id, user\_id, album\_id, pressing\_id (nullable = any), max\_price, min\_condition, created\_at | users, albums, pressings |
+| wishlist\_items | id, user\_id, album\_id, pressing\_id (nullable = any), max\_price, min\_condition, alert\_on, alert\_radius\_mi, created\_at | users, albums, pressings |
 | collection\_items | id, user\_id, pressing\_id, media\_grade, sleeve\_grade, price\_paid, bought\_at, notes, added\_at | users, pressings |
 | sessions / auth\_tokens | user\_id, token\_hash, expires\_at (auth\_tokens: purpose, used\_at) | users |
 
@@ -249,6 +260,9 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | GET, POST | /stores/{storeId}/sighting, /stores/{storeId}/sightings | "I saw it here" at a shop with no online inventory |
 | GET | /stores/{storeId}?zip= | Store profile: hours, stock summary, new arrivals, wishlist matches, following |
 | POST, DELETE | /me/follows/{storeId} | Follow or unfollow a shop |
+| POST | /me/wishlist/{itemId}/alert | Alert me: on/off, max price, distance, minimum condition |
+| GET | /me/notifications, /me/notifications/unread | Inbox; the header's unread count (both look for news first) |
+| POST | /me/notifications/{id}/read, /me/notifications/read | Mark one or all read |
 | GET, POST, PATCH, DELETE | /me/wishlist | Read, add, change, remove wishlist items (GET /me/wishlist/albums: hearted album ids) |
 | GET, POST, PATCH, DELETE | /me/collection | Manage collection copies (POST answers 409 for an owned pressing unless `another_copy`; GET /me/collection/owned?album_id= for the album page) |
 | GET, POST | /me/import/discogs | Import status; start a Discogs import (run by the worker) |
@@ -306,6 +320,10 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-22 | Store profiles | Given a shop's listings, then New arrivals shows only records in stock now that first showed up in the last 14 days, newest first, never a Discogs listing more than six hours old, and never a shop's starting stock from its first Discogs sync | API + E2E |
 | AC-23 | Store profiles | Given a signed-in collector, when they follow a shop, then it stays followed after a reload, only they can see it, and it is in their data download and deleted with their account | API + E2E |
 | AC-24 | Store profiles | Given wishlist items for any pressing, this pressing and another pressing, then Wishlist matches lists only records the wishlist rule allows | API |
+| AC-25 | Alerts | Given an alert with a price, distance and condition, then only a copy in stock that meets all three and the wishlist's pressing rule notifies, once | API + E2E |
+| AC-26 | Alerts | Given a copy first seen above the alert price, when its price drops under it, then the notification says "Price drop" | API |
+| AC-27 | Alerts | Given a followed shop, when records first show up there, then one notification tells how many and how many are on the wishlist, once | API |
+| AC-28 | Alerts | Given notification settings, then turned-off kinds never notify, and Daily digest and Weekly hold news until their time | API + E2E |
 
 **Test approach**
 

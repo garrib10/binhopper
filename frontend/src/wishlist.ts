@@ -14,6 +14,8 @@ export interface WishlistItem {
   pressing_note: string | null;
   max_price: number | null;
   min_condition: Grade | null;
+  alert_on?: boolean;
+  alert_radius_mi?: number | null;
   pressings: { id: number; note: string | null }[];
   store_count: number;
   nearest: ShopPrice | null;

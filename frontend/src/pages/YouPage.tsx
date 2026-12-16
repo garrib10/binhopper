@@ -14,7 +14,7 @@ import { PagePlaceholder } from '../components/PagePlaceholder';
 import { peek, prefetch, share } from '../pageData';
 
 // Notifications (desktop's fifth tab) arrives with alerts in v1.1.
-const TABS = [['profile', 'Profile'], ['settings', 'Settings'], ['privacy', 'Privacy'], ['account', 'Account']] as const;
+const TABS = [['profile', 'Profile'], ['settings', 'Settings'], ['notifications', 'Notifications'], ['privacy', 'Privacy'], ['account', 'Account']] as const;
 type Tab = (typeof TABS)[number][0];
 const LOOKS: [ThemePreference, string][] = [['light', 'Light'], ['dark', 'Dark'], ['system', 'Match system']];
 const AREAS = [['privacy_profile', 'My profile'], ['privacy_collection', 'My collection'], ['privacy_wishlist', 'My wishlist']] as const;
@@ -71,6 +71,7 @@ export function YouPage() {
     <section role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="you-panel">
       {tab === 'profile' && <ProfileTab settings={settings} save={save} />}
       {tab === 'settings' && <SettingsTab settings={settings} save={save} />}
+      {tab === 'notifications' && <NotificationsTab settings={settings} save={save} />}
       {tab === 'privacy' && <PrivacyTab settings={settings} save={save} />}
       {tab === 'account' && <AccountTab settings={settings} onExportFirst={() => go('privacy')} />}
     </section>
@@ -177,6 +178,32 @@ function SettingsTab({ settings, save }: { settings: AccountSettings; save: Save
       <div className="segmented" role="group" aria-label="Appearance">{LOOKS.map(([key, label]) =>
         <button key={key} type="button" className="segmented__option" aria-pressed={theme === key}
           onClick={() => { setTheme(key); run({ theme: key }, 'Appearance saved'); }}>{label}</button>)}</div>
+    </Section>
+  </>;
+}
+
+const FREQUENCIES = [['instant', 'Instantly', 'Best for in-demand records'], ['digest', 'Daily digest', 'One summary each evening'],
+  ['weekly', 'Weekly', 'Sunday roundup']] as const;
+const KINDS = [['notify_stock', 'Wishlist in stock', 'Within your alert distance'], ['notify_price', 'Price drops', 'Below your alert price'],
+  ['notify_stores', 'Followed shops', 'New arrivals']] as const;
+
+/** Alerts and notifications rule 4 (mockup NotifySettings.dc.html). In-app only for now. */
+function NotificationsTab({ settings, save }: { settings: AccountSettings; save: Save }) {
+  const [run, message] = useSaver(save);
+  return <>
+    <Section title="How often">
+      <div className="you-choices" role="group" aria-label="How often">{FREQUENCIES.map(([key, label, note]) =>
+        <button key={key} type="button" className="pressing-choice" aria-pressed={settings.notify_frequency === key}
+          onClick={() => run({ notify_frequency: key }, `Notifications: ${label}`)}>
+          <span className="pressing-choice__dot" aria-hidden="true" />
+          <span><strong>{label}</strong><span className="muted">{note}</span></span></button>)}</div>
+    </Section>
+    <Section title="Notify me about">
+      {KINDS.map(([field, label, note]) => <label key={field} className="you-toggle"><span><strong>{label}</strong>
+        <span className="muted">{note}</span></span>
+        <input type="checkbox" checked={settings[field]} onChange={(e) => run({ [field]: e.target.checked }, `${label}: ${e.target.checked ? 'on' : 'off'}`)} /></label>)}
+      <p className="muted">Notifications show in your inbox in the app. Holds come next; Record Store Day later.</p>
+      {message}
     </Section>
   </>;
 }

@@ -92,6 +92,7 @@ test('Collection rule 6 when editing: switching a copy to the wanted pressing ta
   await page.getByRole('button', { name: 'Add to collection' }).click();
   await expect(page.getByRole('status')).toContainText('It stays on your wishlist for the other pressing you want.');
 
+  await page.getByRole('link', { name: 'Add its condition' }).click();  // #180 B2: adding returns to the album
   await page.getByRole('button', { name: /180g reissue/ }).click();  // it was the reissue after all
   await page.getByRole('button', { name: 'Save my copy' }).click();
   await expect(page).toHaveURL(/\/collection$/);

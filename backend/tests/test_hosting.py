@@ -171,4 +171,4 @@ def test_app_address_is_the_only_origin_allowed_to_change_things(client, monkeyp
     from app.csrf import allowed_origins
     monkeypatch.setattr(settings, "public_app_url", "https://binhopper.vercel.app/")
     assert client.get("/api/app-address").json() == {"app_url": "https://binhopper.vercel.app"}
-    assert b"https://binhopper.vercel.app" in allowed_origins()
+    assert {b"https://binhopper.vercel.app"} <= allowed_origins()  # a set of exact origins, not a substring

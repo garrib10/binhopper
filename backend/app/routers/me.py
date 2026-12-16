@@ -1,5 +1,6 @@
 """You: settings, privacy, your data and account deletion (SPEC.md › Account settings; #42)."""
 
+import base64
 import csv
 import io
 import json
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.db import delete_where, get_session
 from app.models import (
-    Album, AuthToken, CollectionItem, DiscogsAccount, ImportJob, Pressing, AlertListing, Hold, Notification, StockReport, StoreFollow, User, UserSession,
+    Album, AuthToken, CollectionItem, DiscogsAccount, ImportJob, Pressing, AlertListing, Hold, Notification, ProfilePhoto, StockReport, StoreFollow, User, UserSession,
     UserSettings, WishlistItem, ZipCode,
 )
 from app.routers.discogs_import import forget_discogs
@@ -83,7 +84,7 @@ def user_settings(db: Session, user: User) -> UserSettings:
 
 def view(user: User, prefs: UserSettings) -> dict:
     return {
-        "username": user.username, "email": user.email,
+        "username": user.username, "email": user.email, "photo": user.photo_version,
         "sign_in_methods": [m for m, has in (("password", user.password_hash),
                                              ("google", user.google_sub)) if has],
         "home_zip": user.home_zip, "default_radius_mi": user.default_radius_mi, "theme": user.theme,
@@ -161,6 +162,7 @@ def download_data(user: Me, db: DB, now: Now):
                                .order_by(Notification.created_at)).all()
     follows = db.scalars(select(StoreFollow).where(StoreFollow.user_id == user.id)
                          .options(joinedload(StoreFollow.store))).all()
+    photo = db.get(ProfilePhoto, user.id)
     holds = db.scalars(select(Hold).where(Hold.user_id == user.id).order_by(Hold.created_at)
                        .options(joinedload(Hold.store), joinedload(Hold.pressing))).all()
 
@@ -172,6 +174,9 @@ def download_data(user: Me, db: DB, now: Now):
         "account": {"username": user.username, "email": user.email, "created_at": when(user.created_at),
                     "email_verified_at": when(user.email_verified_at),
                     "sign_in_methods": view(user, prefs)["sign_in_methods"]},
+        # The photo exactly as stored: a cropped WebP with no metadata (#145).
+        "profile_photo": {"content_type": photo.content_type, "updated_at": when(photo.updated_at),
+                          "base64": base64.b64encode(photo.image).decode()} if photo else None,
         "settings": {k: v for k, v in view(user, prefs).items()
                      if k not in {"username", "email", "sign_in_methods", "genres"}},
         "wishlist": [{"album": w.album.title, "artist": w.album.artist.name, "pressing_id": w.pressing_id,
@@ -212,6 +217,8 @@ def delete_account(user: Me, request: Request, db: DB):
     db.execute(update(StockReport).where(StockReport.user_id == user.id).values(user_id=None))
     for model in (WishlistItem, CollectionItem, StoreFollow, Notification, AlertListing, Hold, UserSession, AuthToken):
         delete_where(db, model, model.user_id == user.id)
+    if (photo := db.get(ProfilePhoto, user.id)) is not None:
+        db.delete(photo)
     forget_discogs(db, user)  # tokens, import jobs, pending lookups
     db.delete(user)  # its settings row goes with it (cascade)
     db.commit()

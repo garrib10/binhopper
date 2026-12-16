@@ -18,12 +18,13 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME
+from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME, MEDIUMBLOB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -52,6 +53,12 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     settings: Mapped["UserSettings"] = relationship(back_populates="user", cascade="all, delete-orphan")
+    photo: Mapped["ProfilePhoto | None"] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+
+    @property
+    def photo_version(self) -> int | None:
+        """The profile photo's version, or None without one."""
+        return self.photo.version if self.photo else None
 
 
 class UserSettings(Base):
@@ -73,6 +80,22 @@ class UserSettings(Base):
     notifications_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     user: Mapped[User] = relationship(back_populates="settings")
+
+
+class ProfilePhoto(Base):
+    """A user's profile photo (Account settings rule 3; #145): already cropped to a square,
+    resized and re-encoded as WebP with no metadata, so it holds no location data. Only its
+    owner can see it; deleted with the account."""
+
+    __tablename__ = "profile_photos"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # Deferred: knowing a photo exists (User.photo) doesn't load the image itself.
+    image: Mapped[bytes] = mapped_column(LargeBinary().with_variant(MEDIUMBLOB(), "mysql"), deferred=True)
+    content_type: Mapped[str] = mapped_column(String(20), default="image/webp")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Goes up with every new photo; the photo's URL carries it so browsers never show an old one.
+    version: Mapped[int] = mapped_column(BigInteger, default=1)
 
 
 class UserSession(Base):

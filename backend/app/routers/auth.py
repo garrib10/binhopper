@@ -115,7 +115,8 @@ def limit_ip(db: Session, limit: Limit, request: Request, now: datetime) -> None
 def me(user: User) -> dict:
     methods = [m for m, has in (("password", user.password_hash), ("google", user.google_sub)) if has]
     return {"id": user.id, "username": user.username, "email": user.email,
-            "email_verified": user.email_verified_at is not None, "sign_in_methods": methods}
+            "email_verified": user.email_verified_at is not None, "sign_in_methods": methods,
+            "photo": user.photo_version}
 
 
 def new_user(db: Session, email: str, now: datetime, **fields) -> User:

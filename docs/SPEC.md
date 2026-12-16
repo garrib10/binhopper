@@ -40,7 +40,7 @@ Version 1 ships the core loop plus account settings; everything that depends on 
 | Empty and error states | v1 | Needed the moment real data is involved |
 | Stock confirmation ("I saw it here") | v1 | Part of the launch data plan |
 | Two-step sign-in | v1.1 | Optional extra protection once there are real accounts to protect |
-| Barcode / cover scan | v1.1 | High value, but needs camera + matching work |
+| Barcode / cover scan | v1.1 | Barcode scan built (Barcode scan rules); cover photo matching not yet |
 | Price + distance alerts, notifications inbox | v1.1 | Needs reliable stock data first |
 | Holds & orders tracking | v1.1 | v1 hands off to the shop's own process |
 | Store profiles + follow + new arrivals | v1.1 | Needs shop participation |
@@ -184,6 +184,14 @@ Shops aren't in the app, so a hold is the collector's own record of what a shop 
 7. **Reminders** (You › Notifications › Holds, on by default): one inbox notice the day before a hold ends ("Your hold on Blue ends soon", not for holds of a day or less) and one when it has ended ("… has ended", opening its page), each once per end time. They arrive at once even with a digest chosen, because a digest would come too late. Ended holds older than a week don't notify.
 8. Holds are private (only their owner sees them), are in "Download my data", and are deleted with the account.
 
+### Barcode scan (v1.1)
+
+1. **Scan a barcode** (`/scan`, from Collection; mockup `Scan.dc.html`, #50). Where the browser can read barcodes itself (Chrome and Edge, Android), "Start camera" uses the back camera and reads the barcode on the back sleeve; the camera stops as soon as it has one, and "Stop camera" stops it any time. Everywhere else (Safari, Firefox), and always as a second way, the collector types the numbers under the bars. No outside service or library is involved, and the picture never leaves the device. Signed out works too.
+2. **Matching:** the barcode's digits (8 to 14) against the pressings' barcodes from the Discogs data, compared as digits only, with a 12-digit UPC and its 13-digit EAN form ("0" + UPC) counted as the same. Up to 10 pressings, and catalog rows past their six-hour freshness never match.
+3. **Match found:** cover, title (to the album page), artist, pressing and label. Signed in: if you own that pressing, "You already own this pressing" with your copy's grades, "View my copy" and "Add as 2nd copy"; otherwise "Not in your collection" (and "· on your wishlist" when it is), "Compare prices" (Nearby stock) and "Add to collection", which opens the add form with this pressing chosen. "Scan another" starts over.
+4. **No match** (mockup `ScanNoMatch.dc.html`): "No match for that barcode", why (older pressings often have none), what to try (the catalog number, the artist or title), "Search by text", "Scan another" and "Add it by hand".
+5. Not yet: **cover photo** matching from the mockup. Recognizing a cover needs an image-matching service, which is a separate decision.
+
 ### Account settings ("You")
 
 1. Opened from the profile button in the header on every main screen, mobile and desktop.
@@ -203,7 +211,7 @@ Twenty-two tables cover v1 and v1.1 so far in MySQL 8: the fourteen below, the a
 | user\_settings | user\_id, use\_current\_location, privacy\_profile, privacy\_collection, privacy\_wishlist, favorite\_genres (JSON), notify\_frequency, notify\_stock, notify\_price, notify\_stores, notify\_holds | users (1:1) |
 | artists | id, discogs\_artist\_id, name, bio, image\_url | albums |
 | albums (Discogs "master") | id, discogs\_master\_id, artist\_id, title, year, cover\_url, tracklist (JSON with side positions) | artists, pressings |
-| pressings (Discogs "release") | id, discogs\_release\_id, album\_id, label, catalog\_no, barcode, format, variant\_note, exclusive\_to | albums, stock\_listings |
+| pressings (Discogs "release") | id, discogs\_release\_id, album\_id, label, catalog\_no, barcode, barcode\_digits, format, variant\_note, exclusive\_to | albums, stock\_listings |
 | stores | shop\_key (unique), osm\_id (nullable, unique), active, verified\_at, id, name, address, lat, lng, phone, website, hours, discogs\_seller\_name, source | stock\_listings, stock\_reports |
 | stock\_listings | id, store\_id, pressing\_id, price, condition, quantity, source, last\_synced\_at, last\_verified\_at, first\_seen\_at | stores, pressings |
 | store\_follows | id, user\_id, store\_id, created\_at, checked\_at (one per user and shop) | users, stores |
@@ -279,6 +287,7 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | GET, POST | /me/holds | Holds waiting and past; note a hold on a listed copy |
 | GET | /me/holds/{id}, /me/holds/count | One hold; how many are waiting (Collection's link) |
 | POST | /me/holds/{id}/extend, /again, /cancel, /picked-up | Extend a day; hold an expired one again; cancel; picked up (adds the copy) |
+| GET | /barcode/{code} | Pressings with this barcode, with what you own and want of them |
 | GET, POST, PATCH, DELETE | /me/wishlist | Read, add, change, remove wishlist items (GET /me/wishlist/albums: hearted album ids) |
 | GET, POST, PATCH, DELETE | /me/collection | Manage collection copies (POST answers 409 for an owned pressing unless `another_copy`; GET /me/collection/owned?album_id= for the album page) |
 | GET, POST | /me/import/discogs | Import status; start a Discogs import (run by the worker) |
@@ -344,6 +353,8 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-30 | Holds | Extend adds a day only while held and up to two weeks ahead; Hold it again works only once expired and while the shop still lists the copy, for 48 hours at the price now; Cancel closes it | API + E2E |
 | AC-31 | Holds | When the collector picks it up, even late, then the copy joins the collection with the held price, condition and shop, leaves the wishlist, and a second copy of an owned pressing asks first | API + E2E |
 | AC-32 | Holds | A reminder the day before a hold ends and a notice when it has ended arrive once each, at once even with a digest, never for a hold of a day or less, and never when Holds notifications are off | API + E2E |
+| AC-33 | Barcode scan | Given a barcode read by the camera or typed, written with spaces or dashes, as UPC or EAN, then its pressings show, with whether you own that pressing (and its grades) or have it on your wishlist, and Add to collection opens with that pressing chosen | API + E2E |
+| AC-34 | Barcode scan | Given a barcode no pressing has, then "No match for that barcode" offers text search; fewer than 8 or more than 14 digits is refused before any lookup | API + E2E |
 
 **Test approach**
 

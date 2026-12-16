@@ -1,0 +1,157 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../api';
+import { useAuth } from '../AuthContext';
+import { ordinal } from '../collection';
+import { Cover } from '../components/AlbumTile';
+import { barcodeDetector, grades, lookupBarcode, type ScanMatch, type ScanResult } from '../scan';
+import '../styles/scan.css';
+
+type Camera = 'off' | 'starting' | 'on' | 'blocked';
+type Result = { kind: 'none' } | { kind: 'looking'; code: string } | { kind: 'done'; result: ScanResult } | { kind: 'error'; message: string };
+
+/** Barcode scan (SPEC.md › Barcode scan; mockups Scan.dc.html + ScanNoMatch.dc.html; #50). */
+export function ScanPage() {
+  const [detector] = useState(barcodeDetector);
+  const [camera, setCamera] = useState<Camera>('off');
+  const [typed, setTyped] = useState('');
+  const [result, setResult] = useState<Result>({ kind: 'none' });
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  const stopCamera = () => {
+    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = null;
+    setCamera((c) => c === 'blocked' ? c : 'off');
+  };
+  useEffect(() => () => stream.current?.getTracks().forEach((t) => t.stop()), []);
+
+  async function look(code: string) {
+    setResult({ kind: 'looking', code });
+    try {
+      setResult({ kind: 'done', result: await lookupBarcode(code) });
+    } catch (err) {
+      setResult({ kind: 'error', message: err instanceof ApiError && err.status < 500 ? err.message : "Can't reach Binhopper right now." });
+    }
+  }
+
+  async function startCamera() {
+    if (!detector) return;
+    setCamera('starting'); setResult({ kind: 'none' });
+    try {
+      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    } catch {
+      setCamera('blocked');
+      return;
+    }
+    setCamera('on');
+  }
+
+  // While the camera runs, read a frame a few times a second until a barcode shows up.
+  useEffect(() => {
+    if (camera !== 'on' || !detector || !video.current || !stream.current) return;
+    const el = video.current;
+    el.srcObject = stream.current;
+    el.play?.().catch(() => {});
+    let busy = false;
+    const timer = window.setInterval(async () => {
+      if (busy || el.readyState < 2) return;
+      busy = true;
+      try {
+        const [code] = await detector.detect(el);
+        if (code?.rawValue) { window.clearInterval(timer); stopCamera(); look(code.rawValue); }
+      } catch { /* a frame it couldn't read: try the next */ } finally { busy = false; }
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [camera, detector]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const digits = typed.replace(/\D/g, '');
+    if (digits.length < 8 || digits.length > 14) { setResult({ kind: 'error', message: 'A barcode has 8 to 14 digits. Type the numbers under the bars.' }); return; }
+    look(digits);
+  };
+  const again = () => { setResult({ kind: 'none' }); setTyped(''); input.current?.focus(); };
+
+  return <main id="content" className="page scan-page">
+    <Link className="back-link" to="/collection">← Collection</Link>
+    <h1 className="display">Scan a barcode</h1>
+    {detector ? <section className="scan-camera" aria-label="Camera">
+      <div className={`scan-viewfinder${camera === 'on' ? ' scan-viewfinder--on' : ''}`}>
+        <video ref={video} muted playsInline aria-hidden="true" />
+        <span className="scan-frame" aria-hidden="true" />
+        <p className="scan-hint">{camera === 'on' ? 'Line up the barcode on the back sleeve' : 'The camera is off'}</p>
+      </div>
+      {camera === 'blocked' && <p role="alert" className="notice notice--warn">Binhopper can't use the camera. Allow it in your browser's settings, or type the number below.</p>}
+      {camera === 'on'
+        ? <button type="button" className="button button--secondary" onClick={stopCamera}>Stop camera</button>
+        : <button type="button" className="button button--primary" disabled={camera === 'starting'} onClick={startCamera}>Start camera</button>}
+    </section>
+      : <p className="notice notice--warn">This browser can't read barcodes with the camera. Type the numbers under the bars instead.</p>}
+    <form className="scan-type" onSubmit={submit}>
+      <label htmlFor="barcode">{detector ? 'Or type the barcode' : 'Barcode'}</label>
+      <div className="scan-type__row">
+        <input id="barcode" ref={input} inputMode="numeric" autoComplete="off" maxLength={20} placeholder="0 12345 67890 5"
+          value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <button type="submit" className="button button--primary">Look up</button>
+      </div>
+    </form>
+    <div aria-live="polite">
+      {result.kind === 'looking' && <p className="muted">Looking up {result.code}…</p>}
+      {result.kind === 'error' && <p role="alert" className="notice notice--danger">{result.message}</p>}
+      {result.kind === 'done' && (result.result.matches.length
+        ? <section className="scan-results" aria-labelledby="scan-found">
+          <p id="scan-found" className="scan-eyebrow">{result.result.matches.length === 1 ? 'Match found' : `${result.result.matches.length} matches`}</p>
+          {result.result.matches.map((m) => <MatchCard key={m.pressing.id} match={m} />)}
+          <button type="button" className="button button--secondary button--block" onClick={again}>Scan another</button>
+        </section>
+        : <NoMatch onAgain={again} />)}
+    </div>
+  </main>;
+}
+
+function MatchCard({ match }: { match: ScanMatch }) {
+  const { state: auth } = useAuth();
+  const { album, pressing, owned } = match;
+  const meta = [album.artist, pressing.note, pressing.label].filter(Boolean).join(' · ');
+  const add = `/collection/add/${album.id}?pressing=${pressing.id}`;
+  const mine = owned[0];
+  return <article className="scan-match" aria-labelledby={`match-${pressing.id}`}>
+    <div className="scan-match__head">
+      <div className="scan-match__cover"><Cover url={album.cover_url} title={album.title} /></div>
+      <div><h2 id={`match-${pressing.id}`} className="scan-match__title"><Link to={`/albums/${album.id}`}>{album.title}</Link></h2>
+        <p className="muted">{meta}</p></div>
+    </div>
+    {mine ? <>
+      <div role="alert" className="notice notice--warn"><strong>You already own this pressing</strong>
+        {grades(mine) && <> Your copy: {grades(mine)}.</>}</div>
+      <div className="scan-match__actions">
+        <Link className="button button--secondary" to={`/collection/${mine.id}`}>View my copy</Link>
+        <Link className="button button--primary" to={add}>Add as {ordinal(owned.length + 1)} copy</Link>
+      </div>
+    </> : <>
+      {auth.status === 'signed-in' && <p className="scan-match__status">Not in your collection{match.on_wishlist ? ' · on your wishlist' : ''}</p>}
+      <div className="scan-match__actions">
+        <Link className="button button--secondary" to={`/albums/${album.id}/stores`}>Compare prices</Link>
+        <Link className="button button--primary" to={add}>Add to collection</Link>
+      </div>
+    </>}
+  </article>;
+}
+
+function NoMatch({ onAgain }: { onAgain: () => void }) {
+  return <section className="scan-nomatch" aria-labelledby="nomatch-h">
+    <h2 id="nomatch-h" className="scan-nomatch__title">No match for that barcode</h2>
+    <p>Older pressings often have no barcode, or one we haven't seen. A few things to try:</p>
+    <ul>
+      <li>Search the catalog number on the spine or label</li>
+      <li>Search the artist or album title</li>
+    </ul>
+    <div className="scan-match__actions">
+      <Link className="button button--primary" to="/search">Search by text</Link>
+      <button type="button" className="button button--secondary" onClick={onAgain}>Scan another</button>
+    </div>
+    <Link className="text-link" to="/collection/add?from=collection">Add it by hand</Link>
+  </section>;
+}

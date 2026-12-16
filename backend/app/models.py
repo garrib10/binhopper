@@ -183,6 +183,8 @@ class Pressing(Base):
     label: Mapped[str | None] = mapped_column(String(255), index=True)
     catalog_no: Mapped[str | None] = mapped_column(String(100))
     barcode: Mapped[str | None] = mapped_column(String(32), index=True)
+    # The barcode's digits only ("0 7599-27313-2 9" → "075992731329"), what a scan looks up (#50).
+    barcode_digits: Mapped[str | None] = mapped_column(String(20), index=True)
     format: Mapped[str] = mapped_column(String(60), default="LP")
     variant_note: Mapped[str | None] = mapped_column(String(255))  # "180g", "Clear vinyl"
     exclusive_to: Mapped[str | None] = mapped_column(String(120))  # "Urban Outfitters"

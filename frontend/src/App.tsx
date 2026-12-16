@@ -35,6 +35,7 @@ import { AlertPage } from './pages/AlertPage';
 import { HoldPage } from './pages/HoldPage';
 import { HoldsPage } from './pages/HoldsPage';
 import { InboxPage } from './pages/InboxPage';
+import { ScanPage } from './pages/ScanPage';
 import { MainNav, useSidebar } from './components/MainNav';
 
 export function App() { return <BrowserRouter><AuthProvider><WishlistProvider><AppShell /></WishlistProvider></AuthProvider></BrowserRouter>; }
@@ -134,6 +135,7 @@ export function AppShell() {
       <Route path="/wishlist" element={signedIn(<WishlistPage />)} />
       <Route path="/wishlist/:itemId/alert" element={signedIn(<AlertPage />)} />
       <Route path="/inbox" element={signedIn(<InboxPage />)} />
+      <Route path="/scan" element={<ScanPage />} />
       <Route path="/holds" element={signedIn(<HoldsPage />)} />
       <Route path="/holds/:id" element={signedIn(<HoldPage />)} />
       <Route path="/collection" element={signedIn(<CollectionPage />)} />

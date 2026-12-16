@@ -45,8 +45,8 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | EmptyRadius.dc.html | Empty: no stores in radius | Nearby stock rule 7 | v1 |
 | LocationDenied.dc.html | Error: location off, use ZIP | Onboarding | v1 |
 | StaleStock.dc.html | Warning: stale stock data | Nearby stock rule 5 | v1 |
-| ScanNoMatch.dc.html | Error: scan found no match | | v1.1 |
-| Scan.dc.html | Scan barcode or cover | | v1.1 |
+| ScanNoMatch.dc.html | Error: scan found no match | Barcode scan rule 4 | v1.1 |
+| Scan.dc.html | Scan barcode or cover | Barcode scan (#50; cover photo not built) | v1.1 |
 | Alert.dc.html | Price + distance alert | Alerts and notifications (#51) | v1.1 |
 | Inbox.dc.html | Notifications inbox | Alerts and notifications (#51) | v1.1 |
 | Holds.dc.html | Holds & orders | Holds (#52; online orders not built) | v1.1 |

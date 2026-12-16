@@ -28,6 +28,7 @@ export function CollectionPage() {
     <header className="collection-header">
       <h1 className="display">Collection</h1>
       <nav aria-label="Collection actions" className="collection-actions">
+        <Link className="button button--secondary" to="/scan">Scan a barcode</Link>
         <Link className="button button--secondary" to="/import">Import from Discogs</Link>
         <Link className="button button--primary" to="/collection/add">Add a record</Link>
       </nav>

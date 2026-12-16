@@ -223,6 +223,21 @@
         "title": "EmailBody",
         "type": "object"
       },
+      "Extend": {
+        "properties": {
+          "hours": {
+            "default": 24,
+            "enum": [
+              24,
+              48
+            ],
+            "title": "Hours",
+            "type": "integer"
+          }
+        },
+        "title": "Extend",
+        "type": "object"
+      },
       "Freshness": {
         "enum": [
           "verified",
@@ -262,6 +277,262 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HoldAlbum": {
+        "properties": {
+          "artist": {
+            "title": "Artist",
+            "type": "string"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "artist",
+          "cover_url"
+        ],
+        "title": "HoldAlbum",
+        "type": "object"
+      },
+      "HoldCount": {
+        "properties": {
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting"
+        ],
+        "title": "HoldCount",
+        "type": "object"
+      },
+      "HoldList": {
+        "properties": {
+          "past": {
+            "items": {
+              "$ref": "#/components/schemas/HoldView"
+            },
+            "title": "Past",
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/HoldView"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "waiting",
+          "past"
+        ],
+        "title": "HoldList",
+        "type": "object"
+      },
+      "HoldStore": {
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "area",
+          "phone",
+          "lat",
+          "lng"
+        ],
+        "title": "HoldStore",
+        "type": "object"
+      },
+      "HoldView": {
+        "properties": {
+          "album": {
+            "$ref": "#/components/schemas/HoldAlbum"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "condition": {
+            "title": "Condition",
+            "type": "string"
+          },
+          "copy_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copy Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "held_until": {
+            "format": "date-time",
+            "title": "Held Until",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "listing_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Id"
+          },
+          "pressing_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pressing Note"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          },
+          "price_now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Now"
+          },
+          "state": {
+            "enum": [
+              "held",
+              "expired",
+              "picked_up",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "still_listed": {
+            "title": "Still Listed",
+            "type": "boolean"
+          },
+          "store": {
+            "$ref": "#/components/schemas/HoldStore"
+          },
+          "wishlist_item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wishlist Item Id"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "album",
+          "pressing_note",
+          "store",
+          "price",
+          "condition",
+          "held_until",
+          "created_at",
+          "closed_at",
+          "listing_id",
+          "still_listed",
+          "price_now",
+          "wishlist_item_id",
+          "copy_id"
+        ],
+        "title": "HoldView",
         "type": "object"
       },
       "ImportChoice": {
@@ -602,6 +873,30 @@
         "title": "NewCopy",
         "type": "object"
       },
+      "NewHold": {
+        "properties": {
+          "hours": {
+            "default": 48,
+            "enum": [
+              24,
+              48,
+              72,
+              168
+            ],
+            "title": "Hours",
+            "type": "integer"
+          },
+          "listing_id": {
+            "title": "Listing Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "listing_id"
+        ],
+        "title": "NewHold",
+        "type": "object"
+      },
       "NewItem": {
         "properties": {
           "album_id": {
@@ -669,7 +964,8 @@
             "enum": [
               "stock",
               "price",
-              "store"
+              "store",
+              "hold"
             ],
             "title": "Kind",
             "type": "string"
@@ -757,6 +1053,17 @@
         "title": "OtherShop",
         "type": "object"
       },
+      "PickedUp": {
+        "properties": {
+          "another_copy": {
+            "default": false,
+            "title": "Another Copy",
+            "type": "boolean"
+          }
+        },
+        "title": "PickedUp",
+        "type": "object"
+      },
       "ResetBody": {
         "properties": {
           "password": {
@@ -838,6 +1145,17 @@
               }
             ],
             "title": "Notify Frequency"
+          },
+          "notify_holds": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Holds"
           },
           "notify_price": {
             "anyOf": [
@@ -2787,6 +3105,324 @@
         "summary": "Follow",
         "tags": [
           "stores"
+        ]
+      }
+    },
+    "/api/me/holds": {
+      "get": {
+        "description": "Rule 3: waiting for pickup (soonest first), then the past (newest first).",
+        "operationId": "holds_api_me_holds_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Holds",
+        "tags": [
+          "holds"
+        ]
+      },
+      "post": {
+        "description": "Rule 1: record a hold on a copy that's listed now.",
+        "operationId": "create_api_me_holds_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewHold"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/api/me/holds/count": {
+      "get": {
+        "operationId": "count_api_me_holds_count_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Count",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/api/me/holds/{hold_id}": {
+      "get": {
+        "operationId": "one_api_me_holds__hold_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "title": "Hold Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/api/me/holds/{hold_id}/again": {
+      "post": {
+        "description": "Rule 5: an expired hold, held again for 48 hours, while the shop still lists the copy.",
+        "operationId": "again_api_me_holds__hold_id__again_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "title": "Hold Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Again",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/api/me/holds/{hold_id}/cancel": {
+      "post": {
+        "operationId": "cancel_api_me_holds__hold_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "title": "Hold Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/api/me/holds/{hold_id}/extend": {
+      "post": {
+        "description": "Rule 4: the shop agreed to longer. Only while it's held, and up to two weeks from now.",
+        "operationId": "extend_api_me_holds__hold_id__extend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "title": "Hold Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Extend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extend",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/api/me/holds/{hold_id}/picked-up": {
+      "post": {
+        "description": "Rule 6: picked up adds the copy to the collection, like \"Got it?\" (AC-10). Late is fine.",
+        "operationId": "picked_up_api_me_holds__hold_id__picked_up_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "title": "Hold Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickedUp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Picked Up Api Me Holds  Hold Id  Picked Up Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Picked Up",
+        "tags": [
+          "holds"
         ]
       }
     },

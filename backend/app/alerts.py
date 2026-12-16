@@ -14,13 +14,15 @@ from app.geo import display_miles, haversine_mi, within_radius
 from app.grades import GRADES, grade_rank
 from app.inventory import visible_inventory
 from app.models import (
-    AlertListing, Notification, Pressing, StockListing, Store, StoreFollow, User, UserSettings, WishlistItem, ZipCode,
+    AlertListing, Hold, Notification, Pressing, StockListing, Store, StoreFollow, User, UserSettings, WishlistItem, ZipCode,
 )
 from app.routers.search import visible
 
 CHECK_EVERY = timedelta(minutes=1)
 KEEP_FOR = timedelta(days=90)
 NEW_FOR = timedelta(days=14)
+REMIND_BEFORE = timedelta(hours=24)
+HOLD_ENDED_FOR = timedelta(days=7)  # an older ended hold isn't news any more
 
 
 def deliver_at(frequency: str, now: datetime) -> datetime:
@@ -34,11 +36,11 @@ def deliver_at(frequency: str, now: datetime) -> datetime:
 
 
 def _notify(db: Session, user: User, prefs: UserSettings, kind: str, key: str, title: str, body: str,
-            link: str, now: datetime) -> None:
+            link: str, now: datetime, instant: bool = False) -> None:
     if db.scalar(select(Notification.id).where(Notification.user_id == user.id, Notification.key == key)):
         return
     db.add(Notification(user_id=user.id, kind=kind, key=key, title=title, body=body, link=link,
-                        created_at=now, deliver_at=deliver_at(prefs.notify_frequency or "instant", now)))
+                        created_at=now, deliver_at=now if instant else deliver_at(prefs.notify_frequency or "instant", now)))
 
 
 def _price(value) -> str:
@@ -112,6 +114,27 @@ def _store_arrivals(db: Session, user: User, prefs: UserSettings, now: datetime)
                 f"/stores/{follow.store_id}", now)
 
 
+def _hold_news(db: Session, user: User, prefs: UserSettings, now: datetime) -> None:
+    """Holds rule 7: a reminder the day before a hold ends, and a note once it has ended. Always
+    instant: a digest would arrive too late to act on."""
+    if prefs.notify_holds is False:
+        return
+    holds = db.scalars(select(Hold).where(Hold.user_id == user.id, Hold.status == "held",
+                                          Hold.held_until > now - HOLD_ENDED_FOR, Hold.held_until <= now + REMIND_BEFORE)
+                       .options(joinedload(Hold.store), joinedload(Hold.pressing))).all()
+    for hold in holds:
+        title, shop = hold.pressing.album.title, hold.store.name
+        stamp = hold.held_until.strftime("%Y%m%d%H%M")  # a new end time can remind again
+        if hold.held_until > now:
+            if hold.held_until - hold.created_at <= REMIND_BEFORE:
+                continue  # a hold shorter than a day needs no reminder
+            _notify(db, user, prefs, "hold", f"hold-soon:{hold.id}:{stamp}", f"Your hold on {title} ends soon",
+                    f"{shop} holds it for less than a day more", "/holds", now, instant=True)
+        else:
+            _notify(db, user, prefs, "hold", f"hold-ended:{hold.id}:{stamp}", f"Your hold on {title} has ended",
+                    f"Hold it again at {shop} or see other shops", f"/holds/{hold.id}", now, instant=True)
+
+
 def check(db: Session, user: User, prefs: UserSettings, now: datetime) -> None:
     """Find what's new for this collector, at most once a minute."""
     if prefs.notifications_checked_at and now - prefs.notifications_checked_at < CHECK_EVERY:
@@ -119,5 +142,6 @@ def check(db: Session, user: User, prefs: UserSettings, now: datetime) -> None:
     prefs.notifications_checked_at = now
     _wish_alerts(db, user, prefs, now)
     _store_arrivals(db, user, prefs, now)
+    _hold_news(db, user, prefs, now)
     delete_where(db, Notification, Notification.user_id == user.id, Notification.created_at < now - KEEP_FOR)
     db.commit()

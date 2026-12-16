@@ -2,6 +2,7 @@ import { useAuth } from '../AuthContext';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchCollection, fetchCopy, gradePair, type CollectionResponse, type CollectionSort } from '../collection';
 import { Cover } from '../components/AlbumTile';
+import { HoldsLink } from '../components/HoldForm';
 import { ListPlaceholder } from '../components/ListPlaceholder';
 import { useCachedList } from '../listCache';
 import { loadsOnIntent } from '../pageData';
@@ -31,6 +32,7 @@ export function CollectionPage() {
         <Link className="button button--primary" to="/collection/add">Add a record</Link>
       </nav>
     </header>
+    <HoldsLink />
     {state.kind === 'loaded' && <dl className="collection-stats">
       <div><dt>Records</dt><dd>{state.data.stats.records}</dd></div>
       <div><dt>Artists</dt><dd>{state.data.stats.artists}</dd></div>

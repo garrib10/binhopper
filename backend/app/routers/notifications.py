@@ -26,7 +26,7 @@ Now = Annotated[datetime, Depends(get_now)]
 
 class NotificationView(BaseModel):
     id: int
-    kind: Literal["stock", "price", "store"]
+    kind: Literal["stock", "price", "store", "hold"]
     title: str
     body: str
     link: str

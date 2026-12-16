@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { announceUnread, fetchInbox, markAllRead, markRead, when, type Inbox, type NotificationView } from '../alerts';
 import { ListPlaceholder } from '../components/ListPlaceholder';
 
-const TAG: Record<NotificationView['kind'], string> = { stock: 'IN', price: '$', store: 'NEW' };
+const TAG: Record<NotificationView['kind'], string> = { stock: 'IN', price: '$', store: 'NEW', hold: 'HOLD' };
 
 /** Inbox (SPEC.md › Alerts and notifications rule 3; mockup Inbox.dc.html; #51). */
 export function InboxPage() {

@@ -21,6 +21,7 @@ export interface AccountSettings {
   notify_stock: boolean;
   notify_price: boolean;
   notify_stores: boolean;
+  notify_holds: boolean;
 }
 
 export type SettingsChange = Partial<Omit<AccountSettings, 'email' | 'sign_in_methods' | 'genres'>>;

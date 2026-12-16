@@ -16,6 +16,10 @@ export interface AlertView {
   home_zip: string | null;
 }
 
+export interface AppAddress {
+  app_url: string;
+}
+
 export interface CopyChange {
   media_grade?: string | null;
   sleeve_grade?: string | null;

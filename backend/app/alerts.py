@@ -39,6 +39,7 @@ def _notify(db: Session, user: User, prefs: UserSettings, kind: str, key: str, t
             link: str, now: datetime, instant: bool = False) -> None:
     if db.scalar(select(Notification.id).where(Notification.user_id == user.id, Notification.key == key)):
         return
+    now = now.replace(microsecond=0)  # MySQL DATETIME rounds, which could put it a moment in the future
     db.add(Notification(user_id=user.id, kind=kind, key=key, title=title, body=body, link=link,
                         created_at=now, deliver_at=now if instant else deliver_at(prefs.notify_frequency or "instant", now)))
 

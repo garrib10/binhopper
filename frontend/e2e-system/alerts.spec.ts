@@ -5,7 +5,7 @@ import { signUp } from '../test/system-account';
 test('AC-25 an alert on a wishlist record lands in the inbox, and reading it clears the count', async ({ page }, testInfo) => {
   await signUp(page, `alert-${testInfo.project.name}`);
   await page.goto('/you/settings');
-  await page.getByLabel('Home ZIP').fill('10011');
+  await page.getByRole('textbox', { name: 'Home ZIP' }).fill('10011');
   await page.getByRole('button', { name: 'Save ZIP' }).click();
   await expect(page.getByText('Home ZIP saved')).toBeVisible();
 

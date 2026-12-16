@@ -14,8 +14,8 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.db import delete_where, get_session
 from app.models import (
-    Album, AuthToken, CollectionItem, DiscogsAccount, ImportJob, Pressing, StockReport, User, UserSession, UserSettings,
-    WishlistItem, ZipCode,
+    Album, AuthToken, CollectionItem, DiscogsAccount, ImportJob, Pressing, StockReport, StoreFollow, User, UserSession,
+    UserSettings, WishlistItem, ZipCode,
 )
 from app.routers.discogs_import import forget_discogs
 from app.routers.stock import get_now
@@ -148,6 +148,8 @@ def download_data(user: Me, db: DB, now: Now):
     sessions = db.scalars(select(UserSession).where(UserSession.user_id == user.id)).all()
     discogs = db.get(DiscogsAccount, user.id)
     imports = db.scalars(select(ImportJob).where(ImportJob.user_id == user.id)).all()
+    follows = db.scalars(select(StoreFollow).where(StoreFollow.user_id == user.id)
+                         .options(joinedload(StoreFollow.store))).all()
 
     def when(value):
         return value.isoformat() if value else None
@@ -168,6 +170,7 @@ def download_data(user: Me, db: DB, now: Now):
                         "price_paid": float(i.price_paid) if i.price_paid is not None else None,
                         "bought_at": i.bought_at, "notes": i.notes, "added": when(i.added_at)}
                        for i in collection_rows(db, user)],
+        "following": [{"shop": f.store.name, "area": f.store.area, "since": when(f.created_at)} for f in follows],
         "stock_reports": [{"listing_id": r.listing_id, "result": r.result,
                            "reported_price": float(r.reported_price) if r.reported_price is not None else None,
                            "created_at": when(r.created_at)} for r in reports],
@@ -188,7 +191,7 @@ def delete_account(user: Me, request: Request, db: DB):
     """Delete the account and its data (AC-15). Stock reports stay, anonymized, for listing
     accuracy (SPEC › Privacy › Account deletion)."""
     db.execute(update(StockReport).where(StockReport.user_id == user.id).values(user_id=None))
-    for model in (WishlistItem, CollectionItem, UserSession, AuthToken):
+    for model in (WishlistItem, CollectionItem, StoreFollow, UserSession, AuthToken):
         delete_where(db, model, model.user_id == user.id)
     forget_discogs(db, user)  # tokens, import jobs, pending lookups
     db.delete(user)  # its settings row goes with it (cascade)

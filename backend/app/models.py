@@ -218,9 +218,26 @@ class StockListing(Base):
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
     discogs_listing_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
+    # When the shop first had this copy: "New arrivals" (Store profiles rule 3). Our own time,
+    # not Discogs data, set where a listing is made. Rows from before #53 have none and never count as new.
+    first_seen_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
 
     store: Mapped[Store] = relationship()
     pressing: Mapped[Pressing] = relationship()
+
+
+class StoreFollow(Base):
+    """A collector follows a shop for its new arrivals (Store profiles rule 4). Private to them."""
+
+    __tablename__ = "store_follows"
+    __table_args__ = (UniqueConstraint("user_id", "store_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    store: Mapped[Store] = relationship()
 
 
 class StockReport(Base):

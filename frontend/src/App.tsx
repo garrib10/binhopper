@@ -29,6 +29,7 @@ import { SightingPage } from './pages/SightingPage';
 import { WishlistProvider } from './WishlistContext';
 import { fetchSettings } from './account';
 import { loadsOnIntent, prefetch } from './pageData';
+import { StorePage } from './pages/StorePage';
 import { AddressBanner } from './components/AddressBanner';
 import { MainNav, useSidebar } from './components/MainNav';
 
@@ -143,6 +144,7 @@ export function AppShell() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/onboarding" element={signedIn(<OnboardingPage />)} />
       <Route path="/stock/:id/report" element={signedIn(<ReportPage />)} />
+      <Route path="/stores/:id" element={<StorePage />} />
       <Route path="/stores/:id/report" element={signedIn(<SightingPage />)} />
       <Route path="*" element={<NotFound />} />
     </Routes>

@@ -154,6 +154,14 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
 3. Records already in the app are matched by Discogs release ID and skipped. The summary shows added, wishlisted and skipped counts.
 4. The import runs in the worker, through the same 60-per-minute Discogs queue as the catalog and inventory sync; the Import screen shows progress. Releases not in the catalog yet are looked up by the worker and land when found ("being looked up"); ones still unknown after a day are left out and counted. Two copies of a release in the Discogs collection come in as two copies; a pressing the user owned before the import is skipped.
 
+### Store profiles (v1.1)
+
+1. **Every shop has a page** at `/stores/{id}` (mockup `Store.dc.html`, #53): name, distance from your ZIP, area, and today's hours in your own time when the shop's hours are known ("Open until 9 pm", "Opens at 11 am", "Closed today"), then Follow, Directions and Call, the week's hours, the address and Website. Hours come from OpenStreetMap; a form the app can't read (such as "by appointment") shows as written. Shop names in Nearby stock (the stock list and "Other record shops nearby") link here.
+2. **What it stocks:** how many records it has in stock now, its top three genres from that stock, and where the stock comes from ("Stock synced from Discogs" or "Stock from collector reports"). A shop with nothing listed says "No online inventory. Call to check." and makes no price or stock claim (Nearby stock rule 9). Stock follows the Nearby stock rules: inactive shops have no page, and Discogs listings more than six hours old never show.
+3. **New arrivals:** records in stock now that first showed up at this shop in the last 14 days, newest first, up to 24, each with cover, title, artist, condition, pressing, price and how long ago; each opens its hold-or-buy page. A shop's first Discogs sync is its starting stock, not new arrivals. A record seen on the shelf again by a collector counts as new. Records on your wishlist are marked "On your wishlist". **Wishlist matches** (signed in): every record in stock there that's on your wishlist, under the wishlist's pressing rule (a wish for any pressing, or for that pressing).
+4. **Follow:** signed-in collectors can follow a shop ("Follow" / "Following", a toggle). Following says "You'll get new arrivals from this shop in your inbox"; the inbox comes with alerts (#51). Signed out, Follow goes to sign in and comes back. Follows are private: no one else can see who follows a shop or which shops you follow. They are in "Download my data" and are deleted with the account.
+5. Not yet: a storefront photo and "I'm here: confirm stock" from the mockup. Shops have no photos yet, and stock is confirmed per record (Report stock, I saw it here).
+
 ### Account settings ("You")
 
 1. Opened from the profile button in the header on every main screen, mobile and desktop.
@@ -165,7 +173,7 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
 
 ## Data model
 
-Eighteen tables cover v1 in MySQL 8: the ten below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
+Nineteen tables cover v1 and v1.1 so far in MySQL 8: the eleven below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
 
 | Table | Key fields | Relates to |
 | --- | --- | --- |
@@ -175,7 +183,8 @@ Eighteen tables cover v1 in MySQL 8: the ten below, the album\_genres join table
 | albums (Discogs "master") | id, discogs\_master\_id, artist\_id, title, year, cover\_url, tracklist (JSON with side positions) | artists, pressings |
 | pressings (Discogs "release") | id, discogs\_release\_id, album\_id, label, catalog\_no, barcode, format, variant\_note, exclusive\_to | albums, stock\_listings |
 | stores | shop\_key (unique), osm\_id (nullable, unique), active, verified\_at, id, name, address, lat, lng, phone, website, hours, discogs\_seller\_name, source | stock\_listings, stock\_reports |
-| stock\_listings | id, store\_id, pressing\_id, price, condition, quantity, source, last\_synced\_at, last\_verified\_at | stores, pressings |
+| stock\_listings | id, store\_id, pressing\_id, price, condition, quantity, source, last\_synced\_at, last\_verified\_at, first\_seen\_at | stores, pressings |
+| store\_follows | id, user\_id, store\_id, created\_at (one per user and shop) | users, stores |
 | stock\_reports | id, listing\_id, user\_id, result (present / missing / different\_price), reported\_price, created\_at | stock\_listings, users |
 | wishlist\_items | id, user\_id, album\_id, pressing\_id (nullable = any), max\_price, min\_condition, created\_at | users, albums, pressings |
 | collection\_items | id, user\_id, pressing\_id, media\_grade, sleeve\_grade, price\_paid, bought\_at, notes, added\_at | users, pressings |
@@ -237,6 +246,8 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | GET | /albums/{id}/online | Online seller links |
 | GET, POST | /stock/{listingId}, /stock/{listingId}/reports | Report screen data; "On the shelf" / "missing" / price report |
 | GET, POST | /stores/{storeId}/sighting, /stores/{storeId}/sightings | "I saw it here" at a shop with no online inventory |
+| GET | /stores/{storeId}?zip= | Store profile: hours, stock summary, new arrivals, wishlist matches, following |
+| POST, DELETE | /me/follows/{storeId} | Follow or unfollow a shop |
 | GET, POST, PATCH, DELETE | /me/wishlist | Read, add, change, remove wishlist items (GET /me/wishlist/albums: hearted album ids) |
 | GET, POST, PATCH, DELETE | /me/collection | Manage collection copies (POST answers 409 for an owned pressing unless `another_copy`; GET /me/collection/owned?album_id= for the album page) |
 | GET, POST | /me/import/discogs | Import status; start a Discogs import (run by the worker) |
@@ -291,6 +302,9 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-19 | Account | Given a new email sign-up, when the emailed link is opened, then the account is verified and signed in; the same link fails a second time, and a link older than 24 h fails | API + E2E |
 | AC-20 | Account | Given an unknown email or a wrong password, then sign-in, sign-up, forgot-password and resend-verification respond identically (same status and body) | API |
 | AC-21 | Account | Given a password reset, then all the user's other sessions end and the reset link works once, within 1 h | API + E2E |
+| AC-22 | Store profiles | Given a shop's listings, then New arrivals shows only records in stock now that first showed up in the last 14 days, newest first, never a Discogs listing more than six hours old, and never a shop's starting stock from its first Discogs sync | API + E2E |
+| AC-23 | Store profiles | Given a signed-in collector, when they follow a shop, then it stays followed after a reload, only they can see it, and it is in their data download and deleted with their account | API + E2E |
+| AC-24 | Store profiles | Given wishlist items for any pressing, this pressing and another pressing, then Wishlist matches lists only records the wishlist rule allows | API |
 
 **Test approach**
 

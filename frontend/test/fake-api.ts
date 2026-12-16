@@ -19,7 +19,18 @@ export const settings = { username: 'crate_digger', email: 'collector@example.co
   privacy_wishlist: 'private', favorite_genres: ['Rock'], genres: ['Rock', 'Jazz', 'Soul & Funk', 'Hip-Hop', 'Electronic', 'Folk',
     'Country', 'Reggae', 'Classical', 'Metal', 'Latin', 'Blues'] };
 
+const arrival = (id: number, title: string, days: number, onWishlist = false) => ({ listing_id: id, album_id: 1, title, artist: 'Fleetwood Mac',
+  cover_url: null, pressing_note: '180g reissue', condition: 'New', price: 26,
+  first_seen_at: new Date(Date.UTC(2026, 9, 22 - days, 12)).toISOString().slice(0, 19), on_wishlist: onWishlist });
+const storeProfile = { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', address: '12 W 18th St, New York, NY', phone: '+1 212 555 0101',
+  website: 'https://spincycle.example', lat: 40.75, lng: -74, distance_mi: 3.2,
+  hours_week: [[['11:00', '20:00']], [['11:00', '20:00']], [['11:00', '20:00']], [['11:00', '20:00']], [['11:00', '21:00']], [['10:00', '21:00']], [['12:00', '18:00']]],
+  hours_text: 'Mo-Th 11:00-20:00; Fr 11:00-21:00; Sa 10:00-21:00; Su 12:00-18:00', stock_source: 'discogs', in_stock: 42,
+  top_genres: ['Rock', 'Jazz', 'Soul'], new_arrivals: [arrival(1, 'Rumours', 1, true), arrival(2, 'Tusk', 3), arrival(3, 'Mirage', 9)],
+  wishlist_matches: [arrival(1, 'Rumours', 1, true)], following: false };
+
 const ROUTES: [RegExp, unknown][] = [
+  [/\/api\/stores\/\d+(\?|$)/, storeProfile],
   [/\/api\/auth\/me$/, { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'] }],
   [/\/api\/auth\/providers$/, { google: true }],
   [/\/api\/me\/wishlist\/albums$/, { album_ids: [1] }],

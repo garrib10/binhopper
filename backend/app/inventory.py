@@ -50,10 +50,14 @@ def sync_store(queue, store, now=utcnow):
         StockListing.store_id == store.id, StockListing.source == "discogs")).all()
     by_id = {row.discogs_listing_id: row for row in existing}
     synced = now()
+    # A shop's first sync is its starting stock, not new arrivals (Store profiles rule 3):
+    # otherwise turning the worker on would mark every record in every shop as new.
+    first_sync = not existing
     for identifier, (pressing_id, price, quantity, condition) in records.items():
         row = by_id.get(identifier)
         if row is None:
-            row = StockListing(store_id=store.id, discogs_listing_id=identifier, source="discogs")
+            row = StockListing(store_id=store.id, discogs_listing_id=identifier, source="discogs",
+                               first_seen_at=None if first_sync else synced)
             queue.session.add(row)
         row.pressing_id, row.price, row.quantity, row.condition = pressing_id, price, quantity, condition
         row.last_synced_at = synced

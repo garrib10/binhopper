@@ -25,6 +25,7 @@ from app.routers.discogs_import import router as discogs_import_router
 from app.routers.search import router as search_router
 from app.routers.albums import router as albums_router
 from app.routers.artists import router as artists_router
+from app.routers.stores import router as stores_router
 
 setup_logging("api")
 
@@ -73,6 +74,7 @@ app.include_router(stock.router)
 app.include_router(search_router)
 app.include_router(albums_router)
 app.include_router(artists_router)
+app.include_router(stores_router)
 
 
 @app.get("/api/health", tags=["health"])

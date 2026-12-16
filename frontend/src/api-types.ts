@@ -123,6 +123,39 @@ export interface ShopSighting {
   price: number;
 }
 
+export interface StoreProfile {
+  id: number;
+  name: string;
+  area: string | null;
+  address: string | null;
+  phone: string | null;
+  website: string | null;
+  lat: number;
+  lng: number;
+  distance_mi: number | null;
+  hours_week: string[][][] | null;
+  hours_text: string | null;
+  stock_source: string;
+  in_stock: number;
+  top_genres: string[];
+  new_arrivals: StoreRecord[];
+  wishlist_matches: StoreRecord[];
+  following: boolean;
+}
+
+export interface StoreRecord {
+  listing_id: number;
+  album_id: number;
+  title: string;
+  artist: string;
+  cover_url: string | null;
+  pressing_note: string | null;
+  condition: string;
+  price: number;
+  first_seen_at: string | null;
+  on_wishlist: boolean;
+}
+
 export interface TokenBody {
   token: string;
 }

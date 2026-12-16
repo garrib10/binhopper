@@ -759,6 +759,246 @@
         "title": "ShopSighting",
         "type": "object"
       },
+      "StoreProfile": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "distance_mi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Mi"
+          },
+          "following": {
+            "title": "Following",
+            "type": "boolean"
+          },
+          "hours_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Text"
+          },
+          "hours_week": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Week"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "in_stock": {
+            "title": "In Stock",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "new_arrivals": {
+            "items": {
+              "$ref": "#/components/schemas/StoreRecord"
+            },
+            "title": "New Arrivals",
+            "type": "array"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "stock_source": {
+            "title": "Stock Source",
+            "type": "string"
+          },
+          "top_genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Top Genres",
+            "type": "array"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "wishlist_matches": {
+            "items": {
+              "$ref": "#/components/schemas/StoreRecord"
+            },
+            "title": "Wishlist Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "area",
+          "address",
+          "phone",
+          "website",
+          "lat",
+          "lng",
+          "distance_mi",
+          "hours_week",
+          "hours_text",
+          "stock_source",
+          "in_stock",
+          "top_genres",
+          "new_arrivals",
+          "wishlist_matches",
+          "following"
+        ],
+        "title": "StoreProfile",
+        "type": "object"
+      },
+      "StoreRecord": {
+        "properties": {
+          "album_id": {
+            "title": "Album Id",
+            "type": "integer"
+          },
+          "artist": {
+            "title": "Artist",
+            "type": "string"
+          },
+          "condition": {
+            "title": "Condition",
+            "type": "string"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "first_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Seen At"
+          },
+          "listing_id": {
+            "title": "Listing Id",
+            "type": "integer"
+          },
+          "on_wishlist": {
+            "title": "On Wishlist",
+            "type": "boolean"
+          },
+          "pressing_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pressing Note"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "listing_id",
+          "album_id",
+          "title",
+          "artist",
+          "cover_url",
+          "pressing_note",
+          "condition",
+          "price",
+          "first_seen_at",
+          "on_wishlist"
+        ],
+        "title": "StoreRecord",
+        "type": "object"
+      },
       "TokenBody": {
         "properties": {
           "token": {
@@ -2233,6 +2473,75 @@
         ]
       }
     },
+    "/api/me/follows/{store_id}": {
+      "delete": {
+        "operationId": "unfollow_api_me_follows__store_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "store_id",
+            "required": true,
+            "schema": {
+              "title": "Store Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unfollow",
+        "tags": [
+          "stores"
+        ]
+      },
+      "post": {
+        "description": "Rule 4. Following twice is fine.",
+        "operationId": "follow_api_me_follows__store_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "store_id",
+            "required": true,
+            "schema": {
+              "title": "Store Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Follow",
+        "tags": [
+          "stores"
+        ]
+      }
+    },
     "/api/me/import/discogs": {
       "get": {
         "operationId": "import_status_api_me_import_discogs_get",
@@ -2810,6 +3119,66 @@
         "summary": "Report Listing",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/stores/{store_id}": {
+      "get": {
+        "description": "Rules 1\u20134. Wishlist matches and \"following\" only for the signed-in collector.",
+        "operationId": "store_profile_api_stores__store_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "store_id",
+            "required": true,
+            "schema": {
+              "title": "Store Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "zip",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d{5}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zip"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Store Profile",
+        "tags": [
+          "stores"
         ]
       }
     },

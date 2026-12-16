@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import delete_where, get_session
+from app.discogs_oauth import configured as discogs_configured
 from app.google_oidc import GoogleOIDC, GoogleSignInError, get_google
 from app.mailer import send_email
 from app.models import AuthToken, OAuthState, User, UserSession, UserSettings
@@ -331,7 +332,8 @@ def current(user: Annotated[User | None, Depends(optional_user)]):
 
 @router.get("/providers")
 def providers(google: Annotated[GoogleOIDC | None, Depends(get_google)]):
-    return {"google": google is not None}
+    """Which sign-in and import options this server has keys for. No secrets, only on/off."""
+    return {"google": google is not None, "discogs_import": discogs_configured()}
 
 
 # --- Google -------------------------------------------------------------------------

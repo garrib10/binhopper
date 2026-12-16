@@ -292,6 +292,72 @@ only when the release sign-off says go:
    through `<app>/api/health`, frontend HTTP 200, sign-in cookies set on the app's own origin,
    no fictional sample rows, and monitoring (section 5).
 
+## After the soft launch (#215)
+
+The production steps held back at the soft launch, in order. Each one is set in a dashboard;
+the repo only checks the result. After any of them, check from your own machine (from
+`backend/`, with the virtualenv):
+
+```bash
+python -m scripts.check_production https://binhopper.vercel.app
+```
+
+It reads only public endpoints through the app's own address, like a visitor's browser, and
+prints one line each for the API (with its commit), the database, Google sign-in, Google's
+callback address and the Discogs import. `ok` is working, `off` is not set yet (with the
+step to do), and `FAIL` is broken. Add `--expect google discogs_import` once both should be on,
+so a feature that is still off fails too. Production sleeps, so the first try after a quiet
+spell can time out: run it again a minute later.
+
+**Before inviting testers**
+
+1. **Google sign-in.** In Google Cloud → Clients → the Binhopper web client, add
+   `https://binhopper.vercel.app/api/auth/google/callback` to the redirect URIs. Set
+   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (the same client as staging) on the production
+   `binhopper` service ([Sign-in](#sign-in-email-and-google-38)). Add each tester under
+   **Audience → Test users** (the limit is 100 while in Testing). Check: `Google sign-in: on`, and
+   `Google callback: ok`.
+2. **Privacy check with a second account** (AC-13). Use two browsers, or a normal and a private
+   window: the owner signed in with email, and a test user signed in with Google. Give each
+   account a home ZIP, one wishlist record and one collection copy, and leave You → Privacy at
+   "Only me".
+   - In the owner's browser, open the copy (Collection → the record) and note its address,
+     `/collection/<id>`. Open that address in the test user's browser. It must say "That copy isn't in your
+     collection." and show nothing of the owner's. Repeat the other way round.
+   - Each account's Wishlist, Collection and You → Download all my data list only its own records.
+   - v1 has no public profile page, so there is nothing more to see from outside. Sharing comes with
+     the social features.
+
+**When the app should show real stock**
+
+3. **Worker and Discogs import together.**
+   - Take a [manual backup](#manual-database-backup) first.
+   - Create the production `worker` service ([Discogs worker](#discogs-catalog-and-inventory-worker-90)).
+     Give it `DATABASE_URL`, `DISCOGS_TOKEN` and `DISCOGS_USER_AGENT`.
+   - Generate a new `TOKEN_ENCRYPTION_KEY` for production (never staging's, and never changed later).
+     Set it, with `DISCOGS_CONSUMER_KEY` and `DISCOGS_CONSUMER_SECRET`, on **both** the API and the
+     worker. Add `https://binhopper.vercel.app/api/discogs/callback` as the Discogs application's
+     callback, or create a separate production application.
+   - Raise Railway's usage limit to cover the extra service.
+   - Each shop's first sync is its starting stock, so a shop page's New arrivals stays empty until
+     records first show up after that sync.
+   - Check: `Discogs import: on`. Signed in, You → Import from Discogs connects. Within a few hours,
+     a shop with a Discogs seller name shows stock with "Stock synced from Discogs".
+4. **A bigger catalog.** After a fresh backup, load the monthly CC0 dump
+   ([CATALOG.md](CATALOG.md), [Loading production data](#loading-production-data)). Without
+   it, the worker skips listings for releases outside the 30-release sample.
+5. **Monitoring.** Create the two uptime monitors with a 30–60 minute interval (not 3 minutes,
+   because production sleeps and frequent checks keep it awake). Then create the worker heartbeat,
+   put its URL in the worker's `HEARTBEAT_URL`, and send a test alert
+   ([section 5](#5-better-stack-monitoring-84)).
+
+**Housekeeping**
+
+6. **Playwright 1.66+, on or after 2026-12-24.** Bump `@playwright/test` and set the same version on
+   the visual image in `.github/workflows/ci.yml` and `frontend/scripts/visual-docker.sh`. Remove the
+   `1.65.x` ignore in `.github/dependabot.yml` (#208). Then run `npm run visual:update` and
+   `npm run e2e:all`, and close Dependabot's #210.
+
 ## Origin secret: only the Vercel proxy reaches the API
 
 Since #122, the API rejects `/api` requests (403 `{"detail":"Forbidden"}`) that don't carry the
@@ -385,7 +451,7 @@ monitors exist, send yourself a test alert from one of them to confirm it arrive
 ### Uptime monitors
 
 Production only; deferred at the soft launch until real users (#215), because frequent checks keep a
-sleeping service awake. Staging isn't monitored. In a monitor group named
+sleeping service awake (use 30–60 minutes there, [After the soft launch](#after-the-soft-launch-215)). Staging isn't monitored. In a monitor group named
 **Binhopper**:
 
 | Monitor | URL | Expect | Interval |

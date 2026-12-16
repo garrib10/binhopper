@@ -1265,6 +1265,7 @@
     },
     "/api/auth/providers": {
       "get": {
+        "description": "Which sign-in and import options this server has keys for. No secrets, only on/off.",
         "operationId": "providers_api_auth_providers_get",
         "responses": {
           "200": {

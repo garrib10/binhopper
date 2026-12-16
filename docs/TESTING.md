@@ -107,6 +107,8 @@ the moment it loads, and loading twice is a no-op.
 - The only real Discogs call is the nightly smoke test (#69, `.github/workflows/discogs-smoke.yml`,
   `backend/scripts/discogs_smoke.py`): two read-only GETs through the worker's queue and parser,
   scheduled and on demand, never on PRs. It needs the `DISCOGS_TOKEN` repository secret.
+- `scripts/check_production.py` (#215) is run by hand against a deployed app, never by tests or
+  CI; `test_check_production.py` fakes the app with an httpx `MockTransport`.
 
 ## CI gates
 

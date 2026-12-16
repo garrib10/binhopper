@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.db import delete_where, get_session
 from app.models import (
-    Album, AuthToken, CollectionItem, DiscogsAccount, ImportJob, Pressing, StockReport, StoreFollow, User, UserSession,
+    Album, AuthToken, CollectionItem, DiscogsAccount, ImportJob, Pressing, AlertListing, Notification, StockReport, StoreFollow, User, UserSession,
     UserSettings, WishlistItem, ZipCode,
 )
 from app.routers.discogs_import import forget_discogs
@@ -47,6 +47,10 @@ class SettingsChange(BaseModel):
     privacy_collection: Visibility | None = None
     privacy_wishlist: Visibility | None = None
     favorite_genres: list[str] | None = None
+    notify_frequency: Literal["instant", "digest", "weekly"] | None = None
+    notify_stock: bool | None = None
+    notify_price: bool | None = None
+    notify_stores: bool | None = None
 
     @field_validator("username")
     @classmethod
@@ -87,6 +91,9 @@ def view(user: User, prefs: UserSettings) -> dict:
         "privacy_wishlist": prefs.privacy_wishlist,
         "favorite_genres": prefs.favorite_genres or [],
         "genres": GENRES,
+        "notify_frequency": prefs.notify_frequency or "instant",
+        "notify_stock": prefs.notify_stock is not False, "notify_price": prefs.notify_price is not False,
+        "notify_stores": prefs.notify_stores is not False,
     }
 
 
@@ -107,7 +114,8 @@ def change_settings(body: SettingsChange, user: Me, db: DB):
     if changes.get("home_zip") and db.get(ZipCode, changes["home_zip"]) is None:
         raise HTTPException(422, "We don't have that ZIP yet. Check it or try a nearby one.")
     for field, value in changes.items():
-        if value is None and field in {"username", "default_radius_mi", "theme"}:
+        if value is None and field in {"username", "default_radius_mi", "theme", "notify_frequency",
+                                          "notify_stock", "notify_price", "notify_stores"}:
             continue  # required on the account; ignore an explicit null
         setattr(user if hasattr(User, field) else prefs, field, value)
     db.commit()
@@ -148,6 +156,8 @@ def download_data(user: Me, db: DB, now: Now):
     sessions = db.scalars(select(UserSession).where(UserSession.user_id == user.id)).all()
     discogs = db.get(DiscogsAccount, user.id)
     imports = db.scalars(select(ImportJob).where(ImportJob.user_id == user.id)).all()
+    notifications = db.scalars(select(Notification).where(Notification.user_id == user.id)
+                               .order_by(Notification.created_at)).all()
     follows = db.scalars(select(StoreFollow).where(StoreFollow.user_id == user.id)
                          .options(joinedload(StoreFollow.store))).all()
 
@@ -163,7 +173,10 @@ def download_data(user: Me, db: DB, now: Now):
                      if k not in {"username", "email", "sign_in_methods", "genres"}},
         "wishlist": [{"album": w.album.title, "artist": w.album.artist.name, "pressing_id": w.pressing_id,
                       "max_price": float(w.max_price) if w.max_price is not None else None,
-                      "min_condition": w.min_condition, "added": when(w.created_at)} for w in wishlist],
+                      "min_condition": w.min_condition, "added": when(w.created_at),
+                      "alert": {"on": bool(w.alert_on), "radius_mi": w.alert_radius_mi}} for w in wishlist],
+        "notifications": [{"title": n.title, "body": n.body, "created_at": when(n.created_at),
+                           "read_at": when(n.read_at)} for n in notifications],
         "collection": [{"album": i.pressing.album.title, "artist": i.pressing.album.artist.name,
                         "pressing": i.pressing.variant_note or i.pressing.label or i.pressing.format,
                         "media_grade": i.media_grade, "sleeve_grade": i.sleeve_grade,
@@ -191,7 +204,7 @@ def delete_account(user: Me, request: Request, db: DB):
     """Delete the account and its data (AC-15). Stock reports stay, anonymized, for listing
     accuracy (SPEC › Privacy › Account deletion)."""
     db.execute(update(StockReport).where(StockReport.user_id == user.id).values(user_id=None))
-    for model in (WishlistItem, CollectionItem, StoreFollow, UserSession, AuthToken):
+    for model in (WishlistItem, CollectionItem, StoreFollow, Notification, AlertListing, UserSession, AuthToken):
         delete_where(db, model, model.user_id == user.id)
     forget_discogs(db, user)  # tokens, import jobs, pending lookups
     db.delete(user)  # its settings row goes with it (cascade)

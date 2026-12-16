@@ -1,6 +1,21 @@
 // Generated from backend/openapi.json by backend/scripts/export_openapi.py (#68).
 // Do not edit: change the Pydantic models, then run `python -m scripts.export_openapi`.
 
+export interface AlertChange {
+  on: boolean;
+  max_price?: number | null;
+  radius_mi?: 10 | 25 | 50 | 100 | null;
+  min_condition?: string | null;
+}
+
+export interface AlertView {
+  on: boolean;
+  max_price: number | null;
+  radius_mi: number | null;
+  min_condition: string | null;
+  home_zip: string | null;
+}
+
 export interface CopyChange {
   media_grade?: string | null;
   sleeve_grade?: string | null;
@@ -33,6 +48,11 @@ export interface HTTPValidationError {
 export interface ImportChoice {
   collection?: boolean;
   wantlist?: boolean;
+}
+
+export interface Inbox {
+  unread: number;
+  items: NotificationView[];
 }
 
 export interface ListingReport {
@@ -89,6 +109,16 @@ export interface NewItem {
   album_id: number;
 }
 
+export interface NotificationView {
+  id: number;
+  kind: "stock" | "price" | "store";
+  title: string;
+  body: string;
+  link: string;
+  created_at: string;
+  read: boolean;
+}
+
 export interface OtherShop {
   store_id: number;
   name: string;
@@ -114,6 +144,10 @@ export interface SettingsChange {
   privacy_collection?: "public" | "private" | null;
   privacy_wishlist?: "public" | "private" | null;
   favorite_genres?: string[] | null;
+  notify_frequency?: "instant" | "digest" | "weekly" | null;
+  notify_stock?: boolean | null;
+  notify_price?: boolean | null;
+  notify_stores?: boolean | null;
 }
 
 export interface ShopSighting {
@@ -158,6 +192,10 @@ export interface StoreRecord {
 
 export interface TokenBody {
   token: string;
+}
+
+export interface Unread {
+  unread: number;
 }
 
 export interface ValidationError {

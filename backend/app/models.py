@@ -64,6 +64,12 @@ class UserSettings(Base):
     privacy_collection: Mapped[str] = mapped_column(String(10), default="private")
     privacy_wishlist: Mapped[str] = mapped_column(String(10), default="private")
     favorite_genres: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Notification settings (Alerts rule 4): instant | digest | weekly, and which kinds.
+    notify_frequency: Mapped[str] = mapped_column(String(10), default="instant", server_default="instant")
+    notify_stock: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    notify_price: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    notify_stores: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    notifications_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     user: Mapped[User] = relationship(back_populates="settings")
 
@@ -236,8 +242,40 @@ class StoreFollow(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     store_id: Mapped[int] = mapped_column(ForeignKey("stores.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime)  # new arrivals told up to here (#51)
 
     store: Mapped[Store] = relationship()
+
+
+class Notification(Base):
+    """An inbox entry (Alerts rule 3). `key` stops the same news arriving twice."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (UniqueConstraint("user_id", "key"), Index("ix_notifications_user_deliver", "user_id", "deliver_at"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))  # stock | price | store
+    key: Mapped[str] = mapped_column(String(80))
+    title: Mapped[str] = mapped_column(String(255))
+    body: Mapped[str] = mapped_column(String(500))
+    link: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    deliver_at: Mapped[datetime] = mapped_column(DateTime)  # later than created_at for digests
+    read_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class AlertListing(Base):
+    """A copy an alert has seen: its first price (to tell a price drop) and when it notified."""
+
+    __tablename__ = "alert_listings"
+    __table_args__ = (UniqueConstraint("user_id", "listing_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    listing_id: Mapped[int] = mapped_column(ForeignKey("stock_listings.id", ondelete="CASCADE"), index=True)
+    first_price: Mapped[float] = mapped_column(Numeric(8, 2))
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class StockReport(Base):
@@ -266,6 +304,9 @@ class WishlistItem(Base):
     max_price: Mapped[float | None] = mapped_column(Numeric(8, 2))
     min_condition: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Alert me (Alerts rule 1): price and condition are the fields above; distance from home ZIP.
+    alert_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    alert_radius_mi: Mapped[int | None] = mapped_column(Integer)  # None: any distance
 
     album: Mapped["Album"] = relationship()
 

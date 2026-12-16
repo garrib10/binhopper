@@ -17,6 +17,10 @@ export interface AccountSettings {
   privacy_wishlist: Visibility;
   favorite_genres: string[];
   genres: string[];
+  notify_frequency: 'instant' | 'digest' | 'weekly';
+  notify_stock: boolean;
+  notify_price: boolean;
+  notify_stores: boolean;
 }
 
 export type SettingsChange = Partial<Omit<AccountSettings, 'email' | 'sign_in_methods' | 'genres'>>;

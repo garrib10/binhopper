@@ -17,7 +17,12 @@ const copy = { id: 5, album: { id: 1, title: 'Rumours', year: 1977, cover_url: n
 export const settings = { username: 'crate_digger', email: 'collector@example.com', sign_in_methods: ['password'], home_zip: '10011',
   default_radius_mi: 25, theme: 'system', use_current_location: false, privacy_profile: 'private', privacy_collection: 'private',
   privacy_wishlist: 'private', favorite_genres: ['Rock'], genres: ['Rock', 'Jazz', 'Soul & Funk', 'Hip-Hop', 'Electronic', 'Folk',
-    'Country', 'Reggae', 'Classical', 'Metal', 'Latin', 'Blues'] };
+    'Country', 'Reggae', 'Classical', 'Metal', 'Latin', 'Blues'],
+  notify_frequency: 'instant', notify_stock: true, notify_price: true, notify_stores: true };
+const inbox = { unread: 2, items: [
+  { id: 1, kind: 'stock', title: 'Rumours is in stock nearby', body: 'Spin Cycle Records · 3.2 mi · $26 · New', link: '/albums/1/stores', created_at: '2026-10-22T11:48:00', read: false },
+  { id: 2, kind: 'price', title: 'Price drop on Rumours', body: 'Second Pressing dropped it to $18, under your $20 alert', link: '/albums/1/stores', created_at: '2026-10-22T11:00:00', read: false },
+  { id: 3, kind: 'store', title: 'Spin Cycle Records: 3 new arrivals', body: '1 on your wishlist', link: '/stores/1', created_at: '2026-10-21T12:00:00', read: true }] };
 
 const arrival = (id: number, title: string, days: number, onWishlist = false) => ({ listing_id: id, album_id: 1, title, artist: 'Fleetwood Mac',
   cover_url: null, pressing_note: '180g reissue', condition: 'New', price: 26,
@@ -31,6 +36,8 @@ const storeProfile = { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', addre
 
 const ROUTES: [RegExp, unknown][] = [
   [/\/api\/stores\/\d+(\?|$)/, storeProfile],
+  [/\/api\/me\/notifications\/unread$/, { unread: 2 }],
+  [/\/api\/me\/notifications$/, inbox],
   [/\/api\/auth\/me$/, { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'] }],
   [/\/api\/auth\/providers$/, { google: true }],
   [/\/api\/me\/wishlist\/albums$/, { album_ids: [1] }],

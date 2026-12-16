@@ -104,6 +104,8 @@ def view(db: Session, item: WishlistItem, origin: ZipCode, radius: int, now: dat
         "pressing_note": (chosen.variant_note or chosen.label) if chosen else None,
         "max_price": float(item.max_price) if item.max_price is not None else None,
         "min_condition": item.min_condition,
+        "alert_on": bool(item.alert_on),
+        "alert_radius_mi": item.alert_radius_mi,
         "pressings": [{"id": p.id, "note": p.variant_note or p.label or p.format} for p in pressings],
         **stock_for(db, item, origin, radius, now),
     }

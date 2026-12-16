@@ -1,6 +1,122 @@
 {
   "components": {
     "schemas": {
+      "AlertChange": {
+        "description": "Rule 1: price and condition are the wishlist item's own; distance and on/off are the alert's.",
+        "properties": {
+          "max_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Price"
+          },
+          "min_condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Condition"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "radius_mi": {
+            "anyOf": [
+              {
+                "enum": [
+                  10,
+                  25,
+                  50,
+                  100
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius Mi"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AlertChange",
+        "type": "object"
+      },
+      "AlertView": {
+        "properties": {
+          "home_zip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Zip"
+          },
+          "max_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Price"
+          },
+          "min_condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Condition"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "radius_mi": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius Mi"
+          }
+        },
+        "required": [
+          "on",
+          "max_price",
+          "radius_mi",
+          "min_condition",
+          "home_zip"
+        ],
+        "title": "AlertView",
+        "type": "object"
+      },
       "CopyChange": {
         "properties": {
           "bought_at": {
@@ -162,6 +278,27 @@
           }
         },
         "title": "ImportChoice",
+        "type": "object"
+      },
+      "Inbox": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread",
+          "items"
+        ],
+        "title": "Inbox",
         "type": "object"
       },
       "ListingReport": {
@@ -513,6 +650,55 @@
         "title": "NewItem",
         "type": "object"
       },
+      "NotificationView": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "stock",
+              "price",
+              "store"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "read": {
+            "title": "Read",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "body",
+          "link",
+          "created_at",
+          "read"
+        ],
+        "title": "NotificationView",
+        "type": "object"
+      },
       "OtherShop": {
         "description": "A shop in the radius with no online inventory: call to check (Nearby stock rule 9).\n\nNever carries a price, quantity or freshness: we don't know what's on its shelves.",
         "properties": {
@@ -636,6 +822,55 @@
               }
             ],
             "title": "Home Zip"
+          },
+          "notify_frequency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instant",
+                  "digest",
+                  "weekly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Frequency"
+          },
+          "notify_price": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Price"
+          },
+          "notify_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Stock"
+          },
+          "notify_stores": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Stores"
           },
           "privacy_collection": {
             "anyOf": [
@@ -1011,6 +1246,19 @@
           "token"
         ],
         "title": "TokenBody",
+        "type": "object"
+      },
+      "Unread": {
+        "properties": {
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread"
+        ],
+        "title": "Unread",
         "type": "object"
       },
       "ValidationError": {
@@ -2598,6 +2846,112 @@
         ]
       }
     },
+    "/api/me/notifications": {
+      "get": {
+        "operationId": "inbox_api_me_notifications_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inbox"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Inbox",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/me/notifications/read": {
+      "post": {
+        "operationId": "mark_all_read_api_me_notifications_read_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Mark All Read",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/me/notifications/unread": {
+      "get": {
+        "description": "The header's count. Also where new matches are found (at most once a minute).",
+        "operationId": "unread_api_me_notifications_unread_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Unread",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/me/notifications/{notification_id}/read": {
+      "post": {
+        "operationId": "mark_read_api_me_notifications__notification_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Read",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/api/me/settings": {
       "get": {
         "operationId": "get_settings_api_me_settings_get",
@@ -2877,6 +3231,58 @@
         "summary": "Change",
         "tags": [
           "wishlist"
+        ]
+      }
+    },
+    "/api/me/wishlist/{item_id}/alert": {
+      "post": {
+        "operationId": "set_alert_api_me_wishlist__item_id__alert_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Alert",
+        "tags": [
+          "notifications"
         ]
       }
     },

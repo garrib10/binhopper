@@ -30,6 +30,9 @@ import { WishlistProvider } from './WishlistContext';
 import { fetchSettings } from './account';
 import { loadsOnIntent, prefetch } from './pageData';
 import { StorePage } from './pages/StorePage';
+import { InboxLink } from './components/InboxLink';
+import { AlertPage } from './pages/AlertPage';
+import { InboxPage } from './pages/InboxPage';
 import { MainNav, useSidebar } from './components/MainNav';
 
 export function App() { return <BrowserRouter><AuthProvider><WishlistProvider><AppShell /></WishlistProvider></AuthProvider></BrowserRouter>; }
@@ -109,6 +112,7 @@ export function AppShell() {
     <header className="app-header"><div className="shell-header">
       <Link className="app-header__brand" to="/search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></svg>Binhopper</Link>
       <SearchEntry />
+      <InboxLink />
       <ProfileLink />
     </div></header>
     <div className={`shell-layout${sidebarExpanded ? '' : ' shell-layout--collapsed'}`}>
@@ -126,6 +130,8 @@ export function AppShell() {
       <Route path="/albums/:id/stores" element={<NearbyRoute />} />
       <Route path="/records/:id" element={<RecordPage />} />
       <Route path="/wishlist" element={signedIn(<WishlistPage />)} />
+      <Route path="/wishlist/:itemId/alert" element={signedIn(<AlertPage />)} />
+      <Route path="/inbox" element={signedIn(<InboxPage />)} />
       <Route path="/collection" element={signedIn(<CollectionPage />)} />
       <Route path="/collection/add" element={signedIn(<AddCopyPage />)} />
       <Route path="/collection/add/:albumId" element={signedIn(<AddCopyPage />)} />

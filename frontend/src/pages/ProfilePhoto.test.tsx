@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,17 +35,19 @@ function renderProfile() {
   </ThemeContext.Provider></AuthProvider></MemoryRouter>);
 }
 
-/** jsdom doesn't decode images: give the photo a size and say it loaded. */
-function photoLoads(width = 600, height = 400) {
-  const image = screen.getByAltText('Your new photo') as HTMLImageElement;
-  Object.defineProperty(image, 'naturalWidth', { value: width });
-  Object.defineProperty(image, 'naturalHeight', { value: height });
-  fireEvent.load(image);
-}
+/** jsdom doesn't decode images: say what the chosen file decodes to. */
+let decoded: { width: number; height: number; close: ReturnType<typeof vi.fn> } | 'broken';
+const decodesAs = (width: number, height: number) => { decoded = { width, height, close: vi.fn() }; };
+
+/** Wait until the chosen photo is ready to position. */
+const photoLoads = () => waitFor(() => expect(screen.getByRole('button', { name: 'Save photo' })).toBeEnabled());
 
 beforeEach(() => {
-  URL.createObjectURL = vi.fn(() => 'blob:photo');
-  URL.revokeObjectURL = vi.fn();
+  decodesAs(600, 400);
+  globalThis.createImageBitmap = vi.fn(async () => {
+    if (decoded === 'broken') throw new DOMException('The source image could not be decoded.', 'InvalidStateError');
+    return decoded as unknown as ImageBitmap;
+  });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -65,8 +67,7 @@ describe('Profile photo', () => {
     await screen.findByRole('button', { name: 'Upload photo' });
     await user().upload(screen.getByLabelText('Choose a photo'), png());
     const crop = screen.getByRole('region', { name: 'Position your photo' });
-    expect(within(crop).getByRole('button', { name: 'Save photo' })).toBeDisabled();  // until the photo has loaded
-    photoLoads();
+    await photoLoads();
     expect(within(crop).getByRole('group', { name: 'Photo position' })).toHaveFocus();
     fireEvent.change(within(crop).getByLabelText('Zoom'), { target: { value: '2' } });
     await user().keyboard('{ArrowLeft}');
@@ -81,7 +82,8 @@ describe('Profile photo', () => {
     expect(screen.queryByRole('region', { name: 'Position your photo' })).toBeNull();
     expect(document.querySelector('.you-photo .avatar img')).toHaveAttribute('src', '/api/me/photo?v=9');
     expect(screen.getByRole('button', { name: 'Change photo' })).toHaveFocus();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo');  // the chosen file isn't kept around
+    expect(globalThis.createImageBitmap).toHaveBeenCalledWith(expect.any(File), { imageOrientation: 'from-image' });
+    expect(typeof decoded === 'object' && decoded.close).toHaveBeenCalled();  // the decoded photo is freed
   });
 
   it('AC-36 a GIF is refused before uploading, with the reason', async () => {
@@ -108,9 +110,9 @@ describe('Profile photo', () => {
     api();
     renderProfile();
     await screen.findByRole('button', { name: 'Upload photo' });
+    decodesAs(40, 40);
     await user().upload(screen.getByLabelText('Choose a photo'), png());
-    photoLoads(40, 40);
-    expect(screen.getByRole('alert')).toHaveTextContent('That photo is too small');
+    expect(await screen.findByRole('alert')).toHaveTextContent('That photo is too small');
     expect(screen.getByRole('button', { name: 'Save photo' })).toBeDisabled();
   });
 
@@ -118,9 +120,9 @@ describe('Profile photo', () => {
     api();
     renderProfile();
     await screen.findByRole('button', { name: 'Upload photo' });
+    decoded = 'broken';
     await user().upload(screen.getByLabelText('Choose a photo'), png());
-    fireEvent.error(screen.getByAltText('Your new photo'));
-    expect(screen.getByRole('alert')).toHaveTextContent("We can't open that file.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("We can't open that file.");
     expect(screen.getByRole('button', { name: 'Save photo' })).toBeDisabled();
   });
 
@@ -129,7 +131,7 @@ describe('Profile photo', () => {
     renderProfile();
     await screen.findByRole('button', { name: 'Upload photo' });
     await user().upload(screen.getByLabelText('Choose a photo'), png());
-    photoLoads();
+    await photoLoads();
     await user().click(screen.getByRole('button', { name: 'Save photo' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("That file isn't a photo we can use.");
     expect(screen.getByRole('button', { name: 'Save photo' })).toBeEnabled();
@@ -141,7 +143,7 @@ describe('Profile photo', () => {
     renderProfile();
     await screen.findByRole('button', { name: 'Upload photo' });
     await user().upload(screen.getByLabelText('Choose a photo'), png());
-    photoLoads();
+    await photoLoads();
     await user().click(screen.getByRole('button', { name: 'Save photo' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save your photo. Try again.");
   });

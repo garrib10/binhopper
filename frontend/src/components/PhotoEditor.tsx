@@ -12,12 +12,21 @@ const STEP = 8;  // px per arrow key press
 export function PhotoEditor({ file, onCancel, onSaved }: {
   file: File; onCancel: () => void; onSaved: (version: number) => void;
 }) {
-  // Made and freed in the same effect, so a remount (React's dev mode does one) gets a fresh one.
-  const [url, setUrl] = useState<string | null>(null);
+  // Decoded once and drawn on a canvas; freed in the same effect, so a remount (React's dev
+  // mode does one) decodes afresh. Turned upright the way the server will turn it.
+  const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const made = URL.createObjectURL(file);
-    setUrl(made);
-    return () => URL.revokeObjectURL(made);
+    let active = true;
+    let made: ImageBitmap | null = null;
+    createImageBitmap(file, { imageOrientation: 'from-image' }).then((decoded) => {
+      if (!active) { decoded.close(); return; }
+      made = decoded;
+      if (loaded(decoded.width, decoded.height)) setBitmap(decoded);
+    }).catch(() => { if (active) setError("We can't open that file. Choose a JPEG, PNG or WebP photo."); });
+    return () => { active = false; made?.close(); };
+    // `loaded` only sets state; the file is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -35,17 +44,28 @@ export function PhotoEditor({ file, onCancel, onSaved }: {
     if (size) setPos(keepCovering(size.width, size.height, FRAME, z, left, top));
   };
 
-  function loaded(image: HTMLImageElement) {
-    const { naturalWidth: width, naturalHeight: height } = image;
+  function loaded(width: number, height: number) {
     if (Math.min(width, height) < MIN_PHOTO_SIDE) {
       setError(`That photo is too small. Choose one at least ${MIN_PHOTO_SIDE} × ${MIN_PHOTO_SIDE} pixels.`);
-      return;
+      return false;
     }
     const s = FRAME / Math.min(width, height);
     setSize({ width, height });
     setPos({ left: (FRAME - width * s) / 2, top: (FRAME - height * s) / 2 });  // start centered
     frameRef.current?.focus();  // ready to move with the arrow keys
+    return true;
   }
+
+  // Redraw whenever the photo moves or zooms; sharp on high-density screens.
+  const ratio = typeof window === 'undefined' ? 1 : Math.min(window.devicePixelRatio || 1, 3);
+  useEffect(() => {
+    const context = canvasRef.current?.getContext('2d');
+    if (!context || !bitmap || !size) return;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, FRAME, FRAME);
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(bitmap, pos.left, pos.top, size.width * scale, size.height * scale);
+  }, [bitmap, size, pos, scale, ratio]);
 
   function zoomTo(next: number) {
     if (!size) return;
@@ -91,24 +111,21 @@ export function PhotoEditor({ file, onCancel, onSaved }: {
   return <section className="photo-crop" aria-labelledby={headingId}>
     <h3 id={headingId} className="photo-crop__title">Position your photo</h3>
     {/* Dragging and arrow keys move the photo; the slider below zooms. Not a click target. */}
-    <div ref={frameRef} className="photo-crop__frame" tabIndex={size ? 0 : -1} role="group" aria-label="Photo position"
+    <div ref={frameRef} className="photo-crop__frame" tabIndex={bitmap ? 0 : -1} role="group" aria-label="Photo position"
       aria-describedby={hintId} onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-      {url && <img src={url} alt="Your new photo" draggable={false} onLoad={(e) => loaded(e.currentTarget)}
-        onError={() => setError("We can't open that file. Choose a JPEG, PNG or WebP photo.")}
-        style={size ? { width: size.width * scale, height: size.height * scale, transform: `translate(${pos.left}px, ${pos.top}px)` }
-          : { visibility: 'hidden' }} />}
+      <canvas ref={canvasRef} role="img" aria-label="Your new photo" width={FRAME * ratio} height={FRAME * ratio} />
       <span className="photo-crop__circle" aria-hidden="true" />
     </div>
     <p id={hintId} className="muted photo-crop__hint">Drag the photo, or use the arrow keys, to fit it in the circle.</p>
     <div className="photo-crop__zoom">
       <label htmlFor={zoomId}>Zoom</label>
-      <input id={zoomId} type="range" min={1} max={MAX_ZOOM} step={0.05} value={zoom} disabled={!size}
+      <input id={zoomId} type="range" min={1} max={MAX_ZOOM} step={0.05} value={zoom} disabled={!bitmap}
         onChange={(e) => zoomTo(Number(e.target.value))} />
     </div>
     {error && <FormMessage tone="error">{error}</FormMessage>}
     <div className="photo-crop__buttons">
       <button type="button" className="button button--secondary" onClick={onCancel}>Cancel</button>
-      <button type="button" className="button button--primary" disabled={!size || saving} onClick={save}>
+      <button type="button" className="button button--primary" disabled={!bitmap || saving} onClick={save}>
         {saving ? 'Saving…' : 'Save photo'}</button>
     </div>
   </section>;

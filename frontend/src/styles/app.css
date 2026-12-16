@@ -659,7 +659,7 @@ a {
   background: var(--color-surface-sunken); touch-action: none; cursor: grab; user-select: none; }
 .photo-crop__frame:active { cursor: grabbing; }
 .photo-crop__frame:focus-visible { outline-offset: 3px; }
-.photo-crop__frame img { position: absolute; top: 0; left: 0; max-width: none; pointer-events: none; }
+.photo-crop__frame canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
 /* Shades what falls outside the circle; the circle is what's kept. */
 .photo-crop__circle { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
   box-shadow: 0 0 0 240px color-mix(in srgb, var(--color-vinyl) 60%, transparent); outline: 2px solid var(--color-surface); outline-offset: -2px; }

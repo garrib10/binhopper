@@ -38,6 +38,10 @@ export interface EmailBody {
   email: string;
 }
 
+export interface Extend {
+  hours?: 24 | 48;
+}
+
 export type Freshness = "verified" | "current" | "out_of_date" | "reported_missing";
 
 export interface GotIt {
@@ -47,6 +51,49 @@ export interface GotIt {
 
 export interface HTTPValidationError {
   detail?: ValidationError[];
+}
+
+export interface HoldAlbum {
+  id: number;
+  title: string;
+  artist: string;
+  cover_url: string | null;
+}
+
+export interface HoldCount {
+  waiting: number;
+}
+
+export interface HoldList {
+  waiting: HoldView[];
+  past: HoldView[];
+}
+
+export interface HoldStore {
+  id: number;
+  name: string;
+  area: string | null;
+  phone: string | null;
+  lat: number;
+  lng: number;
+}
+
+export interface HoldView {
+  id: number;
+  state: "held" | "expired" | "picked_up" | "cancelled";
+  album: HoldAlbum;
+  pressing_note: string | null;
+  store: HoldStore;
+  price: number;
+  condition: string;
+  held_until: string;
+  created_at: string;
+  closed_at: string | null;
+  listing_id: number | null;
+  still_listed: boolean;
+  price_now: number | null;
+  wishlist_item_id: number | null;
+  copy_id: number | null;
 }
 
 export interface ImportChoice {
@@ -106,6 +153,11 @@ export interface NewCopy {
   another_copy?: boolean;
 }
 
+export interface NewHold {
+  listing_id: number;
+  hours?: 24 | 48 | 72 | 168;
+}
+
 export interface NewItem {
   pressing_id?: number | null;
   max_price?: number | null;
@@ -115,7 +167,7 @@ export interface NewItem {
 
 export interface NotificationView {
   id: number;
-  kind: "stock" | "price" | "store";
+  kind: "stock" | "price" | "store" | "hold";
   title: string;
   body: string;
   link: string;
@@ -131,6 +183,10 @@ export interface OtherShop {
   phone: string | null;
   lat: number;
   lng: number;
+}
+
+export interface PickedUp {
+  another_copy?: boolean;
 }
 
 export interface ResetBody {
@@ -152,6 +208,7 @@ export interface SettingsChange {
   notify_stock?: boolean | null;
   notify_price?: boolean | null;
   notify_stores?: boolean | null;
+  notify_holds?: boolean | null;
 }
 
 export interface ShopSighting {

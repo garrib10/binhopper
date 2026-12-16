@@ -131,7 +131,7 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
 ### Locate, hold, buy
 
 1. Locate: directions in the device's maps app, plus call store.
-2. Hold or buy in v1 hands off to the shop: its phone number, website or Discogs listing. In-app holds come in v1.1.
+2. Hold or buy hands off to the shop: its phone number, website or Discogs listing. Once the shop agrees to hold a copy, the collector can note it here (Holds rule 1).
 3. After a hand-off, prompt "Got it? Add to collection," which also takes it off the wishlist (Collection rule 6). The prompt shows on that record's page and on the wishlist until the user answers ("add" or "No thanks"), for up to 7 days; it's remembered in the browser only. The copy is added with its pressing, the listing's price and condition, and the shop as "bought at"; an owned pressing asks before adding a second copy.
 
 ### Collection
@@ -168,9 +168,22 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
 1. **Alert me** on a wishlist item (mockup `Alert.dc.html`, #51) sets when to hear about it: a max price ($20, $30, $40, $60, $100 or none), a distance from your home ZIP (10, 25, 50, 100 mi or any) and a minimum condition (NM, VG+, VG or any). Price and condition are the wishlist item's own (Wishlist rule 2), so the wishlist's stock line and the alert always agree. The item keeps its pressing rule. "Turn off alert" stops it. An alert needs a home ZIP; without one the page asks for it first.
 2. **What notifies:** a copy that matches an alert (Wishlist rule 3, within the alert's distance) and is in stock now notifies once: "Blue is in stock nearby" with shop, distance, price and condition. If the copy was first seen above the alert price and later drops under it, the notification is "Price drop on Blue". A followed shop's new arrivals (Store profiles rule 3) notify once per batch: "Spin Cycle Records: 3 new arrivals", saying how many are on your wishlist. Stock follows the Nearby stock rules (Discogs listings older than six hours never count).
 3. **Inbox** (`/inbox`, mockup `Inbox.dc.html`): newest first, unread ones marked, with "Mark all read". Opening one marks it read and goes to the shop (new arrivals) or the album's nearby stock (stock and price). The header shows an unread count. Notifications are in-app only for now: no email or push.
-4. **Notification settings** (You › Notifications, mockup `NotifySettings.dc.html`): how often (Instantly; Daily digest, held until 6 pm Eastern; Weekly, Sunday 6 pm Eastern) and which kinds (Wishlist in stock, Price drops, Followed stores; all on by default). Holds come with #52 and Record Store Day with v1.2. Quiet hours wait for push notifications.
+4. **Notification settings** (You › Notifications, mockup `NotifySettings.dc.html`): how often (Instantly; Daily digest, held until 6 pm Eastern; Weekly, Sunday 6 pm Eastern) and which kinds (Wishlist in stock, Price drops, Followed stores, Holds; all on by default; Holds rule 7). Record Store Day comes with v1.2. Quiet hours wait for push notifications.
 5. **When:** the app looks for news when you open it or the inbox, at most once a minute, and at once after saving an alert, so alerts don't wait for the background worker (Discogs stock still needs it, #215).
 6. Notifications and alert settings are private, are in "Download my data", and are deleted with the account. Inbox entries older than 90 days are removed.
+
+### Holds (v1.1)
+
+Shops aren't in the app, so a hold is the collector's own record of what a shop agreed to by phone (#52). The app keeps the time, reminds them, and turns a pickup into a collection copy. It never tells the shop anything.
+
+1. **I asked them to hold it** on a copy's hold-or-buy page (signed in): pick how long the shop agreed to (1 day, 2 days, 3 days or 1 week; 2 days by default) and save. The hold keeps the album, pressing, shop, price and condition as they were, so it survives the copy selling. One hold per copy, and up to 20 waiting at once. Signed out, the page says shops hold records by phone and offers sign in.
+2. **States:** held until its time passes, then expired; picked up and cancelled are final. Expired is worked out from the time, not stored.
+3. **Holds page** (`/holds`, from Collection; mockup `Holds.dc.html`): "Waiting for pickup", soonest first, each with cover, title and pressing, shop, price at the counter and condition, "Held until Fri 6 pm · 1 day 4 hr left" in the collector's own time, then Directions, Call, Extend a day, Cancel (asks first) and "I picked it up". "Past" lists the last 50 others ("Low · hold expired", "Kind of Blue · picked up", with the date); an expired one opens its page, a picked-up one opens the copy. The mockup's online orders aren't built: Binhopper doesn't take orders.
+4. **Extend a day** works only while it's held, and up to two weeks from now.
+5. **Hold expired** (`/holds/{id}`, mockup `HoldExpired.dc.html`): "Was held at Second Pressing until Fri 6 pm". If the shop still lists the copy: "Good news: … still lists it." and **Hold it again** for another 48 hours at the price now (call the shop first). If not: "… no longer lists it. It may have sold." Then "See other shops with it" (Nearby stock) and, for a wishlist record, "Not now, just alert me later" (Alert me).
+6. **I picked it up** adds the copy to the collection as "Got it?" does (Locate, hold, buy rule 3; Collection rule 6): its pressing, the held price as price paid, its condition, and the shop as bought at; it leaves the wishlist, and an owned pressing asks before adding a second copy. Picking up after the hold expired still counts.
+7. **Reminders** (You › Notifications › Holds, on by default): one inbox notice the day before a hold ends ("Your hold on Blue ends soon", not for holds of a day or less) and one when it has ended ("… has ended", opening its page), each once per end time. They arrive at once even with a digest chosen, because a digest would come too late. Ended holds older than a week don't notify.
+8. Holds are private (only their owner sees them), are in "Download my data", and are deleted with the account.
 
 ### Account settings ("You")
 
@@ -183,20 +196,21 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
 
 ## Data model
 
-Twenty-one tables cover v1 and v1.1 so far in MySQL 8: the thirteen below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
+Twenty-two tables cover v1 and v1.1 so far in MySQL 8: the fourteen below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
 
 | Table | Key fields | Relates to |
 | --- | --- | --- |
 | users | id, username, email, auth\_provider, email\_verified\_at, google\_sub, password\_hash, home\_zip, default\_radius\_mi, theme, created\_at | settings, wishlist\_items, collection\_items |
-| user\_settings | user\_id, use\_current\_location, privacy\_profile, privacy\_collection, privacy\_wishlist, favorite\_genres (JSON), notify\_frequency, notify\_stock, notify\_price, notify\_stores | users (1:1) |
+| user\_settings | user\_id, use\_current\_location, privacy\_profile, privacy\_collection, privacy\_wishlist, favorite\_genres (JSON), notify\_frequency, notify\_stock, notify\_price, notify\_stores, notify\_holds | users (1:1) |
 | artists | id, discogs\_artist\_id, name, bio, image\_url | albums |
 | albums (Discogs "master") | id, discogs\_master\_id, artist\_id, title, year, cover\_url, tracklist (JSON with side positions) | artists, pressings |
 | pressings (Discogs "release") | id, discogs\_release\_id, album\_id, label, catalog\_no, barcode, format, variant\_note, exclusive\_to | albums, stock\_listings |
 | stores | shop\_key (unique), osm\_id (nullable, unique), active, verified\_at, id, name, address, lat, lng, phone, website, hours, discogs\_seller\_name, source | stock\_listings, stock\_reports |
 | stock\_listings | id, store\_id, pressing\_id, price, condition, quantity, source, last\_synced\_at, last\_verified\_at, first\_seen\_at | stores, pressings |
 | store\_follows | id, user\_id, store\_id, created\_at, checked\_at (one per user and shop) | users, stores |
-| notifications | id, user\_id, kind (stock / price / store), key (unique per user), title, body, link, created\_at, deliver\_at, read\_at | users |
+| notifications | id, user\_id, kind (stock / price / store / hold), key (unique per user), title, body, link, created\_at, deliver\_at, read\_at | users |
 | alert\_listings | id, user\_id, listing\_id, first\_price, notified\_at (a copy an alert has seen) | users, stock\_listings |
+| holds | id, user\_id, listing\_id (no key: the copy may sell), store\_id, pressing\_id, price, condition, status (held / picked\_up / cancelled), held\_until, created\_at, closed\_at, copy\_id | users, stores, pressings |
 | stock\_reports | id, listing\_id, user\_id, result (present / missing / different\_price), reported\_price, created\_at | stock\_listings, users |
 | wishlist\_items | id, user\_id, album\_id, pressing\_id (nullable = any), max\_price, min\_condition, alert\_on, alert\_radius\_mi, created\_at | users, albums, pressings |
 | collection\_items | id, user\_id, pressing\_id, media\_grade, sleeve\_grade, price\_paid, bought\_at, notes, added\_at | users, pressings |
@@ -263,6 +277,9 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | POST | /me/wishlist/{itemId}/alert | Alert me: on/off, max price, distance, minimum condition |
 | GET | /me/notifications, /me/notifications/unread | Inbox; the header's unread count (both look for news first) |
 | POST | /me/notifications/{id}/read, /me/notifications/read | Mark one or all read |
+| GET, POST | /me/holds | Holds waiting and past; note a hold on a listed copy |
+| GET | /me/holds/{id}, /me/holds/count | One hold; how many are waiting (Collection's link) |
+| POST | /me/holds/{id}/extend, /again, /cancel, /picked-up | Extend a day; hold an expired one again; cancel; picked up (adds the copy) |
 | GET, POST, PATCH, DELETE | /me/wishlist | Read, add, change, remove wishlist items (GET /me/wishlist/albums: hearted album ids) |
 | GET, POST, PATCH, DELETE | /me/collection | Manage collection copies (POST answers 409 for an owned pressing unless `another_copy`; GET /me/collection/owned?album_id= for the album page) |
 | GET, POST | /me/import/discogs | Import status; start a Discogs import (run by the worker) |
@@ -324,6 +341,10 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-26 | Alerts | Given a copy first seen above the alert price, when its price drops under it, then the notification says "Price drop" | API |
 | AC-27 | Alerts | Given a followed shop, when records first show up there, then one notification tells how many and how many are on the wishlist, once | API |
 | AC-28 | Alerts | Given notification settings, then turned-off kinds never notify, and Daily digest and Weekly hold news until their time | API + E2E |
+| AC-29 | Holds | Given a copy listed now, when the collector notes a hold for 1 day to 1 week, then it shows as waiting with its time left, and as expired once the time passes; a copy that isn't listed can't be held, and one copy has one hold | API + E2E |
+| AC-30 | Holds | Extend adds a day only while held and up to two weeks ahead; Hold it again works only once expired and while the shop still lists the copy, for 48 hours at the price now; Cancel closes it | API + E2E |
+| AC-31 | Holds | When the collector picks it up, even late, then the copy joins the collection with the held price, condition and shop, leaves the wishlist, and a second copy of an owned pressing asks first | API + E2E |
+| AC-32 | Holds | A reminder the day before a hold ends and a notice when it has ended arrive once each, at once even with a digest, never for a hold of a day or less, and never when Holds notifications are off | API + E2E |
 
 **Test approach**
 

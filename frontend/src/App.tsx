@@ -32,6 +32,8 @@ import { loadsOnIntent, prefetch } from './pageData';
 import { StorePage } from './pages/StorePage';
 import { InboxLink } from './components/InboxLink';
 import { AlertPage } from './pages/AlertPage';
+import { HoldPage } from './pages/HoldPage';
+import { HoldsPage } from './pages/HoldsPage';
 import { InboxPage } from './pages/InboxPage';
 import { AddressBanner } from './components/AddressBanner';
 import { MainNav, useSidebar } from './components/MainNav';
@@ -133,6 +135,8 @@ export function AppShell() {
       <Route path="/wishlist" element={signedIn(<WishlistPage />)} />
       <Route path="/wishlist/:itemId/alert" element={signedIn(<AlertPage />)} />
       <Route path="/inbox" element={signedIn(<InboxPage />)} />
+      <Route path="/holds" element={signedIn(<HoldsPage />)} />
+      <Route path="/holds/:id" element={signedIn(<HoldPage />)} />
       <Route path="/collection" element={signedIn(<CollectionPage />)} />
       <Route path="/collection/add" element={signedIn(<AddCopyPage />)} />
       <Route path="/collection/add/:albumId" element={signedIn(<AddCopyPage />)} />

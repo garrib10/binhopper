@@ -7,7 +7,7 @@ import { fakeApi } from '../test/fake-api';
 const SIGNED_IN = ['/search?q=rumours', '/genres', '/years?decade=1970', '/browse?genre=Rock&decade=1970', '/albums/1', '/artists/1',
   '/albums/1/stores', '/records/1', '/wishlist', '/collection', '/collection?view=list', '/collection/add', '/collection/add?record=Rumours', '/collection/add/1', '/collection/5',
   '/import', '/you/profile', '/you/settings', '/you/privacy', '/you/account', '/onboarding', '/stock/1/report',
-  '/stores/9/report?album=1', '/stores/1', '/inbox', '/wishlist/7/alert', '/you/notifications', '/not-a-page'];
+  '/stores/9/report?album=1', '/stores/1', '/inbox', '/wishlist/7/alert', '/you/notifications', '/holds', '/holds/2', '/holds/1', '/not-a-page'];
 const SIGNED_OUT = ['/search', '/sign-in', '/create-account', '/forgot-password', '/reset-password#token=t', '/verify',
   '/privacy', '/terms', '/stores/1'];
 

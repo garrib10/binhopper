@@ -49,8 +49,8 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | Scan.dc.html | Scan barcode or cover | | v1.1 |
 | Alert.dc.html | Price + distance alert | Alerts and notifications (#51) | v1.1 |
 | Inbox.dc.html | Notifications inbox | Alerts and notifications (#51) | v1.1 |
-| Holds.dc.html | Holds & orders | | v1.1 |
-| HoldExpired.dc.html | Error: hold expired | | v1.1 |
+| Holds.dc.html | Holds & orders | Holds (#52; online orders not built) | v1.1 |
+| HoldExpired.dc.html | Error: hold expired | Holds rule 5 | v1.1 |
 | Store.dc.html | Store profile + new arrivals | Store profiles (#53) | v1.1 |
 | Route.dc.html | Crate-digging route | | v1.2 |
 | RSD.dc.html | Record Store Day | | v1.2 |

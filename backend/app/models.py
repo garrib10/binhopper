@@ -69,6 +69,7 @@ class UserSettings(Base):
     notify_stock: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     notify_price: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     notify_stores: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    notify_holds: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     notifications_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     user: Mapped[User] = relationship(back_populates="settings")
@@ -255,7 +256,7 @@ class Notification(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(String(20))  # stock | price | store
+    kind: Mapped[str] = mapped_column(String(20))  # stock | price | store | hold
     key: Mapped[str] = mapped_column(String(80))
     title: Mapped[str] = mapped_column(String(255))
     body: Mapped[str] = mapped_column(String(500))
@@ -309,6 +310,30 @@ class WishlistItem(Base):
     alert_radius_mi: Mapped[int | None] = mapped_column(Integer)  # None: any distance
 
     album: Mapped["Album"] = relationship()
+
+
+class Hold(Base):
+    """A copy the collector asked a shop to hold (SPEC.md › Holds; #52). The shop isn't in the app,
+    so the collector records it. Album, shop, price and condition are copied from the listing,
+    because a listing row goes away when the copy sells. Expired is `held` past `held_until`."""
+
+    __tablename__ = "holds"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    listing_id: Mapped[int | None] = mapped_column(Integer)  # no FK: the listing may be gone later
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"))
+    pressing_id: Mapped[int] = mapped_column(ForeignKey("pressings.id"))
+    price: Mapped[float] = mapped_column(Numeric(8, 2))
+    condition: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(12))  # held | picked_up | cancelled
+    held_until: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    copy_id: Mapped[int | None] = mapped_column(Integer)  # the collection copy it became, if any
+
+    store: Mapped["Store"] = relationship()
+    pressing: Mapped["Pressing"] = relationship()
 
 
 class CollectionItem(Base):

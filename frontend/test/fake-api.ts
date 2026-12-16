@@ -18,11 +18,21 @@ export const settings = { username: 'crate_digger', email: 'collector@example.co
   default_radius_mi: 25, theme: 'system', use_current_location: false, privacy_profile: 'private', privacy_collection: 'private',
   privacy_wishlist: 'private', favorite_genres: ['Rock'], genres: ['Rock', 'Jazz', 'Soul & Funk', 'Hip-Hop', 'Electronic', 'Folk',
     'Country', 'Reggae', 'Classical', 'Metal', 'Latin', 'Blues'],
-  notify_frequency: 'instant', notify_stock: true, notify_price: true, notify_stores: true };
+  notify_frequency: 'instant', notify_stock: true, notify_price: true, notify_stores: true, notify_holds: true };
 const inbox = { unread: 2, items: [
   { id: 1, kind: 'stock', title: 'Rumours is in stock nearby', body: 'Spin Cycle Records · 3.2 mi · $26 · New', link: '/albums/1/stores', created_at: '2026-10-22T11:48:00', read: false },
   { id: 2, kind: 'price', title: 'Price drop on Rumours', body: 'Second Pressing dropped it to $18, under your $20 alert', link: '/albums/1/stores', created_at: '2026-10-22T11:00:00', read: false },
   { id: 3, kind: 'store', title: 'Spin Cycle Records: 3 new arrivals', body: '1 on your wishlist', link: '/stores/1', created_at: '2026-10-21T12:00:00', read: true }] };
+
+const iso = (ms: number) => new Date(ms).toISOString().slice(0, 19);
+export const hold = (id: number, state: string, hoursLeft: number, extra: Record<string, unknown> = {}) => ({
+  id, state, album: { id: 1, title: 'Rumours', artist: 'Fleetwood Mac', cover_url: null }, pressing_note: '180g reissue',
+  store: { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', phone: '+1 212 555 0101', lat: 40.75, lng: -74 },
+  price: 26, condition: 'New', held_until: iso(Date.now() + hoursLeft * 3_600_000), created_at: iso(Date.now() - 86_400_000),
+  closed_at: null, listing_id: 1, still_listed: true, price_now: 26, wishlist_item_id: 7, copy_id: null, ...extra });
+const holds = { waiting: [hold(1, 'held', 28)], past: [
+  hold(2, 'expired', -30, { album: { id: 2, title: 'Tusk', artist: 'Fleetwood Mac', cover_url: null } }),
+  hold(3, 'picked_up', -200, { closed_at: '2026-10-10T15:00:00', copy_id: 5 })] };
 
 const arrival = (id: number, title: string, days: number, onWishlist = false) => ({ listing_id: id, album_id: 1, title, artist: 'Fleetwood Mac',
   cover_url: null, pressing_note: '180g reissue', condition: 'New', price: 26,
@@ -36,6 +46,10 @@ const storeProfile = { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', addre
 
 const ROUTES: [RegExp, unknown][] = [
   [/\/api\/stores\/\d+(\?|$)/, storeProfile],
+  [/\/api\/me\/holds\/count$/, { waiting: 1 }],
+  [/\/api\/me\/holds\/2$/, holds.past[0]],
+  [/\/api\/me\/holds\/\d+$/, holds.waiting[0]],
+  [/\/api\/me\/holds$/, holds],
   [/\/api\/me\/notifications\/unread$/, { unread: 2 }],
   [/\/api\/me\/notifications$/, inbox],
   [/\/api\/auth\/me$/, { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'] }],

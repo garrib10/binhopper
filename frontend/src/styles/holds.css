@@ -1,0 +1,49 @@
+/* Holds (SPEC.md › Holds; mockups Holds.dc.html + HoldExpired.dc.html; #52). */
+.holds-page, .hold-page { max-width: 640px; display: flex; flex-direction: column; gap: var(--space-4); }
+.holds-page h1 { margin: 0; }
+.holds-section { display: flex; flex-direction: column; gap: var(--space-3); }
+.holds-section p { margin: 0; }
+.holds-section__title { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); }
+
+.hold-card { display: flex; flex-direction: column; gap: var(--space-3); padding: 14px; border-radius: var(--radius-lg);
+  background: var(--color-surface); border: 1.5px solid var(--color-text); }
+.hold-card p { margin: 0; }
+.hold-card--done { border-color: var(--color-ok); background: var(--color-ok-bg); color: var(--color-ok-text); }
+.hold-card__head { display: flex; gap: var(--space-3); align-items: center; }
+.hold-card__head p { font-size: var(--text-sm); }
+.hold-card__cover { flex: none; width: 56px; }
+.hold-card__title { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
+.hold-card__time { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px;
+  background: var(--color-danger-bg); color: var(--color-text); font-size: var(--text-sm); }
+.hold-card__time svg { flex: none; color: var(--color-danger); }
+.hold-card__actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: var(--space-2); }
+.hold-card__actions .button { min-height: var(--touch-target); font-size: var(--text-sm); text-decoration: none; }
+.hold-card__cancel { color: var(--color-danger); }
+.hold-card__confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.hold-card__confirm span { flex: 1 1 100%; }
+.hold-card__confirm .button { min-height: var(--touch-target); }
+.button--inverse { background: var(--color-inverse-bg); color: var(--color-inverse-text); }
+
+.holds-past { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.holds-past__row { display: flex; justify-content: space-between; gap: var(--space-3); align-items: center; min-height: var(--touch-target);
+  padding: 0 14px; border-radius: 12px; border: 1px solid var(--color-border); font-size: var(--text-sm); color: var(--color-text); text-decoration: none; }
+a.holds-past__row:hover { border-color: var(--color-border-strong); }
+
+.hold-page__head { display: flex; gap: 14px; align-items: center; }
+.hold-page__head p { margin: 0; }
+.hold-page__cover { flex: none; width: 72px; }
+.hold-page__cover--faded { opacity: 0.6; }
+.hold-page__status { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-danger); }
+.hold-page__title { margin: 2px 0; font-size: 17px; font-weight: 700; }
+.hold-page__lead { margin: 0; font-size: 15px; line-height: 1.5; color: var(--color-text-subtle); }
+.hold-page__again { flex-direction: column; gap: 2px; min-height: 60px; }
+.hold-page__again-note { font-size: 12px; font-weight: 500; }
+.hold-page__later { align-self: center; }
+.hold-page__tip { margin: var(--space-2) 0 0; padding: 12px 14px; border-radius: 12px; background: var(--color-surface); border: 1px solid var(--color-border);
+  font-size: 12px; line-height: 1.45; color: var(--color-text-muted); }
+.hold-page__tip a { color: var(--color-link); font-weight: 700; }
+
+/* The record page's "I asked them to hold it" (Holds rule 1). */
+.hold-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.hold-form p { margin: 0; }
+.holds-link { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--color-link); font-weight: 700; }

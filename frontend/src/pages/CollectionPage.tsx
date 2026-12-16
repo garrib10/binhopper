@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AddedNotice, useJustAdded } from '../components/AddedNotice';
 import { fetchCollection, fetchCopy, gradePair, type CollectionResponse, type CollectionSort } from '../collection';
 import { Cover } from '../components/AlbumTile';
+import { HoldsLink } from '../components/HoldForm';
 import { ListPlaceholder } from '../components/ListPlaceholder';
 import { useCachedList } from '../listCache';
 import { loadsOnIntent } from '../pageData';
@@ -37,6 +38,7 @@ export function CollectionPage() {
       </nav>
     </header>
     {justAdded && <AddedNotice added={justAdded} />}
+    <HoldsLink />
     {state.kind === 'loaded' && <dl className="collection-stats">
       <div><dt>Records</dt><dd>{state.data.stats.records}</dd></div>
       <div><dt>Artists</dt><dd>{state.data.stats.artists}</dd></div>

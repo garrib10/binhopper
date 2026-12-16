@@ -185,7 +185,7 @@ function SettingsTab({ settings, save }: { settings: AccountSettings; save: Save
 const FREQUENCIES = [['instant', 'Instantly', 'Best for in-demand records'], ['digest', 'Daily digest', 'One summary each evening'],
   ['weekly', 'Weekly', 'Sunday roundup']] as const;
 const KINDS = [['notify_stock', 'Wishlist in stock', 'Within your alert distance'], ['notify_price', 'Price drops', 'Below your alert price'],
-  ['notify_stores', 'Followed shops', 'New arrivals']] as const;
+  ['notify_stores', 'Followed shops', 'New arrivals'], ['notify_holds', 'Holds', 'The day before a hold ends, and when it has']] as const;
 
 /** Alerts and notifications rule 4 (mockup NotifySettings.dc.html). In-app only for now. */
 function NotificationsTab({ settings, save }: { settings: AccountSettings; save: Save }) {

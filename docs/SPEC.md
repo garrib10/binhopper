@@ -44,6 +44,7 @@ Version 1 ships the core loop plus account settings; everything that depends on 
 | Price + distance alerts, notifications inbox | v1.1 | Needs reliable stock data first |
 | Holds & orders tracking | v1.1 | v1 hands off to the shop's own process |
 | Store profiles + follow + new arrivals | v1.1 | Needs shop participation |
+| Profile photo upload | v1.1 | The You mockups show a photo; v1 shipped initials |
 | Collection value | v1.2 | Needs marketplace price data |
 | Crate-digging route | v1.2 | Builds on alerts + store data |
 | Record Store Day mode | v1.2 | Seasonal; time it to an RSD date |
@@ -197,10 +198,21 @@ Shops aren't in the app, so a hold is the collector's own record of what a shop 
 
 1. Opened from the profile button in the header on every main screen, mobile and desktop.
 2. Tabs: Profile, Settings, Privacy, Account (side tabs on desktop). A Notifications tab came with alerts in v1.1 (Alerts and notifications rule 4).
-3. Profile: initials avatar (photo upload comes later), username, favorite genres, connected accounts (Discogs in v1; Spotify and Apple Music listen links need no account).
+3. Profile: avatar (an uploaded photo, or initials without one; Profile photo rules), username, favorite genres, connected accounts (Discogs in v1; Spotify and Apple Music listen links need no account).
 4. Settings: home ZIP, default radius, current-location toggle (off by default), appearance (Light, Dark, Match system; default Match system). Appearance is chosen only here, not in the header; signed-out visitors follow their device.
 5. Privacy: profile, collection and wishlist each set to Everyone or Only me (default Only me); a Friends option comes with the social features (Later). Export collection (CSV) and download all data.
 6. Account: email, sign-in method, password (reset by email), sign out, delete account with confirmation. Help pages, terms and privacy policy links arrive with the policies before launch.
+
+### Profile photo (v1.1)
+
+Mockups: `You.dc.html` (Photo row) and `DesktopYou.dc.html` (avatar with "Upload photo"). Issue #145.
+
+1. **Upload:** You › Profile shows the avatar with "Upload photo" (or "Change photo" and "Remove photo" once there is one) and "JPEG, PNG or WebP, up to 10 MB. Only you can see it." Choosing a file opens "Position your photo": the photo in a circle, moved by dragging or the arrow keys and zoomed with a slider, then Cancel or Save photo. Saved, it says "Photo saved" and shows at once on You and in the header's You button (which keeps its name for screen readers).
+2. **What's accepted:** JPEG, PNG or WebP, judged by the file's contents (not its name), up to 10 MB, at least 64 × 64 pixels and at most 50 megapixels. The app checks type and size before uploading and the API checks everything again. Anything else is refused with the reason, and the old photo stays.
+3. **What's kept:** only the chosen square, resized to 512 × 512 and re-encoded as WebP from the pixels alone, so no EXIF (including GPS location), camera details or other metadata survive. Sideways phone photos are turned upright first. The original file isn't kept.
+4. **Who sees it:** only you, while signed in; there's no public address for it. Showing it to others waits for shareable profiles (Later).
+5. **Remove:** "Remove photo" deletes it at once and the initials return ("Photo removed. Your initials show instead."). The photo is in "Download all my data" (base64) and is deleted with the account.
+6. **Storage:** in the database (`profile_photos`), about 20–60 KB each, so it needs no extra service and is included in database backups. Uploads are limited to 20 an hour per account.
 
 ## Data model
 
@@ -209,6 +221,7 @@ Twenty-two tables cover v1 and v1.1 so far in MySQL 8: the fourteen below, the a
 | Table | Key fields | Relates to |
 | --- | --- | --- |
 | users | id, username, email, auth\_provider, email\_verified\_at, google\_sub, password\_hash, home\_zip, default\_radius\_mi, theme, created\_at | settings, wishlist\_items, collection\_items |
+| profile\_photos | user\_id, image (512 px WebP, no metadata), content\_type, updated\_at, version | users (1:1) |
 | user\_settings | user\_id, use\_current\_location, privacy\_profile, privacy\_collection, privacy\_wishlist, favorite\_genres (JSON), notify\_frequency, notify\_stock, notify\_price, notify\_stores, notify\_holds | users (1:1) |
 | artists | id, discogs\_artist\_id, name, bio, image\_url | albums |
 | albums (Discogs "master") | id, discogs\_master\_id, artist\_id, title, year, cover\_url, tracklist (JSON with side positions) | artists, pressings |
@@ -297,6 +310,7 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | GET | /listings/{id} | One copy at one shop, for the hold-or-buy page |
 | POST | /me/collection/from-listing | "Got it? Add to collection" (adds the copy, removes the album from the wishlist) |
 | GET, PATCH | /me/settings | ZIP, radius, theme, privacy, genres |
+| PUT, GET, DELETE | /me/photo | Upload (body is the image; x, y, size choose the square), see or remove your own profile photo |
 | GET | /me/export, /me/data | Collection CSV; all your data as JSON |
 | DELETE | /me | Delete account and all data |
 
@@ -306,8 +320,8 @@ Everything a user stores starts private, and the app collects only what the core
 
 - **Private by default:** profile, collection and wishlist are "Only me" until the user changes them. What someone paid and their collection's value are never shown to others.
 - **Location:** device location is off by default and requested only when the user taps "Use my location." The server stores the home ZIP, not GPS history.
-- **Account deletion in the app:** a privacy feature: anyone can delete their account from You › Account. Deleting removes the user row and all wishlist, collection, report, session and settings data. Anonymized stock reports may be kept for listing accuracy.
-- **Data export:** collection as CSV, plus a full data download.
+- **Account deletion in the app:** a privacy feature: anyone can delete their account from You › Account. Deleting removes the user row and all wishlist, collection, report, session, settings and profile photo data. Anonymized stock reports may be kept for listing accuracy.
+- **Data export:** collection as CSV, plus a full data download (including the profile photo).
 - **Sign-in:** Google or email + password in v1; Sign in with Apple waits for a native iOS app, and optional two-step sign-in comes in v1.1. Email sign-ups confirm their address by a link before the first sign-in. Passwords are hashed with Argon2id. Sessions use an HttpOnly, SameSite=Lax cookie set through the app's own origin; sign-in, sign-up and reset are rate-limited, and responses never reveal whether an email has an account. Verification and password-reset emails are sent through Resend.
 - **Connected accounts:** Discogs, Spotify and Apple Music use OAuth; tokens are encrypted at rest and removed on disconnect.
 - **Lists in the browser:** to open quickly, the last Wishlist and Collection shown stay in the tab's memory (never in browser storage) and are dropped on sign-out or account deletion.
@@ -356,6 +370,10 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-32 | Holds | A reminder the day before a hold ends and a notice when it has ended arrive once each, at once even with a digest, never for a hold of a day or less, and never when Holds notifications are off | API + E2E |
 | AC-33 | Barcode scan | Given a barcode read by the camera or typed, written with spaces or dashes, as UPC or EAN, then its pressings show, with whether you own that pressing (and its grades) or have it on your wishlist, and Add to collection opens with that pressing chosen | API + E2E |
 | AC-34 | Barcode scan | Given a barcode no pressing has, then "No match for that barcode" offers text search; fewer than 8 or more than 14 digits is refused before any lookup | API + E2E |
+| AC-35 | Profile photo | Given a JPEG, PNG or WebP photo, when it is chosen, positioned in the circle and saved, then the kept square shows on You and in the header's You button, also after a reload; changing it shows the new one at once | API + Unit + E2E |
+| AC-36 | Profile photo | Given another file type, a file over 10 MB, an empty, broken, tiny (under 64 px) or over-50-megapixel picture, or crop numbers outside 0–1, then it is refused with the reason and any existing photo is unchanged | API + Unit + E2E |
+| AC-37 | Profile photo | Given a photo carrying EXIF location and camera details, when it is saved, then the stored photo has no EXIF, XMP or other metadata | API |
+| AC-38 | Profile photo | Given a saved photo, when "Remove photo" is chosen then the initials return; the photo is in "Download all my data", deleted with the account, and no one else (or signed out) can load it | API + Unit + E2E |
 
 **Test approach**
 

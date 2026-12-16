@@ -3,17 +3,20 @@ name: Labeler
 # Labels each pull request by the files it changes and its branch name.
 # Rules live in .github/labeler.yml.
 #
-# Uses pull_request_target so it can also label Dependabot PRs (their normal
-# pull_request token is read-only). That is safe here because this job never
-# checks out or runs code from the pull request; it only reads the file list.
+# Runs on pull_request, not pull_request_target: GitHub blocks pull_request_target on
+# public repositories by default, so the old trigger stopped running in December 2026.
+# A pull_request token is read-only for Dependabot and for forks, so those PRs are
+# skipped here. Dependabot labels its own PRs instead (labels: in .github/dependabot.yml).
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions: {}
 
 jobs:
   label:
+    # Only PRs from branches in this repo, and not Dependabot's (see above).
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read

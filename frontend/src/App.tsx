@@ -35,6 +35,7 @@ import { AlertPage } from './pages/AlertPage';
 import { HoldPage } from './pages/HoldPage';
 import { HoldsPage } from './pages/HoldsPage';
 import { InboxPage } from './pages/InboxPage';
+import { AddressBanner } from './components/AddressBanner';
 import { MainNav, useSidebar } from './components/MainNav';
 
 export function App() { return <BrowserRouter><AuthProvider><WishlistProvider><AppShell /></WishlistProvider></AuthProvider></BrowserRouter>; }
@@ -111,7 +112,7 @@ export function AppShell() {
   useEffect(() => { applyTheme(theme); saveThemePreference(theme); }, [theme]);
   return <ThemeContext.Provider value={{ theme, setTheme }}>
     <a className="skip-link" href="#content">Skip to content</a>
-    <header className="app-header"><div className="shell-header">
+    <header className="app-header"><AddressBanner /><div className="shell-header">
       <Link className="app-header__brand" to="/search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></svg>Binhopper</Link>
       <SearchEntry />
       <InboxLink />

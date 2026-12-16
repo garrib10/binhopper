@@ -21,7 +21,7 @@ system tests (#95) and the test-data seed (#96).
 | E2E (mocked API) | Playwright, 390 px + 1440 px; Chromium in `e2e`, WebKit + Firefox in `e2e-browsers` (#72) | `frontend/e2e/` | UI flows with the API faked by `page.route`, plus axe accessibility checks; `e2e/a11y.spec.ts` sweeps every screen (axe, 44 px targets, keyboard walkthroughs, #74) | `e2e` |
 | Visual | Playwright screenshots in the Playwright Linux image | `frontend/visual/` (#73) | Key screens in light and dark at 390 and 1440 px match committed baselines (AC-14); `npm run visual:docker` compares, `npm run visual:update` accepts a deliberate change | `visual` |
 | System | Playwright, real API + seeded MySQL | `frontend/e2e-system/` (#95) | The whole stack together, nothing mocked | `system` (#95) |
-| Acceptance | all of the above | the table below | AC-01 to AC-28, each at the level SPEC.md names | all |
+| Acceptance | all of the above | the table below | AC-01 to AC-32, each at the level SPEC.md names | all |
 
 **What a feature owes:** pytest for every API rule; a Vitest test for each piece of UI behavior;
 a Playwright test at 390 px and 1440 px for each core flow; the AC id in each of those tests.
@@ -63,6 +63,10 @@ the feature issue that will add them.
 | AC-26 | A drop under the alert price is a "Price drop" | API | `test_alerts_api.py` | done |
 | AC-27 | A followed shop's new arrivals notify once per batch | API | `test_alerts_api.py` | done |
 | AC-28 | Kinds turned off never notify; digests wait for their time | API + E2E | `test_alerts_api.py`, `YouPage.test.tsx`, `e2e/alerts.spec.ts` | done |
+| AC-29 | A hold on a listed copy is waiting, then expired | API + E2E | `test_holds_api.py`, `Holds.test.tsx`, `e2e/holds.spec.ts`, `e2e-system/holds.spec.ts` | done |
+| AC-30 | Extend, Hold it again, Cancel follow their limits | API + E2E | `test_holds_api.py`, `Holds.test.tsx`, `e2e/holds.spec.ts` | done |
+| AC-31 | Picked up adds the copy and leaves the wishlist | API + E2E | `test_holds_api.py`, `Holds.test.tsx`, `e2e/holds.spec.ts`, `e2e-system/holds.spec.ts` | done |
+| AC-32 | Hold reminders: once each, instant, not for short holds, off when turned off | API + E2E | `test_holds_api.py`, `e2e/holds.spec.ts` | done |
 
 Spec rules without an AC id are tested the same way and named by rule in the test:
 
@@ -77,6 +81,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 | Navigation rules 1–4: icons and labels, bottom bar vs sidebar by window size, collapsible sidebar remembered, one-row header from 600 px | `MainNav.test.tsx`, `e2e/navigation.spec.ts` |
 | Store profiles rules 1–4 (#53): shop page, stock summary, hours, new arrivals, wishlist matches, follow | `test_stores_api.py`, `StorePage.test.tsx`, `e2e/stores.spec.ts`, `e2e/a11y.spec.ts` (/stores/1 signed in and out), `e2e-system/stores.spec.ts` |
 | Alerts and notifications rules 1–6 (#51): Alert me, inbox, unread count, You › Notifications | `test_alerts_api.py`, `AlertsInbox.test.tsx`, `YouPage.test.tsx`, `e2e/alerts.spec.ts`, `e2e/a11y.spec.ts` (/inbox, alert, notifications), `e2e-system/alerts.spec.ts` |
+| Holds rules 1–8 (#52): I asked them to hold it, Holds, Hold expired, reminders | `test_holds_api.py`, `Holds.test.tsx`, `e2e/holds.spec.ts`, `e2e/a11y.spec.ts` (/holds, /holds/1, /holds/2), `e2e-system/holds.spec.ts` |
 | Privacy › Policies: both pages signed out, 18+, linked from the footer, You › Account, sign-up and sign-in | `LegalPages.test.tsx`, `YouPage.test.tsx`, `e2e/a11y.spec.ts` (both pages, axe + 44 px), `visual/screens.spec.ts` (privacy) |
 
 ## Test data

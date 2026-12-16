@@ -186,6 +186,16 @@ def test_data_download_and_account_deletion_include_notifications(client, world,
     assert session.scalars(select(Notification)).all() == [] and session.scalars(select(AlertListing)).all() == []
 
 
+def test_news_counts_at_once_even_late_in_a_second(client, world):
+    """MySQL rounds DATETIME to whole seconds: 12:00:00.6 would be stored as 12:00:01, after "now"."""
+    w = world
+    alert(client, w, radius_mi=25)
+    stock(w, "near", "original", 25)
+    at(NOW + timedelta(minutes=5, microseconds=600_000))
+    assert client.get("/api/me/notifications/unread").json() == {"unread": 1}
+    assert inbox(client)["items"][0]["created_at"].endswith(":00")
+
+
 def test_old_inbox_entries_go_after_90_days(client, world, session):
     w = world
     session.add(Notification(user_id=w["user"].id, kind="stock", key="old", title="Old", body="", link="/",

@@ -60,7 +60,7 @@ test('a record that leaves the wishlist does not flash on the next visit', async
   await page.getByRole('button', { name: /180g reissue/ }).click();
   wished = false;
   await page.getByRole('button', { name: 'Add to collection' }).click();
-  await expect(page).toHaveURL(/\/collection\/9/);
+  await expect(page).toHaveURL(/\/albums\/1$/);  // back where you started (Collection rule 1)
 
   await nav.getByRole('link', { name: 'Wishlist' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Wishlist' })).toBeVisible();

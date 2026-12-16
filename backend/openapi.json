@@ -1,6 +1,19 @@
 {
   "components": {
     "schemas": {
+      "AppAddress": {
+        "properties": {
+          "app_url": {
+            "title": "App Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app_url"
+        ],
+        "title": "AppAddress",
+        "type": "object"
+      },
       "CopyChange": {
         "properties": {
           "bought_at": {
@@ -1268,6 +1281,28 @@
         "summary": "Nearby Stock",
         "tags": [
           "stock"
+        ]
+      }
+    },
+    "/api/app-address": {
+      "get": {
+        "description": "The app's real address, the only one the API accepts changes from (csrf.py). The app\ncompares it with where it's open and, on a preview or per-deployment address, says so (#180 B1).",
+        "operationId": "app_address_api_app_address_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppAddress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "App Address",
+        "tags": [
+          "health"
         ]
       }
     },

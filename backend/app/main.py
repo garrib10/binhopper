@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
@@ -80,6 +81,17 @@ app.include_router(stores_router)
 @app.get("/api/health", tags=["health"])
 def health() -> dict[str, str]:
     return {"status": "ok", "commit": os.getenv("RAILWAY_GIT_COMMIT_SHA", "local")}
+
+
+class AppAddress(BaseModel):
+    app_url: str
+
+
+@app.get("/api/app-address", tags=["health"])
+def app_address() -> AppAddress:
+    """The app's real address, the only one the API accepts changes from (csrf.py). The app
+    compares it with where it's open and, on a preview or per-deployment address, says so (#180 B1)."""
+    return AppAddress(app_url=settings.public_app_url.rstrip("/"))
 
 
 @app.get("/api/health/db", tags=["health"])

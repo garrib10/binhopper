@@ -7,6 +7,10 @@ import { ordinal } from '../collection';
 import { AddCopyPage } from './AddCopyPage';
 import { CollectionPage } from './CollectionPage';
 import { OwnedPage } from './OwnedPage';
+import { AddedNotice, useJustAdded } from '../components/AddedNotice';
+
+/** Stands in for the album page: just its "Added…" notice (the album page itself is tested in AlbumPage.test). */
+function AlbumLanding() { const added = useJustAdded(); return <main><h1>Album</h1>{added && <AddedNotice added={added} />}</main>; }
 
 const copy: Copy = { id: 5, album: { id: 1, title: 'Rumours', year: 1977, cover_url: null, artist: { id: 1, name: 'Fleetwood Mac' } },
   pressing: { id: 11, note: '180g reissue', label: 'Warner Bros.', format: 'LP' }, copy_number: 1,
@@ -33,6 +37,7 @@ function renderAt(path: string) {
     <Route path="/collection/add" element={<AddCopyPage />} />
     <Route path="/collection/add/:albumId" element={<AddCopyPage />} />
     <Route path="/collection/:id" element={<OwnedPage />} />
+    <Route path="/albums/:id" element={<AlbumLanding />} />
   </Routes></MemoryRouter>);
 }
 
@@ -80,7 +85,8 @@ describe('Adding a copy', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('You already own this pressing (1 copy).');
     await userEvent.click(screen.getByRole('button', { name: 'Add as 2nd copy' }));
-    expect(await screen.findByText('In your collection · copy 2')).toBeVisible();
+    expect(await screen.findByRole('status')).toHaveTextContent('Added Rumours to your collection.');
+    expect(screen.getByRole('link', { name: 'Edit your copy' })).toHaveAttribute('href', '/collection/9');
     expect(posts).toEqual([
       { pressing_id: 11, media_grade: 'NM', sleeve_grade: null, price_paid: null, bought_at: null, notes: null, another_copy: false },
       { pressing_id: 11, media_grade: 'NM', sleeve_grade: null, price_paid: null, bought_at: null, notes: null, another_copy: true },
@@ -135,8 +141,10 @@ describe('Rule 6 and the condition nudges', () => {
     renderAt('/collection/add/1');
     await userEvent.click(await screen.findByRole('button', { name: /180g reissue/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
-    expect(await screen.findByText(/moved off your wishlist/)).toHaveTextContent(
-      'Added to your collection. Rumours moved off your wishlist. Add the media and sleeve condition anytime below.');
+    // Collection rule 1 (#180 B2): back on the album it started from, with a way to add the condition.
+    expect(await screen.findByRole('heading', { name: 'Album' })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Added Rumours to your collection. It moved off your wishlist. Add its condition');
+    expect(screen.getByRole('link', { name: 'Add its condition' })).toHaveAttribute('href', '/collection/9');
   });
 
   it('says when it stays on the wishlist for another pressing', async () => {
@@ -192,5 +200,32 @@ describe('Collection rule 1: Add a record searches without leaving the collectio
     expect(await screen.findByText('Rumours · Fleetwood Mac')).toBeVisible();
     expect(screen.getByRole('link', { name: '← Rumours' })).toHaveAttribute('href', '/albums/1');
     expect(screen.getByRole('link', { name: 'Change record (now Rumours)' })).toHaveAttribute('href', '/collection/add?from=collection');
+  });
+});
+
+describe('Collection rule 1: after adding, back to where you started (#180 B2)', () => {
+  it('from Collection: back on Collection, the new record marked "Just added"', async () => {
+    const added = { ...copy, id: 9 };
+    api({ 'GET /api/albums/1': () => ({ body: album }),
+      'POST /api/me/collection': () => ({ status: 201, body: { ...added, removed_from_wishlist: false, album_on_wishlist: false } }),
+      'GET /api/me/collection': () => ({ body: { items: [copy, added], stats: { records: 2, artists: 1, duplicates: 1, wishlist: 0 } } }) });
+    renderAt('/collection/add/1?from=collection&record=Rum');
+    await userEvent.click(await screen.findByRole('button', { name: /180g reissue/ }));
+    await userEvent.click(within(screen.getByRole('group', { name: 'Media condition (the vinyl)' })).getByRole('button', { name: 'NM (Near Mint)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
+    expect(await screen.findByRole('heading', { name: 'Collection' })).toBeVisible();
+    expect(screen.getByText(/^Added Rumours/)).toHaveTextContent('Added Rumours to your collection. Edit your copy');
+    const tiles = await screen.findAllByRole('link', { name: /Rumours/ });
+    expect(tiles.filter((t) => t.textContent?.includes('Just added')).map((t) => t.getAttribute('href'))).toEqual(['/collection/9']);
+  });
+});
+
+describe('Collection on phones (#180 Q10)', () => {
+  it('"Add a record" keeps its name as a round "+", and Import from Discogs is offered', async () => {
+    api({ 'GET /api/me/collection': () => ({ body: { items: [], stats: { records: 0, artists: 0, duplicates: 0, wishlist: 0 } } }) });
+    renderAt('/collection');
+    expect(await screen.findByRole('link', { name: 'Add a record' })).toHaveAttribute('href', '/collection/add');
+    // One link in the header (wider screens), one banner above the records (phones); CSS shows one.
+    expect(screen.getAllByRole('link', { name: /^Import from Discogs/ }).map((l) => l.getAttribute('href'))).toEqual(['/import', '/import']);
   });
 });

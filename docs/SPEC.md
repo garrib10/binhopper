@@ -140,6 +140,7 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
    - **Collection › Add a record** opens the add form at a "Which record?" search. It follows the same rules as Search: 2+ characters, a short pause. Picking a result fills in the cover, title and artist.
    - **An album page's Add to collection** opens the same form with that album already chosen.
    - **On the form,** the pencil next to the chosen record brings the search back, so a different record can be picked.
+   - **After adding,** you go back to where you started: from Collection, to Collection with the new record marked "Just added"; from an album page, to that album, which then shows "In your collection". A notice confirms the add and links to the new copy to fill in or edit it (#180).
    - Mockup: `design/mockups/AddRecord.dc.html` (#187).
 2. Each copy records pressing, media grade and sleeve grade (M, NM, VG+, VG, G+, G, P), price paid, where bought, notes. Only the pressing is required; the rest can be added or changed anytime, and copies without a condition show an "Add condition" nudge in the grid and list.
 3. Adding a pressing you already own warns "You already own this pressing" and offers "Add as 2nd copy."

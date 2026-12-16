@@ -8,11 +8,15 @@ test('Store profiles: a shop from Nearby stock shows its new arrivals; following
   await page.getByRole('link', { name: 'Spin Cycle Records' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Spin Cycle Records' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Rumours/ })).toBeVisible();   // seeded three hours ago: new
+  const followed = page.waitForResponse((r) => /\/api\/me\/follows\/\d+$/.test(r.url()) && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Follow' }).click();
   await expect(page.getByRole('button', { name: 'Following' })).toBeVisible();
+  await followed;  // the button changes at once; wait for the save before reloading
   await page.reload();
   await expect(page.getByRole('button', { name: 'Following' })).toHaveAttribute('aria-pressed', 'true');
+  const unfollowed = page.waitForResponse((r) => /\/api\/me\/follows\/\d+$/.test(r.url()) && r.request().method() === 'DELETE');
   await page.getByRole('button', { name: 'Following' }).click();
+  await unfollowed;
   await page.reload();
   await expect(page.getByRole('button', { name: 'Follow' })).toHaveAttribute('aria-pressed', 'false');
 });

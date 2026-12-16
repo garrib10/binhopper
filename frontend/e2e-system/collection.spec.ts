@@ -10,11 +10,11 @@ test('AC-09 adding an owned pressing warns, and "Add as 2nd copy" creates copy 2
     await page.getByRole('group', { name: 'Media condition (the vinyl)' }).getByRole('button', { name: /^NM/ }).click();
     await page.getByLabel('Paid ($)').fill('32');
     await page.getByRole('button', { name: 'Add to collection' }).click();
-    if (attempt === 1) await expect(page.getByText('In your collection', { exact: true })).toBeVisible();
+    if (attempt === 1) await expect(page.getByText(/^Added Rumours to your collection/)).toBeVisible();  // back on the album
   }
   await expect(page.getByRole('alert')).toContainText('You already own this pressing (1 copy).');
   await page.getByRole('button', { name: 'Add as 2nd copy' }).click();
-  await expect(page.getByText('In your collection · copy 2')).toBeVisible();
+  await expect(page.getByText(/^Added Rumours to your collection/)).toBeVisible();
 
   await page.goto('/collection?view=list');
   await expect(page.getByRole('row', { name: /Rumours/ })).toHaveCount(2);
@@ -35,8 +35,8 @@ test('Collection rule 6: adding a copy takes the album off the wishlist; rule 2:
   await page.getByRole('link', { name: 'Add to collection' }).click();
   await page.getByRole('button', { name: /Original press/ }).click();
   await page.getByRole('button', { name: 'Add to collection' }).click();
-  await expect(page.getByRole('status')).toHaveText(
-    'Added to your collection. Rumours moved off your wishlist. Add the media and sleeve condition anytime below.');
+  await expect(page.getByText(/^Added Rumours to your collection/)).toHaveText(
+    'Added Rumours to your collection. It moved off your wishlist. Add its condition');
 
   await page.goto('/wishlist');
   await expect(page.getByRole('heading', { name: 'Nothing on your wishlist yet' })).toBeVisible();
@@ -51,6 +51,7 @@ test('every media and sleeve grade saves, edits and shows in the collection', as
   await page.getByRole('link', { name: 'Add to collection' }).click();
   await page.getByRole('button', { name: /Original press/ }).click();
   await page.getByRole('button', { name: 'Add to collection' }).click();
+  await page.getByRole('link', { name: 'Add its condition' }).click();        // from the notice on the album
   await expect(page.getByText('In your collection', { exact: true })).toBeVisible();
   const copyUrl = page.url();
 
@@ -109,7 +110,8 @@ test('Collection rule 1 (#187): Add a record from Collection searches the real c
   await page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ }).click();
   await page.getByRole('button', { name: /Original press/ }).click();
   await page.getByRole('button', { name: 'Add to collection' }).click();
-  await expect(page.getByText('In your collection', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/collection$/);                             // back on Collection (#180 B2)
+  await expect(page.getByText('Just added')).toBeVisible();
   await page.goto('/collection?view=list');
   await expect(page.getByRole('row', { name: /Rumours/ })).toHaveCount(1);
 });

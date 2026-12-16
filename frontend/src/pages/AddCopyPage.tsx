@@ -7,6 +7,7 @@ import { type AlbumDetail, getCatalog } from '../catalog';
 import { addCopy, AlreadyOwned, ordinal, type CopyDetails } from '../collection';
 import { Cover } from '../components/AlbumTile';
 import { CopyForm } from '../components/CopyForm';
+import type { JustAdded } from '../components/AddedNotice';
 import { useWishlist } from '../WishlistContext';
 import { describeLoadError, LoadError, type LoadProblem } from '../components/LoadError';
 import { share, usePageData } from '../pageData';
@@ -90,8 +91,11 @@ function AddCopyForm({ albumId }: { albumId: string }) {
       const copy = await addCopy(pressingId, details, anotherCopy);
       if (!copy.album_on_wishlist) forget(Number(albumId));  // keep the hearts in step (rule 6)
       if (album) share(`copy:${copy.id}`, { ...copy, pressings: pressingChoices(album) });  // the copy page draws at once
-      navigate(`/collection/${copy.id}`, { replace: true, state: {
-        added: true, leftWishlist: copy.removed_from_wishlist, stillWanted: copy.album_on_wishlist } });
+      // Back to where you started (rule 1, #180 B2): Collection marks the new record, the album
+      // page shows "In your collection". Either way a notice links to the copy to edit it.
+      const added: JustAdded = { added: copy.id, title: album?.title ?? 'The record',
+        leftWishlist: copy.removed_from_wishlist, stillWanted: copy.album_on_wishlist, needsCondition: !details.media_grade && !details.sleeve_grade };
+      navigate(params.get('from') === 'collection' ? '/collection' : `/albums/${albumId}`, { replace: true, state: added });
     } catch (err) {
       if (err instanceof AlreadyOwned) setDuplicate({ copies: err.copies, pressingId, details });
       else setError(err instanceof ApiError && err.status < 500 ? err.message : "Couldn't save. Try again.");

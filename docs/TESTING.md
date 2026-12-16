@@ -62,6 +62,8 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 | Rule | Tests |
 | --- | --- |
 | Collection rule 1 (#187): Add a record searches, then fills in the form; the pencil changes the record | `CollectionPage.test.tsx`, `e2e/collection.spec.ts`, `e2e-system/collection.spec.ts` |
+| Collection rule 1, after adding (#180 B2): back to the album or to Collection with "Just added", and a link to the copy | `CollectionPage.test.tsx`, `e2e/collection.spec.ts` (B2), `e2e/lists.spec.ts`, `e2e-system/collection.spec.ts` |
+| UI audit picks (#180): Collection "+" and Import banner on phones (Q10), grades in one row (Q11), narrow headings (Q12, Q13), preview-address banner (B1) | `CollectionPage.test.tsx`, `AddressBanner.test.tsx`, `test_hosting.py`, `e2e/collection.spec.ts` (UI audit picks), `e2e/states.spec.ts` (Q13) |
 | Collection rule 2: only the pressing is required; "Add condition" nudge; every grade saves and lists | `test_collection_api.py` (all 7 × 7 grade pairs, pressing-only add), `CollectionPage.test.tsx`, `e2e-system/collection.spec.ts` (each grade through the UI) |
 | Collection rule 6: adding a copy, or switching one to another pressing, takes the album off the wishlist unless the wish is for another pressing | `test_collection_api.py` (add and edit), `test_handoff_api.py`, `test_discogs_import.py`, `CollectionPage.test.tsx`, `RecordPage.test.tsx`, `e2e-system/collection.spec.ts` (add, and the owner's edit steps) |
 | Discogs import rule 1: disconnect at any time, including during an import, which stops it | `test_discogs_import.py`, `ImportPage.test.tsx` |

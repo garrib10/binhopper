@@ -53,14 +53,15 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await fakeApi(page);
     await addOriginalPress(page);
-    await expect(page.getByText('In your collection', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/albums\/1$/);  // back on the album (Collection rule 1, #180 B2)
+    await expect(page.getByText(/^Added Rumours to your collection/)).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
     await addOriginalPress(page);
     await expect(page.getByRole('alert')).toContainText('You already own this pressing');
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.getByRole('button', { name: 'Add as 2nd copy' }).click();
-    await expect(page.getByText('In your collection · copy 2')).toBeVisible();
+    await expect(page.getByText(/^Added Rumours to your collection/)).toBeVisible();
 
     await page.goto('/collection');
     await expect(page.getByRole('link', { name: /Rumours.*copy 2/ })).toBeVisible();
@@ -99,4 +100,53 @@ test('Collection rule 1 (#187): Add a record → Which record? → pick → form
   await expect(page.getByLabel('Which record?')).toHaveValue('Rumours');
   await expect(page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test.describe('UI audit picks (#180)', () => {
+  test('Q10: on phones "Add a record" is a round + by the title and Import is a banner; wider, both are header buttons', async ({ page }, testInfo) => {
+    await fakeApi(page);
+    await page.goto('/collection');
+    const title = (await page.getByRole('heading', { level: 1, name: 'Collection' }).boundingBox())!;
+    const add = (await page.getByRole('main').getByRole('link', { name: 'Add a record' }).boundingBox())!;
+    const header = page.getByRole('navigation', { name: 'Collection actions' }).getByRole('link', { name: 'Import from Discogs' });
+    const banner = page.locator('.import-banner');
+    if (testInfo.project.name.startsWith('mobile')) {
+      expect([Math.round(add.width), Math.round(add.height)]).toEqual([44, 44]);
+      expect(add.y).toBeLessThan(title.y + title.height);           // same row as the title
+      await expect(header).toBeHidden();
+      await expect(banner).toBeVisible();
+      await page.setViewportSize({ width: 344, height: 800 });
+      expect((await page.getByRole('main').getByRole('link', { name: 'Add a record' }).boundingBox())!.y).toBeLessThan(title.y + title.height);
+    } else {
+      await expect(header).toBeVisible();
+      await expect(banner).toBeHidden();
+    }
+  });
+
+  test('Q11 + Q12: grades sit in one row of 7 (4 + 3 at 344 px), 44 px each, and nothing runs off the page', async ({ page }) => {
+    await fakeApi(page);
+    await page.goto('/collection/add/1');
+    await expect(page.getByRole('group', { name: 'Media condition (the vinyl)' }).getByRole('button').first()).toBeVisible();
+    const rows = async () => {
+      const boxes = await page.getByRole('group', { name: 'Media condition (the vinyl)' }).getByRole('button').evaluateAll((els) =>
+        els.map((e) => e.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), w: r.width, h: r.height })));
+      expect(boxes.every((b) => b.w >= 43.5 && b.h >= 43.5)).toBe(true);
+      return [...new Set(boxes.map((b) => b.top))].length;
+    };
+    expect(await rows()).toBe(1);
+    await page.setViewportSize({ width: 344, height: 800 });
+    expect(await rows()).toBe(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(344);
+  });
+
+
+  test('B2: Add a record from Collection comes back to Collection with the new record marked', async ({ page }) => {
+    await fakeApi(page);
+    await page.goto('/collection/add/1?from=collection&record=Rumours');
+    await page.getByRole('button', { name: /Original press/ }).click();
+    await page.getByRole('button', { name: 'Add to collection' }).click();
+    await expect(page).toHaveURL(/\/collection$/);
+    await expect(page.getByText(/^Added Rumours to your collection/)).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
 });

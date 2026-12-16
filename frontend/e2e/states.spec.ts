@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../test/fixtures';
+import { fakeApi } from '../test/fake-api';
 
 // #45: every screen has a loading, empty and error state; network errors offer Try again and
 // no raw error text reaches the user. Each screen's API is broken on purpose here.
@@ -89,4 +90,14 @@ test('StaleStock: stale, verified and reported-missing cards explain themselves'
   await expect(page.getByText("Reported missing today: 2 people didn't find it")).toBeVisible();
   await expect(page.getByText('Stores are ranked by how fresh their stock data is, then distance.')).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('UI audit Q13 (#180): Nearby section headings stay on one line at 344 px', async ({ page }) => {
+  await fakeApi(page);
+  await page.setViewportSize({ width: 344, height: 800 });
+  await page.goto('/albums/1/stores');
+  for (const name of ['Other record shops nearby', "Can't make it? Buy online"]) {
+    const box = (await page.getByRole('heading', { name }).boundingBox())!;
+    expect(box.height, name).toBeLessThan(40);
+  }
 });

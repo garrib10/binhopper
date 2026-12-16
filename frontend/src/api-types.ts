@@ -1,6 +1,10 @@
 // Generated from backend/openapi.json by backend/scripts/export_openapi.py (#68).
 // Do not edit: change the Pydantic models, then run `python -m scripts.export_openapi`.
 
+export interface AppAddress {
+  app_url: string;
+}
+
 export interface CopyChange {
   media_grade?: string | null;
   sleeve_grade?: string | null;

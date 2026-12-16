@@ -7,6 +7,8 @@ export type Visibility = 'public' | 'private';
 export interface AccountSettings {
   username: string;
   email: string;
+  /** The profile photo's version (#145), or null: initials show instead. */
+  photo: number | null;
   sign_in_methods: ('password' | 'google')[];
   home_zip: string | null;
   default_radius_mi: 10 | 25 | 50 | 100;
@@ -24,7 +26,7 @@ export interface AccountSettings {
   notify_holds: boolean;
 }
 
-export type SettingsChange = Partial<Omit<AccountSettings, 'email' | 'sign_in_methods' | 'genres'>>;
+export type SettingsChange = Partial<Omit<AccountSettings, 'email' | 'photo' | 'sign_in_methods' | 'genres'>>;
 
 export async function fetchSettings(signal?: AbortSignal): Promise<AccountSettings> {
   const response = await fetch('/api/me/settings', { credentials: 'same-origin', signal });
@@ -35,7 +37,7 @@ export async function fetchSettings(signal?: AbortSignal): Promise<AccountSettin
 export const saveSettings = (change: SettingsChange) => sendJson<AccountSettings>('PATCH', '/me/settings', change);
 export const deleteAccount = () => sendJson<void>('DELETE', '/me');
 
-/** "crate_digger" → "CR"; "collector-ab12cd" → "CA" (the avatar until photo uploads). */
+/** "crate_digger" → "CR"; "collector-ab12cd" → "CA" (the avatar without a photo). */
 export function initials(username: string): string {
   const parts = username.split(/[-_.\s]+/).filter(Boolean);
   const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : username.slice(0, 2);

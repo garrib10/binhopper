@@ -626,12 +626,17 @@ a {
 .report-answer[aria-pressed='true'] { background: var(--color-inverse-bg); color: var(--color-inverse-text); border-color: var(--color-inverse-bg); }
 
 /* You (#42): You.dc.html (mobile tabs on top) and DesktopYou.dc.html (tabs on the side). */
-.you-page { max-width: 1100px; margin: 0 auto; padding: var(--space-5); display: grid; gap: var(--space-5); }
+.you-page { max-width: 1100px; margin: 0 auto; padding: var(--space-5); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }  /* minmax: the tab row scrolls instead of widening the page */
 @media (min-width: 900px) { .you-page { grid-template-columns: 260px minmax(0, 1fr); align-items: start; } }
 .you-identity { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
 .you-identity p { margin: 2px 0 0; }
 .avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--color-brass); color: var(--color-vinyl); font-weight: 800; font-size: 18px; }
 .avatar--large { width: 72px; height: 72px; font-size: 24px; }
+/* Profile photo (#145): the photo fills the circle; initials when there isn't one. */
+.avatar { overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-link--photo { overflow: hidden; background: var(--color-surface-sunken); }
+.profile-link--photo img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
 .you-tabs { display: flex; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-md); background: var(--color-surface-sunken); overflow-x: auto; }
 @media (min-width: 900px) { .you-tabs { flex-direction: column; } }
 .you-tab { flex: 1 0 auto; min-height: var(--touch-target); padding: 0 var(--space-3); border: 0; border-radius: 8px; background: transparent; color: var(--color-text); font: inherit; font-size: var(--text-sm); font-weight: 700; text-align: left; cursor: pointer; }
@@ -642,6 +647,28 @@ a {
 .you-section > p { margin: 0; }
 .you-photo { display: flex; align-items: center; gap: var(--space-3); }
 .you-photo p { margin: 0; }
+.you-photo__text { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.you-photo__buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.you-photo__buttons .button { min-height: var(--touch-target); padding: 0 var(--space-3); font-size: 14px; }
+.you-photo .muted { font-size: 13px; }
+/* Crop: move and zoom the photo in a circle before saving. */
+.photo-crop { display: flex; flex-direction: column; gap: var(--space-3); max-width: 360px; padding: var(--space-4);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.photo-crop__title { margin: 0; font-size: 15px; font-weight: 700; }
+.photo-crop__frame { position: relative; align-self: center; width: 240px; height: 240px; overflow: hidden; border-radius: var(--radius-md);
+  background: var(--color-surface-sunken); touch-action: none; cursor: grab; user-select: none; }
+.photo-crop__frame:active { cursor: grabbing; }
+.photo-crop__frame:focus-visible { outline-offset: 3px; }
+.photo-crop__frame img { position: absolute; top: 0; left: 0; max-width: none; pointer-events: none; }
+/* Shades what falls outside the circle; the circle is what's kept. */
+.photo-crop__circle { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 240px color-mix(in srgb, var(--color-vinyl) 60%, transparent); outline: 2px solid var(--color-surface); outline-offset: -2px; }
+.photo-crop__hint { margin: 0; font-size: 13px; }
+.photo-crop__zoom { display: flex; align-items: center; gap: var(--space-3); }
+.photo-crop__zoom label { font-weight: 600; font-size: 14px; }
+.photo-crop__zoom input { flex: 1; min-width: 0; min-height: var(--touch-target); margin: 0; accent-color: var(--color-accent); }
+.photo-crop__buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.photo-crop__buttons .button { min-height: var(--touch-target); }
 .you-inline-form { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; }
 .you-inline-form .text-field { flex: 1 1 220px; }
 .you-inline-form .button { margin-top: 24px; display: inline-flex; align-items: center; }

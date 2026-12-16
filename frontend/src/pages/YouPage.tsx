@@ -2,11 +2,14 @@ import { startTransition, useEffect, useId, useRef, useState, type FormEvent, ty
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, isValidZip, RADII, type Radius } from '../api';
 import {
-  deleteAccount, fetchSettings, initials, saveSettings,
+  deleteAccount, fetchSettings, saveSettings,
   type AccountSettings, type SettingsChange, type Visibility,
 } from '../account';
 import { useAuth } from '../AuthContext';
+import { Avatar } from '../components/Avatar';
 import { FormMessage } from '../components/AuthForm';
+import { PhotoEditor } from '../components/PhotoEditor';
+import { photoProblem, removePhoto } from '../photo';
 import { saveLocation } from '../location';
 import type { ThemePreference } from '../theme';
 import { useTheme } from '../ThemeContext';
@@ -24,6 +27,7 @@ const WHO: [Visibility, string][] = [['public', 'Everyone'], ['private', 'Only m
 export function YouPage() {
   const { tab: param } = useParams();
   const navigate = useNavigate();
+  const { state: auth, setAccount } = useAuth();
   const tab: Tab = TABS.some(([key]) => key === param) ? (param as Tab) : 'profile';
   // Usually fetched already (the header's You link loads it early), so the page draws at once.
   const [settings, setSettings] = useState<AccountSettings | null>(() => peek<AccountSettings>('settings') ?? null);
@@ -56,10 +60,17 @@ export function YouPage() {
     share('settings', updated);
     return updated;
   };
+  // A new or removed photo shows here and in the header at once (#145).
+  const setPhoto = (photo: number | null) => {
+    const updated = { ...settings, photo };
+    setSettings(updated);
+    share('settings', updated);
+    if (auth.status === 'signed-in') setAccount({ ...auth.account, photo });
+  };
   return <main id="content" className="you-page">
     <aside className="you-nav">
       <div className="you-identity">
-        <span className="avatar" aria-hidden="true">{initials(settings.username)}</span>
+        <Avatar username={settings.username} photo={settings.photo} />
         <div><h1 className="display">You</h1><p className="muted">{settings.username}</p></div>
       </div>
       <div role="tablist" aria-label="Settings sections" className="you-tabs" onKeyDown={arrows}>
@@ -69,7 +80,7 @@ export function YouPage() {
       </div>
     </aside>
     <section role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="you-panel">
-      {tab === 'profile' && <ProfileTab settings={settings} save={save} />}
+      {tab === 'profile' && <ProfileTab settings={settings} save={save} setPhoto={setPhoto} />}
       {tab === 'settings' && <SettingsTab settings={settings} save={save} />}
       {tab === 'notifications' && <NotificationsTab settings={settings} save={save} />}
       {tab === 'privacy' && <PrivacyTab settings={settings} save={save} />}
@@ -107,7 +118,64 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="you-section" aria-labelledby={id}><h2 id={id} className="section-title">{title}</h2>{children}</section>;
 }
 
-function ProfileTab({ settings, save }: { settings: AccountSettings; save: Save }) {
+/** Upload, change or remove the profile photo (SPEC.md › Account settings rule 3; AC-35 to AC-38). */
+function ProfilePhoto({ settings, setPhoto }: { settings: AccountSettings; setPhoto: (photo: number | null) => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const chooseRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {  // confirmations clear after a few seconds; errors stay (#180)
+    if (message?.tone !== 'ok') return;
+    const timer = setTimeout(() => setMessage(null), OK_MESSAGE_MS);
+    return () => clearTimeout(timer);
+  }, [message]);
+  const has = (settings.photo ?? null) !== null;
+  // Back to the photo button once the crop panel has closed (it's disabled while that's open).
+  const [returnFocus, setReturnFocus] = useState(0);
+  useEffect(() => { if (returnFocus) chooseRef.current?.focus(); }, [returnFocus]);
+  const refocus = () => setReturnFocus((n) => n + 1);
+  function chosen(picked: File | undefined) {
+    if (input.current) input.current.value = '';  // choosing the same file again still counts
+    if (!picked) return;
+    const problem = photoProblem(picked);
+    setMessage(problem ? { tone: 'error', text: problem } : null);
+    setFile(problem ? null : picked);
+  }
+  async function remove() {
+    setRemoving(true);
+    try { await removePhoto(); setPhoto(null); setMessage({ tone: 'ok', text: 'Photo removed. Your initials show instead.' }); }
+    catch { setMessage({ tone: 'error', text: "Couldn't remove your photo. Try again." }); }
+    setRemoving(false);
+    refocus();
+  }
+  return <>
+    <div className="you-photo">
+      <Avatar className="avatar--large" username={settings.username} photo={settings.photo} />
+      <div className="you-photo__text">
+        <div className="you-photo__buttons">
+          <button ref={chooseRef} type="button" className="button button--secondary" disabled={file !== null}
+            onClick={() => input.current?.click()}>{has ? 'Change photo' : 'Upload photo'}</button>
+          {has && !file && <button type="button" className="button button--secondary" disabled={removing} onClick={remove}>Remove photo</button>}
+        </div>
+        <p className="muted">JPEG, PNG or WebP, up to 10 MB. Only you can see it.</p>
+      </div>
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="Choose a photo"
+        onChange={(e) => chosen(e.target.files?.[0])} />
+    </div>
+    {file && <PhotoEditor key={`${file.name}:${file.lastModified}:${file.size}`} file={file}
+      onCancel={() => { setFile(null); refocus(); }}
+      onSaved={(version) => {
+        setFile(null);
+        setPhoto(version);
+        setMessage({ tone: 'ok', text: 'Photo saved' });
+        refocus();
+      }} />}
+    {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
+  </>;
+}
+
+function ProfileTab({ settings, save, setPhoto }: { settings: AccountSettings; save: Save; setPhoto: (photo: number | null) => void }) {
   const [username, setUsername] = useState(settings.username);
   const [run, message] = useSaver(save);
   const [genreRun, genreMessage] = useSaver(save);
@@ -118,8 +186,7 @@ function ProfileTab({ settings, save }: { settings: AccountSettings; save: Save 
   };
   return <>
     <Section title="Profile">
-      <div className="you-photo"><span className="avatar avatar--large" aria-hidden="true">{initials(settings.username)}</span>
-        <p className="muted">Your initials show for now. Photo uploads are coming.</p></div>
+      <ProfilePhoto settings={settings} setPhoto={setPhoto} />
       <form className="you-inline-form" onSubmit={(e: FormEvent) => { e.preventDefault(); run({ username }, 'Username saved'); }}>
         <div className="text-field"><label htmlFor={usernameId}>Username</label>
           <input id={usernameId} value={username} autoComplete="username" maxLength={30}

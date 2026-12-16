@@ -38,6 +38,7 @@ import { InboxPage } from './pages/InboxPage';
 import { ScanPage } from './pages/ScanPage';
 import { AddressBanner } from './components/AddressBanner';
 import { MainNav, useSidebar } from './components/MainNav';
+import { photoUrl } from './photo';
 
 export function App() { return <BrowserRouter><AuthProvider><WishlistProvider><AppShell /></WishlistProvider></AuthProvider></BrowserRouter>; }
 
@@ -74,6 +75,10 @@ function ProfileLink() {
   const signedInId = state.status === 'signed-in' ? state.account.id : null;
   useEffect(() => { if (signedInId !== null) void prefetch('settings', () => fetchSettings()); }, [signedInId]);
   const location = useLocation();
+  // The profile photo when there is one (#145); "You" otherwise, or if it won't load.
+  const [failed, setFailed] = useState<number | null>(null);
+  const photo = state.status === 'signed-in' ? state.account.photo ?? null : null;
+  const showPhoto = photo !== null && failed !== photo;
   if (state.status === 'loading') return <span className="profile-link profile-link--pending" aria-hidden="true" />;
   if (state.status === 'signed-out') {
     const here = location.pathname + location.search;
@@ -81,7 +86,9 @@ function ProfileLink() {
     return <Link className="profile-link profile-link--text"
       to={authScreen ? '/sign-in' : `/sign-in?return_to=${encodeURIComponent(here)}`}>Sign in</Link>;
   }
-  return <NavLink className="profile-link" to="/you" aria-label="You: account and settings" {...youPage}>You</NavLink>;
+  return <NavLink className={`profile-link${showPhoto ? ' profile-link--photo' : ''}`} to="/you"
+    aria-label="You: account and settings" {...youPage}>
+    {showPhoto && photo !== null ? <img src={photoUrl(photo)} alt="" onError={() => setFailed(photo)} /> : 'You'}</NavLink>;
 }
 
 const signedIn = (element: ReactElement) => <RequireAuth>{element}</RequireAuth>;

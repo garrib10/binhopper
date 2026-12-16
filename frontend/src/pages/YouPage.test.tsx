@@ -7,11 +7,11 @@ import { AuthProvider } from '../AuthContext';
 import { ThemeContext } from '../ThemeContext';
 import { YouPage } from './YouPage';
 
-const settings: AccountSettings = { username: 'crate_digger', email: 'collector@example.com', sign_in_methods: ['password'],
+const settings: AccountSettings = { username: 'crate_digger', email: 'collector@example.com', photo: null, sign_in_methods: ['password'],
   home_zip: '10011', default_radius_mi: 25, theme: 'system', use_current_location: false, privacy_profile: 'private',
   privacy_collection: 'private', privacy_wishlist: 'private', favorite_genres: ['Rock'], genres: ['Rock', 'Jazz', 'Folk'],
   notify_frequency: 'instant', notify_stock: true, notify_price: true, notify_stores: true, notify_holds: true };
-const account = { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'] };
+const account = { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'], photo: null };
 
 function api(patch?: (body: Record<string, unknown>) => { status?: number; body?: unknown }) {
   let current = { ...settings };

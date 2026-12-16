@@ -14,7 +14,7 @@ const store = (id: number, name: string, freshness: string, price: number, miles
 const copy = { id: 5, album: { id: 1, title: 'Rumours', year: 1977, cover_url: null, artist }, copy_number: 1,
   pressing: { id: 12, note: '180g reissue', label: 'Warner Bros.', format: 'LP' }, media_grade: 'NM', sleeve_grade: 'VG+',
   price_paid: 26, bought_at: 'Spin Cycle Records', notes: null, added_at: '2026-10-22T12:00:00' };
-export const settings = { username: 'crate_digger', email: 'collector@example.com', sign_in_methods: ['password'], home_zip: '10011',
+export const settings = { username: 'crate_digger', email: 'collector@example.com', photo: null, sign_in_methods: ['password'], home_zip: '10011',
   default_radius_mi: 25, theme: 'system', use_current_location: false, privacy_profile: 'private', privacy_collection: 'private',
   privacy_wishlist: 'private', favorite_genres: ['Rock'], genres: ['Rock', 'Jazz', 'Soul & Funk', 'Hip-Hop', 'Electronic', 'Folk',
     'Country', 'Reggae', 'Classical', 'Metal', 'Latin', 'Blues'],
@@ -56,7 +56,7 @@ const ROUTES: [RegExp, unknown][] = [
   [/\/api\/me\/holds$/, holds],
   [/\/api\/me\/notifications\/unread$/, { unread: 2 }],
   [/\/api\/me\/notifications$/, inbox],
-  [/\/api\/auth\/me$/, { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'] }],
+  [/\/api\/auth\/me$/, { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'], photo: null }],
   [/\/api\/auth\/providers$/, { google: true }],
   [/\/api\/me\/wishlist\/albums$/, { album_ids: [1] }],
   [/\/api\/me\/wishlist\?/, { items: [{ id: 7, album: copy.album, pressing_id: null, pressing_note: null, max_price: 35, min_condition: null,

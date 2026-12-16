@@ -127,5 +127,6 @@ def expire(s, now):
                         s.execute(delete(AlbumGenre).where(AlbumGenre.album_id == row.id))
                     else:
                         row.label, row.variant_note, row.exclusive_to, row.barcode = None, None, None, None
+                        row.barcode_digits = None
                         row.exclusive_kind, row.catalog_no, row.format = None, None, "Unavailable"
             s.commit()

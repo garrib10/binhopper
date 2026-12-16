@@ -28,6 +28,7 @@ from app.routers.albums import router as albums_router
 from app.routers.artists import router as artists_router
 from app.routers.stores import router as stores_router
 from app.routers.holds import router as holds_router
+from app.routers.scan import router as scan_router
 from app.routers.notifications import router as notifications_router
 
 setup_logging("api")
@@ -80,6 +81,7 @@ app.include_router(artists_router)
 app.include_router(stores_router)
 app.include_router(notifications_router)
 app.include_router(holds_router)
+app.include_router(scan_router)
 
 
 @app.get("/api/health", tags=["health"])

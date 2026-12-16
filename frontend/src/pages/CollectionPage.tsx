@@ -30,6 +30,10 @@ export function CollectionPage() {
     <header className="collection-header">
       <h1 className="display">Collection</h1>
       <nav aria-label="Collection actions" className="collection-actions">
+        {/* Phones show Scan and Add as round icons (Collection.dc.html); their names stay. */}
+        <Link className="button button--secondary collection-scan" to="/scan">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8" /></svg>
+          <span className="collection-add__label">Scan a barcode</span></Link>
         <Link className="button button--secondary collection-actions__import" to="/import">Import from Discogs</Link>
         {/* Phones show a round "+" (Collection.dc.html); the name stays "Add a record". */}
         <Link className="button button--primary collection-add" to="/collection/add">

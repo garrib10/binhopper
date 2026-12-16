@@ -46,6 +46,10 @@ const storeProfile = { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', addre
 
 const ROUTES: [RegExp, unknown][] = [
   [/\/api\/stores\/\d+(\?|$)/, storeProfile],
+  [/\/api\/barcode\/0{6,}/, { code: '000000000000', matches: [] }],
+  [/\/api\/barcode\/\d+$/, { code: '012345678905', matches: [{ album: { id: 1, title: 'Rumours', year: 1977, artist: 'Fleetwood Mac', cover_url: null },
+    pressing: { id: 12, note: '180g reissue', label: 'Warner Bros.', format: 'LP', catalog_no: null },
+    owned: [{ id: 5, media_grade: 'NM', sleeve_grade: 'VG+' }], on_wishlist: true }] }],
   [/\/api\/me\/holds\/count$/, { waiting: 1 }],
   [/\/api\/me\/holds\/2$/, holds.past[0]],
   [/\/api\/me\/holds\/\d+$/, holds.waiting[0]],

@@ -185,6 +185,12 @@ export interface OtherShop {
   lng: number;
 }
 
+export interface OwnedCopy {
+  id: number;
+  media_grade: string | null;
+  sleeve_grade: string | null;
+}
+
 export interface PickedUp {
   another_copy?: boolean;
 }
@@ -192,6 +198,34 @@ export interface PickedUp {
 export interface ResetBody {
   token: string;
   password: string;
+}
+
+export interface ScanAlbum {
+  id: number;
+  title: string;
+  year: number | null;
+  artist: string;
+  cover_url: string | null;
+}
+
+export interface ScanMatch {
+  album: ScanAlbum;
+  pressing: ScanPressing;
+  owned: OwnedCopy[];
+  on_wishlist: boolean;
+}
+
+export interface ScanPressing {
+  id: number;
+  note: string | null;
+  label: string | null;
+  format: string;
+  catalog_no: string | null;
+}
+
+export interface ScanResult {
+  code: string;
+  matches: ScanMatch[];
 }
 
 export interface SettingsChange {

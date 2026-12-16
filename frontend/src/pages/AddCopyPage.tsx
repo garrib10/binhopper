@@ -121,7 +121,7 @@ function AddCopyForm({ albumId }: { albumId: string }) {
               <path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="m13.5 6.5 4 4" /></svg>
           </Link></p></div>
     </header>
-    <CopyForm submitLabel="Add to collection" busy={busy} initialPressing={null}
+    <CopyForm submitLabel="Add to collection" busy={busy} initialPressing={Number(params.get('pressing')) || null}
       pressings={pressingChoices(album)}
       onSubmit={(pressingId, details) => { setDuplicate(null); save(pressingId, details); }}>
       {duplicate && <div className="notice notice--warn duplicate-warning" role="alert">

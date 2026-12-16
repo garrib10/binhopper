@@ -72,7 +72,9 @@ def load(s: Session) -> bool:
         ]
     )
     original = Pressing(album_id=album.id, label="Warner Bros.", variant_note="Original press")
-    reissue = Pressing(album_id=album.id, label="Warner Bros.", variant_note="180g reissue")
+    # A made-up barcode (a valid UPC check digit), so a scan of "012345678905" finds the sample (#50).
+    reissue = Pressing(album_id=album.id, label="Warner Bros.", variant_note="180g reissue",
+                       barcode="0 12345-67890 5", barcode_digits="012345678905")
     s.add_all([original, reissue])
     s.flush()
 

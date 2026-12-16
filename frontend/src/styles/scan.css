@@ -1,0 +1,33 @@
+/* Barcode scan (SPEC.md › Barcode scan; mockups Scan.dc.html + ScanNoMatch.dc.html; #50). */
+.scan-page { max-width: 560px; display: flex; flex-direction: column; gap: var(--space-4); }
+.scan-page h1 { margin: 0; }
+.scan-camera { display: flex; flex-direction: column; gap: var(--space-3); }
+.scan-viewfinder { position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius-lg); overflow: hidden;
+  background: var(--color-vinyl); display: flex; align-items: center; justify-content: center; }
+.scan-viewfinder video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.scan-viewfinder--on video { opacity: 1; }
+.scan-frame { position: relative; width: 72%; height: 42%; border: 3px solid var(--color-brass); border-radius: 12px; }
+.scan-hint { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font-size: var(--text-sm);
+  font-weight: 600; color: var(--color-brass); /* on the dark viewfinder, in both themes */ }
+.scan-type { display: flex; flex-direction: column; gap: var(--space-2); }
+.scan-type label { font-weight: 700; font-size: var(--text-sm); }
+.scan-type__row { display: flex; gap: var(--space-2); }
+.scan-type input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: var(--radius-lg);
+  border: 1.5px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); font-size: 17px; letter-spacing: 0.04em; }
+
+.scan-results, .scan-nomatch { display: flex; flex-direction: column; gap: var(--space-3); }
+.scan-eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-ok-text); }
+.scan-match { display: flex; flex-direction: column; gap: var(--space-3); padding: 14px; border-radius: var(--radius-lg);
+  background: var(--color-surface); border: 1px solid var(--color-border); }
+.scan-match p, .scan-match .notice { margin: 0; }
+.scan-match__head { display: flex; gap: 14px; align-items: center; }
+.scan-match__head p { font-size: var(--text-sm); }
+.scan-match__cover { flex: none; width: 72px; }
+.scan-match__title { margin: 0 0 2px; font-size: 18px; }
+.scan-match__title a { color: var(--color-text); }
+.scan-match__status { font-size: var(--text-sm); font-weight: 600; }
+.scan-match__actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.scan-match__actions .button { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+.scan-nomatch__title { margin: 0; font-family: var(--font-display); font-weight: 800; font-stretch: 75%; font-size: 28px; text-transform: uppercase; }
+.scan-nomatch p, .scan-nomatch ul { margin: 0; }
+.scan-nomatch ul { padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }

@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import delete_where, get_session
+from app.discogs_oauth import configured as discogs_configured
 from app.google_oidc import GoogleOIDC, GoogleSignInError, get_google
 from app.mailer import send_email
 from app.models import AuthToken, OAuthState, User, UserSession, UserSettings
@@ -114,7 +115,8 @@ def limit_ip(db: Session, limit: Limit, request: Request, now: datetime) -> None
 def me(user: User) -> dict:
     methods = [m for m, has in (("password", user.password_hash), ("google", user.google_sub)) if has]
     return {"id": user.id, "username": user.username, "email": user.email,
-            "email_verified": user.email_verified_at is not None, "sign_in_methods": methods}
+            "email_verified": user.email_verified_at is not None, "sign_in_methods": methods,
+            "photo": user.photo_version}
 
 
 def new_user(db: Session, email: str, now: datetime, **fields) -> User:
@@ -331,7 +333,8 @@ def current(user: Annotated[User | None, Depends(optional_user)]):
 
 @router.get("/providers")
 def providers(google: Annotated[GoogleOIDC | None, Depends(get_google)]):
-    return {"google": google is not None}
+    """Which sign-in and import options this server has keys for. No secrets, only on/off."""
+    return {"google": google is not None, "discogs_import": discogs_configured()}
 
 
 # --- Google -------------------------------------------------------------------------

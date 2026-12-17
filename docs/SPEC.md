@@ -40,10 +40,11 @@ Version 1 ships the core loop plus account settings; everything that depends on 
 | Empty and error states | v1 | Needed the moment real data is involved |
 | Stock confirmation ("I saw it here") | v1 | Part of the launch data plan |
 | Two-step sign-in | v1.1 | Optional extra protection once there are real accounts to protect |
-| Barcode / cover scan | v1.1 | High value, but needs camera + matching work |
+| Barcode / cover scan | v1.1 | Barcode scan built (Barcode scan rules); cover photo matching not yet |
 | Price + distance alerts, notifications inbox | v1.1 | Needs reliable stock data first |
 | Holds & orders tracking | v1.1 | v1 hands off to the shop's own process |
 | Store profiles + follow + new arrivals | v1.1 | Needs shop participation |
+| Profile photo upload | v1.1 | The You mockups show a photo; v1 shipped initials |
 | Collection value | v1.2 | Needs marketplace price data |
 | Crate-digging route | v1.2 | Builds on alerts + store data |
 | Record Store Day mode | v1.2 | Seasonal; time it to an RSD date |
@@ -56,6 +57,21 @@ Version 1 ships the core loop plus account settings; everything that depends on 
 
 Each v1 feature below lists the rules the build must follow; numbered rules map to the acceptance criteria later in this doc.
 
+### Navigation (app shell)
+
+Mockup: `design/mockups/Navigation.dc.html` (#174).
+
+1. **Main sections:** Search, Wishlist, Nearby and Collection. Each shows an icon and its label, has a target of at least 44 px, and the current section has `aria-current`. Search stays current while browsing genres and years.
+2. **Bottom bar:** shown only when the window is under 900 px wide *and* at least 480 px tall.
+3. **Sidebar:** shown everywhere else, on the left.
+   - From 1200 px it shows icons and labels. It can be collapsed to icons only, and the choice is remembered per browser.
+   - From 900 to 1199 px, and on phones turned sideways, it is always icons only.
+   - When labels are hidden, each item keeps its name for screen readers and shows it as a tooltip on hover or focus.
+4. **Header:** BINHOPPER, the search bar and You (or Sign in).
+   - Under 600 px the search bar has its own row.
+   - From 600 px all three share one row.
+   - The search bar shows on every page (owner to confirm; the alternative is the Search section only).
+
 ### Onboarding
 
 1. Four steps: location, default radius, favorite genres, then import (scanning arrives with barcode scan in v1.1). Back and Continue on every step; the last step offers "Skip for now." It runs once, right after sign-up: a new email account goes there from its confirmation link, a new Google account straight after Google. Signed-out visitors keep using the ZIP box.
@@ -67,10 +83,19 @@ Each v1 feature below lists the rules the build must follow; numbered rules map 
 ### Search
 
 1. One search box matches artist, album title and label. Results appear after 2+ characters, debounced about 300 ms. When the search also names a genre or style, up to three "Browse Shoegaze →" links lead to that genre's or style's results.
-2. A switch picks Albums, Artists or Genre & year. Albums is the default.
+2. A switch picks Albums, Artists, Genre or Year. Albums is the default. All four fit on a 344 px phone.
 3. Filters: In stock nearby, LP, New, Used, Under $30. "In stock nearby" uses the user's current ZIP and radius.
 4. Each album result shows title, artist, year, format and a stock line ("3 stores within 25 mi · from $26" or "Nearest copy is 38 mi away").
-5. Genre & year: pick a genre, then an optional style, then a decade, then an optional year. The picker lists every genre in the catalog, most albums first, and each genre's most common styles. Results sort by Most popular or In stock near me.
+5. **Genre and Year** (mockup `design/mockups/Browse.dc.html`, #179):
+   - **Genre:** pick one or more genres or styles.
+     - The list shows every genre in the catalog, most albums first.
+     - The styles of the picked genres appear as extra options.
+     - **Add a genre** suggests matching genres and styles from the catalog as you type; Enter adds the first suggestion.
+     - Picked genres show as removable chips.
+   - **Year:** pick a decade, then optionally a year.
+   - Genre and Year work alone or together, and switching tabs keeps what was picked.
+   - Results show albums in *any* of the picked genres or styles, within the decade or year if one was picked. They sort by Most popular or In stock near me.
+   - The API takes at most 10 genres and needs at least one genre or a decade or year.
 6. No results → suggest checking spelling and offer browse by genre.
 
 ### Artist page
@@ -100,19 +125,24 @@ Each v1 feature below lists the rules the build must follow; numbered rules map 
 4. Each store shows name, distance, area, quantity, condition, price and a freshness label.
 5. Freshness: Discogs-sourced inventory is hidden at six hours since its last successful sync, even if a user verified it more recently. Manual and user-report stock verified in the last 24 h shows "Verified"; otherwise older than 7 days shows "May be out of date" with "Call to confirm." Two missing reports in 24 h show "Reported missing today". Discogs cards link their individual listing with "Data provided by Discogs."
 6. Two or more "not on the shelf" reports in 24 h mark the listing "Reported missing" and drop it to the bottom.
-7. No stores in radius → show the nearest copy's distance and offer the next radius up and online sellers. Alerts stay hidden until v1.1.
+7. No stores in radius → show the nearest copy's distance and offer the next radius up and online sellers. Alerts are set from the wishlist (Alerts and notifications rule 1).
 8. Below the store list: "Can't make it? Buy online" with search links for Discogs marketplace, eBay, Amazon and Urban Outfitters. Include the official artist store only when its verified HTTPS URL is configured. No scraped prices or availability claims.
 9. Below the stock list, above "Can't make it? Buy online": "Other record shops nearby — no online inventory. Call to check." It lists active shops within the radius that have no Discogs seller account and no listing for this album, sorted by distance, each with name, distance, area, phone (tap to call) and Directions. They never show a price or stock claim, never count toward "N stores have it" or search stock lines, and aren't pinned on the map. When a user reports the album there as on the shelf, the shop moves into the stock list as a user-reported listing under the freshness rules (rule 5).
 
 ### Locate, hold, buy
 
 1. Locate: directions in the device's maps app, plus call store.
-2. Hold or buy in v1 hands off to the shop: its phone number, website or Discogs listing. In-app holds come in v1.1.
+2. Hold or buy hands off to the shop: its phone number, website or Discogs listing. Once the shop agrees to hold a copy, the collector can note it here (Holds rule 1).
 3. After a hand-off, prompt "Got it? Add to collection," which also takes it off the wishlist (Collection rule 6). The prompt shows on that record's page and on the wishlist until the user answers ("add" or "No thanks"), for up to 7 days; it's remembered in the browser only. The copy is added with its pressing, the listing's price and condition, and the shop as "bought at"; an owned pressing asks before adding a second copy.
 
 ### Collection
 
-1. Add from search, album page, wishlist hand-off, or Discogs import.
+1. **Ways to add:** from Collection, an album page, the wishlist hand-off, or a Discogs import.
+   - **Collection › Add a record** opens the add form at a "Which record?" search. It follows the same rules as Search: 2+ characters, a short pause. Picking a result fills in the cover, title and artist.
+   - **An album page's Add to collection** opens the same form with that album already chosen.
+   - **On the form,** the pencil next to the chosen record brings the search back, so a different record can be picked.
+   - **After adding,** you go back to where you started: from Collection, to Collection with the new record marked "Just added"; from an album page, to that album, which then shows "In your collection". A notice confirms the add and links to the new copy to fill in or edit it (#180).
+   - Mockup: `design/mockups/AddRecord.dc.html` (#187).
 2. Each copy records pressing, media grade and sleeve grade (M, NM, VG+, VG, G+, G, P), price paid, where bought, notes. Only the pressing is required; the rest can be added or changed anytime, and copies without a condition show an "Add condition" nudge in the grid and list.
 3. Adding a pressing you already own warns "You already own this pressing" and offers "Add as 2nd copy."
 4. Views: grid or list; sort by recently added, artist A–Z, genre, year.
@@ -126,30 +156,84 @@ Each v1 feature below lists the rules the build must follow; numbered rules map 
 3. Records already in the app are matched by Discogs release ID and skipped. The summary shows added, wishlisted and skipped counts.
 4. The import runs in the worker, through the same 60-per-minute Discogs queue as the catalog and inventory sync; the Import screen shows progress. Releases not in the catalog yet are looked up by the worker and land when found ("being looked up"); ones still unknown after a day are left out and counted. Two copies of a release in the Discogs collection come in as two copies; a pressing the user owned before the import is skipped.
 
+### Store profiles (v1.1)
+
+1. **Every shop has a page** at `/stores/{id}` (mockup `Store.dc.html`, #53): name, distance from your ZIP, area, and today's hours in your own time when the shop's hours are known ("Open until 9 pm", "Opens at 11 am", "Closed today"), then Follow, Directions and Call, the week's hours, the address and Website. Hours come from OpenStreetMap; a form the app can't read (such as "by appointment") shows as written. Shop names in Nearby stock (the stock list and "Other record shops nearby") link here.
+2. **What it stocks:** how many records it has in stock now, its top three genres from that stock, and where the stock comes from ("Stock synced from Discogs" or "Stock from collector reports"). A shop with nothing listed says "No online inventory. Call to check." and makes no price or stock claim (Nearby stock rule 9). Stock follows the Nearby stock rules: inactive shops have no page, and Discogs listings more than six hours old never show.
+3. **New arrivals:** records in stock now that first showed up at this shop in the last 14 days, newest first, up to 24, each with cover, title, artist, condition, pressing, price and how long ago; each opens its hold-or-buy page. A shop's first Discogs sync is its starting stock, not new arrivals. A record seen on the shelf again by a collector counts as new. Records on your wishlist are marked "On your wishlist". **Wishlist matches** (signed in): every record in stock there that's on your wishlist, under the wishlist's pressing rule (a wish for any pressing, or for that pressing).
+4. **Follow:** signed-in collectors can follow a shop ("Follow" / "Following", a toggle). Following says "You'll get new arrivals from this shop in your inbox"; the inbox comes with alerts (#51). Signed out, Follow goes to sign in and comes back. Follows are private: no one else can see who follows a shop or which shops you follow. They are in "Download my data" and are deleted with the account.
+5. Not yet: a storefront photo and "I'm here: confirm stock" from the mockup. Shops have no photos yet, and stock is confirmed per record (Report stock, I saw it here).
+
+### Alerts and notifications (v1.1)
+
+1. **Alert me** on a wishlist item (mockup `Alert.dc.html`, #51) sets when to hear about it: a max price ($20, $30, $40, $60, $100 or none), a distance from your home ZIP (10, 25, 50, 100 mi or any) and a minimum condition (NM, VG+, VG or any). Price and condition are the wishlist item's own (Wishlist rule 2), so the wishlist's stock line and the alert always agree. The item keeps its pressing rule. "Turn off alert" stops it. An alert needs a home ZIP; without one the page asks for it first.
+2. **What notifies:** a copy that matches an alert (Wishlist rule 3, within the alert's distance) and is in stock now notifies once: "Blue is in stock nearby" with shop, distance, price and condition. If the copy was first seen above the alert price and later drops under it, the notification is "Price drop on Blue". A followed shop's new arrivals (Store profiles rule 3) notify once per batch: "Spin Cycle Records: 3 new arrivals", saying how many are on your wishlist. Stock follows the Nearby stock rules (Discogs listings older than six hours never count).
+3. **Inbox** (`/inbox`, mockup `Inbox.dc.html`): newest first, unread ones marked, with "Mark all read". Opening one marks it read and goes to the shop (new arrivals) or the album's nearby stock (stock and price). The header shows an unread count. Notifications are in-app only for now: no email or push.
+4. **Notification settings** (You › Notifications, mockup `NotifySettings.dc.html`): how often (Instantly; Daily digest, held until 6 pm Eastern; Weekly, Sunday 6 pm Eastern) and which kinds (Wishlist in stock, Price drops, Followed stores, Holds; all on by default; Holds rule 7). Record Store Day comes with v1.2. Quiet hours wait for push notifications.
+5. **When:** the app looks for news when you open it or the inbox, at most once a minute, and at once after saving an alert, so alerts don't wait for the background worker (Discogs stock still needs it, #215).
+6. Notifications and alert settings are private, are in "Download my data", and are deleted with the account. Inbox entries older than 90 days are removed.
+
+### Holds (v1.1)
+
+Shops aren't in the app, so a hold is the collector's own record of what a shop agreed to by phone (#52). The app keeps the time, reminds them, and turns a pickup into a collection copy. It never tells the shop anything.
+
+1. **I asked them to hold it** on a copy's hold-or-buy page (signed in): pick how long the shop agreed to (1 day, 2 days, 3 days or 1 week; 2 days by default) and save. The hold keeps the album, pressing, shop, price and condition as they were, so it survives the copy selling. One hold per copy, and up to 20 waiting at once. Signed out, the page says shops hold records by phone and offers sign in.
+2. **States:** held until its time passes, then expired; picked up and cancelled are final. Expired is worked out from the time, not stored.
+3. **Holds page** (`/holds`, from Collection; mockup `Holds.dc.html`): "Waiting for pickup", soonest first, each with cover, title and pressing, shop, price at the counter and condition, "Held until Fri 6 pm · 1 day 4 hr left" in the collector's own time, then Directions, Call, Extend a day, Cancel (asks first) and "I picked it up". "Past" lists the last 50 others ("Low · hold expired", "Kind of Blue · picked up", with the date); an expired one opens its page, a picked-up one opens the copy. The mockup's online orders aren't built: Binhopper doesn't take orders.
+4. **Extend a day** works only while it's held, and up to two weeks from now.
+5. **Hold expired** (`/holds/{id}`, mockup `HoldExpired.dc.html`): "Was held at Second Pressing until Fri 6 pm". If the shop still lists the copy: "Good news: … still lists it." and **Hold it again** for another 48 hours at the price now (call the shop first). If not: "… no longer lists it. It may have sold." Then "See other shops with it" (Nearby stock) and, for a wishlist record, "Not now, just alert me later" (Alert me).
+6. **I picked it up** adds the copy to the collection as "Got it?" does (Locate, hold, buy rule 3; Collection rule 6): its pressing, the held price as price paid, its condition, and the shop as bought at; it leaves the wishlist, and an owned pressing asks before adding a second copy. Picking up after the hold expired still counts.
+7. **Reminders** (You › Notifications › Holds, on by default): one inbox notice the day before a hold ends ("Your hold on Blue ends soon", not for holds of a day or less) and one when it has ended ("… has ended", opening its page), each once per end time. They arrive at once even with a digest chosen, because a digest would come too late. Ended holds older than a week don't notify.
+8. Holds are private (only their owner sees them), are in "Download my data", and are deleted with the account.
+
+### Barcode scan (v1.1)
+
+1. **Scan a barcode** (`/scan`, from Collection; mockup `Scan.dc.html`, #50). Where the browser can read barcodes itself (Chrome and Edge, Android), "Start camera" uses the back camera and reads the barcode on the back sleeve; the camera stops as soon as it has one, and "Stop camera" stops it any time. Everywhere else (Safari, Firefox), and always as a second way, the collector types the numbers under the bars. No outside service or library is involved, and the picture never leaves the device. Signed out works too.
+2. **Matching:** the barcode's digits (8 to 14) against the pressings' barcodes from the Discogs data, compared as digits only, with a 12-digit UPC and its 13-digit EAN form ("0" + UPC) counted as the same. Up to 10 pressings, and catalog rows past their six-hour freshness never match.
+3. **Match found:** cover, title (to the album page), artist, pressing and label. Signed in: if you own that pressing, "You already own this pressing" with your copy's grades, "View my copy" and "Add as 2nd copy"; otherwise "Not in your collection" (and "· on your wishlist" when it is), "Compare prices" (Nearby stock) and "Add to collection", which opens the add form with this pressing chosen. "Scan another" starts over.
+4. **No match** (mockup `ScanNoMatch.dc.html`): "No match for that barcode", why (older pressings often have none), what to try (the catalog number, the artist or title), "Search by text", "Scan another" and "Add it by hand".
+5. Not yet: **cover photo** matching from the mockup. Recognizing a cover needs an image-matching service, which is a separate decision.
+
 ### Account settings ("You")
 
 1. Opened from the profile button in the header on every main screen, mobile and desktop.
-2. Tabs: Profile, Settings, Privacy, Account (side tabs on desktop). Desktop's Notifications tab arrives with alerts in v1.1.
-3. Profile: initials avatar (photo upload comes later), username, favorite genres, connected accounts (Discogs in v1; Spotify and Apple Music listen links need no account).
+2. Tabs: Profile, Settings, Privacy, Account (side tabs on desktop). A Notifications tab came with alerts in v1.1 (Alerts and notifications rule 4).
+3. Profile: avatar (an uploaded photo, or initials without one; Profile photo rules), username, favorite genres, connected accounts (Discogs in v1; Spotify and Apple Music listen links need no account).
 4. Settings: home ZIP, default radius, current-location toggle (off by default), appearance (Light, Dark, Match system; default Match system). Appearance is chosen only here, not in the header; signed-out visitors follow their device.
 5. Privacy: profile, collection and wishlist each set to Everyone or Only me (default Only me); a Friends option comes with the social features (Later). Export collection (CSV) and download all data.
 6. Account: email, sign-in method, password (reset by email), sign out, delete account with confirmation. Help pages, terms and privacy policy links arrive with the policies before launch.
 
+### Profile photo (v1.1)
+
+Mockups: `You.dc.html` (Photo row) and `DesktopYou.dc.html` (avatar with "Upload photo"). Issue #145.
+
+1. **Upload:** You › Profile shows the avatar with "Upload photo" (or "Change photo" and "Remove photo" once there is one) and "JPEG, PNG or WebP, up to 10 MB. Only you can see it." Choosing a file opens "Position your photo": the photo in a circle, moved by dragging or the arrow keys and zoomed with a slider, then Cancel or Save photo. Saved, it says "Photo saved" and shows at once on You and in the header's You button (which keeps its name for screen readers).
+2. **What's accepted:** JPEG, PNG or WebP, judged by the file's contents (not its name), up to 10 MB, at least 64 × 64 pixels and at most 50 megapixels. The app checks type and size before uploading and the API checks everything again. Anything else is refused with the reason, and the old photo stays.
+3. **What's kept:** only the chosen square, resized to 512 × 512 and re-encoded as WebP from the pixels alone, so no EXIF (including GPS location), camera details or other metadata survive. Sideways phone photos are turned upright first. The original file isn't kept.
+4. **Who sees it:** only you, while signed in; there's no public address for it. Showing it to others waits for shareable profiles (Later).
+5. **Remove:** "Remove photo" deletes it at once and the initials return ("Photo removed. Your initials show instead."). The photo is in "Download all my data" (base64) and is deleted with the account.
+6. **Storage:** in the database (`profile_photos`), about 20–60 KB each, so it needs no extra service and is included in database backups. Uploads are limited to 20 an hour per account.
+
 ## Data model
 
-Eighteen tables cover v1 in MySQL 8: the ten below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
+Twenty-two tables cover v1 and v1.1 so far in MySQL 8: the fourteen below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
 
 | Table | Key fields | Relates to |
 | --- | --- | --- |
 | users | id, username, email, auth\_provider, email\_verified\_at, google\_sub, password\_hash, home\_zip, default\_radius\_mi, theme, created\_at | settings, wishlist\_items, collection\_items |
-| user\_settings | user\_id, use\_current\_location, privacy\_profile, privacy\_collection, privacy\_wishlist, favorite\_genres (JSON) | users (1:1) |
+| profile\_photos | user\_id, image (512 px WebP, no metadata), content\_type, updated\_at, version | users (1:1) |
+| user\_settings | user\_id, use\_current\_location, privacy\_profile, privacy\_collection, privacy\_wishlist, favorite\_genres (JSON), notify\_frequency, notify\_stock, notify\_price, notify\_stores, notify\_holds | users (1:1) |
 | artists | id, discogs\_artist\_id, name, bio, image\_url | albums |
 | albums (Discogs "master") | id, discogs\_master\_id, artist\_id, title, year, cover\_url, tracklist (JSON with side positions) | artists, pressings |
-| pressings (Discogs "release") | id, discogs\_release\_id, album\_id, label, catalog\_no, barcode, format, variant\_note, exclusive\_to | albums, stock\_listings |
+| pressings (Discogs "release") | id, discogs\_release\_id, album\_id, label, catalog\_no, barcode, barcode\_digits, format, variant\_note, exclusive\_to | albums, stock\_listings |
 | stores | shop\_key (unique), osm\_id (nullable, unique), active, verified\_at, id, name, address, lat, lng, phone, website, hours, discogs\_seller\_name, source | stock\_listings, stock\_reports |
-| stock\_listings | id, store\_id, pressing\_id, price, condition, quantity, source, last\_synced\_at, last\_verified\_at | stores, pressings |
+| stock\_listings | id, store\_id, pressing\_id, price, condition, quantity, source, last\_synced\_at, last\_verified\_at, first\_seen\_at | stores, pressings |
+| store\_follows | id, user\_id, store\_id, created\_at, checked\_at (one per user and shop) | users, stores |
+| notifications | id, user\_id, kind (stock / price / store / hold), key (unique per user), title, body, link, created\_at, deliver\_at, read\_at | users |
+| alert\_listings | id, user\_id, listing\_id, first\_price, notified\_at (a copy an alert has seen) | users, stock\_listings |
+| holds | id, user\_id, listing\_id (no key: the copy may sell), store\_id, pressing\_id, price, condition, status (held / picked\_up / cancelled), held\_until, created\_at, closed\_at, copy\_id | users, stores, pressings |
 | stock\_reports | id, listing\_id, user\_id, result (present / missing / different\_price), reported\_price, created\_at | stock\_listings, users |
-| wishlist\_items | id, user\_id, album\_id, pressing\_id (nullable = any), max\_price, min\_condition, created\_at | users, albums, pressings |
+| wishlist\_items | id, user\_id, album\_id, pressing\_id (nullable = any), max\_price, min\_condition, alert\_on, alert\_radius\_mi, created\_at | users, albums, pressings |
 | collection\_items | id, user\_id, pressing\_id, media\_grade, sleeve\_grade, price\_paid, bought\_at, notes, added\_at | users, pressings |
 | sessions / auth\_tokens | user\_id, token\_hash, expires\_at (auth\_tokens: purpose, used\_at) | users |
 
@@ -209,6 +293,15 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | GET | /albums/{id}/online | Online seller links |
 | GET, POST | /stock/{listingId}, /stock/{listingId}/reports | Report screen data; "On the shelf" / "missing" / price report |
 | GET, POST | /stores/{storeId}/sighting, /stores/{storeId}/sightings | "I saw it here" at a shop with no online inventory |
+| GET | /stores/{storeId}?zip= | Store profile: hours, stock summary, new arrivals, wishlist matches, following |
+| POST, DELETE | /me/follows/{storeId} | Follow or unfollow a shop |
+| POST | /me/wishlist/{itemId}/alert | Alert me: on/off, max price, distance, minimum condition |
+| GET | /me/notifications, /me/notifications/unread | Inbox; the header's unread count (both look for news first) |
+| POST | /me/notifications/{id}/read, /me/notifications/read | Mark one or all read |
+| GET, POST | /me/holds | Holds waiting and past; note a hold on a listed copy |
+| GET | /me/holds/{id}, /me/holds/count | One hold; how many are waiting (Collection's link) |
+| POST | /me/holds/{id}/extend, /again, /cancel, /picked-up | Extend a day; hold an expired one again; cancel; picked up (adds the copy) |
+| GET | /barcode/{code} | Pressings with this barcode, with what you own and want of them |
 | GET, POST, PATCH, DELETE | /me/wishlist | Read, add, change, remove wishlist items (GET /me/wishlist/albums: hearted album ids) |
 | GET, POST, PATCH, DELETE | /me/collection | Manage collection copies (POST answers 409 for an owned pressing unless `another_copy`; GET /me/collection/owned?album_id= for the album page) |
 | GET, POST | /me/import/discogs | Import status; start a Discogs import (run by the worker) |
@@ -217,6 +310,7 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | GET | /listings/{id} | One copy at one shop, for the hold-or-buy page |
 | POST | /me/collection/from-listing | "Got it? Add to collection" (adds the copy, removes the album from the wishlist) |
 | GET, PATCH | /me/settings | ZIP, radius, theme, privacy, genres |
+| PUT, GET, DELETE | /me/photo | Upload (body is the image; x, y, size choose the square), see or remove your own profile photo |
 | GET | /me/export, /me/data | Collection CSV; all your data as JSON |
 | DELETE | /me | Delete account and all data |
 
@@ -226,8 +320,8 @@ Everything a user stores starts private, and the app collects only what the core
 
 - **Private by default:** profile, collection and wishlist are "Only me" until the user changes them. What someone paid and their collection's value are never shown to others.
 - **Location:** device location is off by default and requested only when the user taps "Use my location." The server stores the home ZIP, not GPS history.
-- **Account deletion in the app:** a privacy feature: anyone can delete their account from You › Account. Deleting removes the user row and all wishlist, collection, report, session and settings data. Anonymized stock reports may be kept for listing accuracy.
-- **Data export:** collection as CSV, plus a full data download.
+- **Account deletion in the app:** a privacy feature: anyone can delete their account from You › Account. Deleting removes the user row and all wishlist, collection, report, session, settings and profile photo data. Anonymized stock reports may be kept for listing accuracy.
+- **Data export:** collection as CSV, plus a full data download (including the profile photo).
 - **Sign-in:** Google or email + password in v1; Sign in with Apple waits for a native iOS app, and optional two-step sign-in comes in v1.1. Email sign-ups confirm their address by a link before the first sign-in. Passwords are hashed with Argon2id. Sessions use an HttpOnly, SameSite=Lax cookie set through the app's own origin; sign-in, sign-up and reset are rate-limited, and responses never reveal whether an email has an account. Verification and password-reset emails are sent through Resend.
 - **Connected accounts:** Discogs, Spotify and Apple Music use OAuth; tokens are encrypted at rest and removed on disconnect.
 - **Lists in the browser:** to open quickly, the last Wishlist and Collection shown stay in the tab's memory (never in browser storage) and are dropped on sign-out or account deletion.
@@ -263,6 +357,23 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-19 | Account | Given a new email sign-up, when the emailed link is opened, then the account is verified and signed in; the same link fails a second time, and a link older than 24 h fails | API + E2E |
 | AC-20 | Account | Given an unknown email or a wrong password, then sign-in, sign-up, forgot-password and resend-verification respond identically (same status and body) | API |
 | AC-21 | Account | Given a password reset, then all the user's other sessions end and the reset link works once, within 1 h | API + E2E |
+| AC-22 | Store profiles | Given a shop's listings, then New arrivals shows only records in stock now that first showed up in the last 14 days, newest first, never a Discogs listing more than six hours old, and never a shop's starting stock from its first Discogs sync | API + E2E |
+| AC-23 | Store profiles | Given a signed-in collector, when they follow a shop, then it stays followed after a reload, only they can see it, and it is in their data download and deleted with their account | API + E2E |
+| AC-24 | Store profiles | Given wishlist items for any pressing, this pressing and another pressing, then Wishlist matches lists only records the wishlist rule allows | API |
+| AC-25 | Alerts | Given an alert with a price, distance and condition, then only a copy in stock that meets all three and the wishlist's pressing rule notifies, once | API + E2E |
+| AC-26 | Alerts | Given a copy first seen above the alert price, when its price drops under it, then the notification says "Price drop" | API |
+| AC-27 | Alerts | Given a followed shop, when records first show up there, then one notification tells how many and how many are on the wishlist, once | API |
+| AC-28 | Alerts | Given notification settings, then turned-off kinds never notify, and Daily digest and Weekly hold news until their time | API + E2E |
+| AC-29 | Holds | Given a copy listed now, when the collector notes a hold for 1 day to 1 week, then it shows as waiting with its time left, and as expired once the time passes; a copy that isn't listed can't be held, and one copy has one hold | API + E2E |
+| AC-30 | Holds | Extend adds a day only while held and up to two weeks ahead; Hold it again works only once expired and while the shop still lists the copy, for 48 hours at the price now; Cancel closes it | API + E2E |
+| AC-31 | Holds | When the collector picks it up, even late, then the copy joins the collection with the held price, condition and shop, leaves the wishlist, and a second copy of an owned pressing asks first | API + E2E |
+| AC-32 | Holds | A reminder the day before a hold ends and a notice when it has ended arrive once each, at once even with a digest, never for a hold of a day or less, and never when Holds notifications are off | API + E2E |
+| AC-33 | Barcode scan | Given a barcode read by the camera or typed, written with spaces or dashes, as UPC or EAN, then its pressings show, with whether you own that pressing (and its grades) or have it on your wishlist, and Add to collection opens with that pressing chosen | API + E2E |
+| AC-34 | Barcode scan | Given a barcode no pressing has, then "No match for that barcode" offers text search; fewer than 8 or more than 14 digits is refused before any lookup | API + E2E |
+| AC-35 | Profile photo | Given a JPEG, PNG or WebP photo, when it is chosen, positioned in the circle and saved, then the kept square shows on You and in the header's You button, also after a reload; changing it shows the new one at once | API + Unit + E2E |
+| AC-36 | Profile photo | Given another file type, a file over 10 MB, an empty, broken, tiny (under 64 px) or over-50-megapixel picture, or crop numbers outside 0–1, then it is refused with the reason and any existing photo is unchanged | API + Unit + E2E |
+| AC-37 | Profile photo | Given a photo carrying EXIF location and camera details, when it is saved, then the stored photo has no EXIF, XMP or other metadata | API |
+| AC-38 | Profile photo | Given a saved photo, when "Remove photo" is chosen then the initials return; the photo is in "Download all my data", deleted with the account, and no one else (or signed out) can load it | API + Unit + E2E |
 
 **Test approach**
 
@@ -275,13 +386,13 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 
 ## Open decisions and next steps
 
-All launch decisions are made (details and sources in `docs/decisions/launch.md`); only the custom domain and USPTO search wait until before the public launch.
+All launch decisions are made (details and sources in `docs/decisions/launch.md`). v1 went live as a soft launch on 2026-12-14 at `binhopper.vercel.app`; the owner decided against a custom domain for now (#215).
 
 **Open decisions**
 
 - [ ] Backend language: decided, Python (FastAPI) with MySQL 8
 - [x] Coverage: available US-wide; shop mapping starts in Connecticut (central ZIP 06037, Berlin) and expands region by region, New York next
-- [ ] Name: decided, Binhopper. Development stays local; hosting will use the default Vercel and Railway addresses. Pick a custom domain (binhopper.com is taken) and run a USPTO search before the public launch
+- [ ] Name: decided, Binhopper. Hosting uses the default Vercel and Railway addresses (`binhopper.vercel.app`); no custom domain for now (owner, 2026-12-14). Run a USPTO search before the public launch
 - [x] Places provider: none at launch. Shops are hand-mapped from OpenStreetMap and Foursquare Open Source Places and stored as manual; Google Places rules out non-Google maps and permanent storage
 - [x] Discogs terms: API content may not be shown more than 6 hours behind Discogs; catalog comes from the CC0 monthly dumps; shop inventory is restricted data; cover images are shown from Discogs' URLs, not re-hosted; show both required notices (see `docs/decisions/launch.md`)
 

@@ -29,6 +29,7 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | Main.dc.html | Search (albums, filters) | Search | v1 |
 | Genre.dc.html | Browse by genre + decade + year | Search | v1 |
 | Years.dc.html | Genre + year results | Search | v1 |
+| Browse.dc.html | Genre and Year tabs, genre suggestions (#179) | Search rules 2, 5 | v1.1 |
 | Artist.dc.html | Artist page | Artist page | v1 |
 | Album.dc.html | Album page: tracklist, pressings, listen links | Album page | v1 |
 | Wishlist.dc.html | Wishlist | Wishlist | v1 |
@@ -36,6 +37,7 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | Record.dc.html | Locate, hold, buy, add to collection | Locate, hold, buy | v1 |
 | Collection.dc.html | Collection grid | Collection | v1 |
 | Owned.dc.html | Your copy: pressing, condition, notes | Collection | v1 |
+| AddRecord.dc.html | Add a record: "Which record?" search, then the form (#187) | Collection rule 1 | v1.1 |
 | Import.dc.html | Import from Discogs | Discogs import | v1 |
 | Report.dc.html | Confirm stock + rate a shop | Nearby stock (reports) | v1 |
 | You.dc.html | Account settings, 4 tabs | Account settings | v1 |
@@ -43,13 +45,13 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | EmptyRadius.dc.html | Empty: no stores in radius | Nearby stock rule 7 | v1 |
 | LocationDenied.dc.html | Error: location off, use ZIP | Onboarding | v1 |
 | StaleStock.dc.html | Warning: stale stock data | Nearby stock rule 5 | v1 |
-| ScanNoMatch.dc.html | Error: scan found no match | | v1.1 |
-| Scan.dc.html | Scan barcode or cover | | v1.1 |
-| Alert.dc.html | Price + distance alert | | v1.1 |
-| Inbox.dc.html | Notifications inbox | | v1.1 |
-| Holds.dc.html | Holds & orders | | v1.1 |
-| HoldExpired.dc.html | Error: hold expired | | v1.1 |
-| Store.dc.html | Store profile + new arrivals | | v1.1 |
+| ScanNoMatch.dc.html | Error: scan found no match | Barcode scan rule 4 | v1.1 |
+| Scan.dc.html | Scan barcode or cover | Barcode scan (#50; cover photo not built) | v1.1 |
+| Alert.dc.html | Price + distance alert | Alerts and notifications (#51) | v1.1 |
+| Inbox.dc.html | Notifications inbox | Alerts and notifications (#51) | v1.1 |
+| Holds.dc.html | Holds & orders | Holds (#52; online orders not built) | v1.1 |
+| HoldExpired.dc.html | Error: hold expired | Holds rule 5 | v1.1 |
+| Store.dc.html | Store profile + new arrivals | Store profiles (#53) | v1.1 |
 | Route.dc.html | Crate-digging route | | v1.2 |
 | RSD.dc.html | Record Store Day | | v1.2 |
 | Sell.dc.html | Sell or trade | | Later |
@@ -62,3 +64,4 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | DesktopAlbum.dc.html | Desktop: album | Album page | v1 |
 | DesktopCollection.dc.html | Desktop: collection | Collection | v1 |
 | DesktopYou.dc.html | Desktop: account settings, 5 tabs | Account settings | v1 |
+| Navigation.dc.html | Bottom bar, header and desktop sidebar (#174) | Navigation (app shell) | v1.1 |

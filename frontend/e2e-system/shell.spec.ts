@@ -3,7 +3,7 @@ import { expect, test } from '../test/fixtures';
 test('AC-14 shell navigation preserves system theme, history and direct routes', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/genres');
-  await expect(page.getByRole('heading', { name: 'Browse', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Browse genres', exact: true })).toBeVisible();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(30, 11, 15)');
   await page.getByRole('link', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();

@@ -1,7 +1,9 @@
 import { useAuth } from '../AuthContext';
 import { Link, useSearchParams } from 'react-router-dom';
+import { AddedNotice, useJustAdded } from '../components/AddedNotice';
 import { fetchCollection, fetchCopy, gradePair, type CollectionResponse, type CollectionSort } from '../collection';
 import { Cover } from '../components/AlbumTile';
+import { HoldsLink } from '../components/HoldForm';
 import { ListPlaceholder } from '../components/ListPlaceholder';
 import { useCachedList } from '../listCache';
 import { loadsOnIntent } from '../pageData';
@@ -21,16 +23,26 @@ export function CollectionPage() {
   // A return visit shows the last list at once while it refreshes.
   const { state, reload } = useCachedList<CollectionResponse>(auth.status === 'signed-in' ? auth.account.id : null,
     `collection:${sort}`, (signal) => fetchCollection(sort, signal));
+  const justAdded = useJustAdded();  // back from Add a record (rule 1)
   const set = (name: string, value: string) => { const next = new URLSearchParams(params); next.set(name, value); setParams(next, { replace: true }); };
 
   return <main id="content" className="page collection-page">
     <header className="collection-header">
       <h1 className="display">Collection</h1>
       <nav aria-label="Collection actions" className="collection-actions">
-        <Link className="button button--secondary" to="/import">Import from Discogs</Link>
-        <Link className="button button--primary" to="/search">Add a record</Link>
+        {/* Phones show Scan and Add as round icons (Collection.dc.html); their names stay. */}
+        <Link className="button button--secondary collection-scan" to="/scan">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8" /></svg>
+          <span className="collection-add__label">Scan a barcode</span></Link>
+        <Link className="button button--secondary collection-actions__import" to="/import">Import from Discogs</Link>
+        {/* Phones show a round "+" (Collection.dc.html); the name stays "Add a record". */}
+        <Link className="button button--primary collection-add" to="/collection/add">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <span className="collection-add__label">Add a record</span></Link>
       </nav>
     </header>
+    {justAdded && <AddedNotice added={justAdded} />}
+    <HoldsLink />
     {state.kind === 'loaded' && <dl className="collection-stats">
       <div><dt>Records</dt><dd>{state.data.stats.records}</dd></div>
       <div><dt>Artists</dt><dd>{state.data.stats.artists}</dd></div>
@@ -45,6 +57,9 @@ export function CollectionPage() {
         <button type="button" className="segmented__option" aria-pressed={view === 'list'} onClick={() => set('view', 'list')}>List</button>
       </div>
     </div>
+    {/* Phones: the import offer is a banner above the records instead of a header button. */}
+    <Link className="import-banner" to="/import"><span><strong>Import from Discogs</strong>
+      <span>Collection and wantlist in one step</span></span><span aria-hidden="true">→</span></Link>
     {state.kind === 'loading' && <ListPlaceholder label="Loading your collection…" layout={view} />}
     {state.kind === 'error' && <div className="error-state">
       <p role="alert" className="notice notice--danger">Can't reach Binhopper right now.</p>
@@ -58,6 +73,7 @@ export function CollectionPage() {
       ? <ul className="collection-grid" aria-busy={state.refreshing}>{state.data.items.map((copy) => <li key={copy.id}>
         <Link className="collection-tile" to={`/collection/${copy.id}`} {...opensCopy(copy.id)}>
           <Cover url={copy.album.cover_url} title={copy.album.title} />
+          {justAdded?.added === copy.id && <span className="collection-tile__new">Just added</span>}
           {/* No condition yet: a nudge, since only the pressing is required (rule 2). */}
           <span className={`collection-tile__grade${gradePair(copy) ? '' : ' collection-tile__grade--missing'}`}>{gradePair(copy) ?? 'Add condition'}</span>
           <strong>{copy.album.title}</strong>
@@ -66,7 +82,8 @@ export function CollectionPage() {
       : <div className="collection-table-wrap"><table className="collection-table" aria-busy={state.refreshing}>
         <thead><tr><th scope="col">Album</th><th scope="col">Artist</th><th scope="col">Pressing</th><th scope="col">Media / Sleeve</th><th scope="col">Added</th></tr></thead>
         <tbody>{state.data.items.map((copy) => <tr key={copy.id}>
-          <td><Link to={`/collection/${copy.id}`} {...opensCopy(copy.id)}>{copy.album.title}</Link></td>
+          <td><Link to={`/collection/${copy.id}`} {...opensCopy(copy.id)}>{copy.album.title}</Link>
+            {justAdded?.added === copy.id && <span className="tag tag--ok">Just added</span>}</td>
           <td>{copy.album.artist.name}</td>
           <td>{copy.pressing.note}{copy.copy_number > 1 ? ` (copy ${copy.copy_number})` : ''}</td>
           <td>{gradePair(copy) ?? <Link to={`/collection/${copy.id}`} aria-label={`Add condition: ${copy.album.title}`}>Add condition</Link>}</td>

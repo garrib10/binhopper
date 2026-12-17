@@ -21,7 +21,7 @@ system tests (#95) and the test-data seed (#96).
 | E2E (mocked API) | Playwright, 390 px + 1440 px; Chromium in `e2e`, WebKit + Firefox in `e2e-browsers` (#72) | `frontend/e2e/` | UI flows with the API faked by `page.route`, plus axe accessibility checks; `e2e/a11y.spec.ts` sweeps every screen (axe, 44 px targets, keyboard walkthroughs, #74) | `e2e` |
 | Visual | Playwright screenshots in the Playwright Linux image | `frontend/visual/` (#73) | Key screens in light and dark at 390 and 1440 px match committed baselines (AC-14); `npm run visual:docker` compares, `npm run visual:update` accepts a deliberate change | `visual` |
 | System | Playwright, real API + seeded MySQL | `frontend/e2e-system/` (#95) | The whole stack together, nothing mocked | `system` (#95) |
-| Acceptance | all of the above | the table below | AC-01 to AC-21, each at the level SPEC.md names | all |
+| Acceptance | all of the above | the table below | AC-01 to AC-38, each at the level SPEC.md names | all |
 
 **What a feature owes:** pytest for every API rule; a Vitest test for each piece of UI behavior;
 a Playwright test at 390 px and 1440 px for each core flow; the AC id in each of those tests.
@@ -56,16 +56,41 @@ the feature issue that will add them.
 | AC-19 | Verify link signs in once, expires after 24 h | API + E2E | `test_auth_api.py`, `e2e/auth.spec.ts`, `e2e-system/auth.spec.ts` | done |
 | AC-20 | Same answer whether or not an email has an account | API | `test_auth_api.py`, `test_rate_limits.py`, `test_email.py` | done |
 | AC-21 | Reset ends every session; link once, within 1 h | API + E2E | `test_auth_api.py`, `e2e/auth.spec.ts` | done |
+| AC-22 | New arrivals: in stock, first seen in 14 days, newest first; no stale Discogs; first sync isn't new | API + E2E | `test_stores_api.py`, `StorePage.test.tsx`, `e2e/stores.spec.ts`, `e2e-system/stores.spec.ts` | done |
+| AC-23 | Follow sticks, is private, in data download, deleted with the account | API + E2E | `test_stores_api.py`, `StorePage.test.tsx`, `e2e/stores.spec.ts`, `e2e-system/stores.spec.ts` | done |
+| AC-24 | Wishlist matches follow the pressing rule | API | `test_stores_api.py` | done |
+| AC-25 | An alert notifies once, only for a copy meeting price, distance, condition and pressing | API + E2E | `test_alerts_api.py`, `AlertsInbox.test.tsx`, `e2e/alerts.spec.ts`, `e2e-system/alerts.spec.ts` | done |
+| AC-26 | A drop under the alert price is a "Price drop" | API | `test_alerts_api.py` | done |
+| AC-27 | A followed shop's new arrivals notify once per batch | API | `test_alerts_api.py` | done |
+| AC-28 | Kinds turned off never notify; digests wait for their time | API + E2E | `test_alerts_api.py`, `YouPage.test.tsx`, `e2e/alerts.spec.ts` | done |
+| AC-29 | A hold on a listed copy is waiting, then expired | API + E2E | `test_holds_api.py`, `Holds.test.tsx`, `e2e/holds.spec.ts`, `e2e-system/holds.spec.ts` | done |
+| AC-30 | Extend, Hold it again, Cancel follow their limits | API + E2E | `test_holds_api.py`, `Holds.test.tsx`, `e2e/holds.spec.ts` | done |
+| AC-31 | Picked up adds the copy and leaves the wishlist | API + E2E | `test_holds_api.py`, `Holds.test.tsx`, `e2e/holds.spec.ts`, `e2e-system/holds.spec.ts` | done |
+| AC-32 | Hold reminders: once each, instant, not for short holds, off when turned off | API + E2E | `test_holds_api.py`, `e2e/holds.spec.ts` | done |
+| AC-33 | A barcode finds its pressings, owned and wanted | API + E2E | `test_scan_api.py`, `test_catalog_import.py`, `ScanPage.test.tsx`, `e2e/scan.spec.ts`, `e2e-system/scan.spec.ts` | done |
+| AC-34 | No match offers text search; bad lengths refused | API + E2E | `test_scan_api.py`, `ScanPage.test.tsx`, `e2e/scan.spec.ts`, `e2e-system/scan.spec.ts` | done |
+| AC-35 | Upload, position and save a profile photo; it shows on You and in the header | API + Unit + E2E | `test_photo_api.py`, `photo.test.ts`, `ProfilePhoto.test.tsx`, `e2e/photo.spec.ts`, `e2e-system/photo.spec.ts` | done |
+| AC-36 | Wrong type, too big, empty, broken, tiny or huge pictures and bad crops are refused; the old photo stays | API + Unit + E2E | `test_photo_api.py`, `photo.test.ts`, `ProfilePhoto.test.tsx`, `e2e/photo.spec.ts`, `e2e-system/photo.spec.ts` | done |
+| AC-37 | The stored photo has no EXIF (location), XMP or other metadata | API | `test_photo_api.py` | done |
+| AC-38 | Remove brings the initials back; in data download; deleted with the account; only the owner can load it | API + Unit + E2E | `test_photo_api.py`, `ProfilePhoto.test.tsx`, `e2e/photo.spec.ts` | done |
 
 Spec rules without an AC id are tested the same way and named by rule in the test:
 
 | Rule | Tests |
 | --- | --- |
+| Collection rule 1 (#187): Add a record searches, then fills in the form; the pencil changes the record | `CollectionPage.test.tsx`, `e2e/collection.spec.ts`, `e2e-system/collection.spec.ts` |
+| Collection rule 1, after adding (#180 B2): back to the album or to Collection with "Just added", and a link to the copy | `CollectionPage.test.tsx`, `e2e/collection.spec.ts` (B2), `e2e/lists.spec.ts`, `e2e-system/collection.spec.ts` |
+| UI audit picks (#180): Collection "+" and Import banner on phones (Q10), grades in one row (Q11), narrow headings (Q12, Q13), preview-address banner (B1) | `CollectionPage.test.tsx`, `AddressBanner.test.tsx`, `test_hosting.py`, `e2e/collection.spec.ts` (UI audit picks), `e2e/states.spec.ts` (Q13) |
 | Collection rule 2: only the pressing is required; "Add condition" nudge; every grade saves and lists | `test_collection_api.py` (all 7 × 7 grade pairs, pressing-only add), `CollectionPage.test.tsx`, `e2e-system/collection.spec.ts` (each grade through the UI) |
 | Collection rule 6: adding a copy, or switching one to another pressing, takes the album off the wishlist unless the wish is for another pressing | `test_collection_api.py` (add and edit), `test_handoff_api.py`, `test_discogs_import.py`, `CollectionPage.test.tsx`, `RecordPage.test.tsx`, `e2e-system/collection.spec.ts` (add, and the owner's edit steps) |
 | Discogs import rule 1: disconnect at any time, including during an import, which stops it | `test_discogs_import.py`, `ImportPage.test.tsx` |
 | Search rule 1: "Browse <genre or style> →" from the search box | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts` |
-| Search rule 5: every catalog genre, then its styles, then decade and year | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts` |
+| Search rules 2 and 5: Genre and Year tabs, one or more genres or styles (suggested as you type), decade and year | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts`; #179 Genre and Year tabs, several genres, suggestions: `test_search_api.py` (several genres, year alone, limits), `SearchPage.test.tsx`, `e2e/search.spec.ts` (four tabs at 344 px), `e2e-system/search.spec.ts` |
+| Navigation rules 1–4: icons and labels, bottom bar vs sidebar by window size, collapsible sidebar remembered, one-row header from 600 px | `MainNav.test.tsx`, `e2e/navigation.spec.ts` |
+| Store profiles rules 1–4 (#53): shop page, stock summary, hours, new arrivals, wishlist matches, follow | `test_stores_api.py`, `StorePage.test.tsx`, `e2e/stores.spec.ts`, `e2e/a11y.spec.ts` (/stores/1 signed in and out), `e2e-system/stores.spec.ts` |
+| Alerts and notifications rules 1–6 (#51): Alert me, inbox, unread count, You › Notifications | `test_alerts_api.py`, `AlertsInbox.test.tsx`, `YouPage.test.tsx`, `e2e/alerts.spec.ts`, `e2e/a11y.spec.ts` (/inbox, alert, notifications), `e2e-system/alerts.spec.ts` |
+| Holds rules 1–8 (#52): I asked them to hold it, Holds, Hold expired, reminders | `test_holds_api.py`, `Holds.test.tsx`, `e2e/holds.spec.ts`, `e2e/a11y.spec.ts` (/holds, /holds/1, /holds/2), `e2e-system/holds.spec.ts` |
+| Barcode scan rules 1–4 (#50): camera (BarcodeDetector) and typed barcode, match, no match | `test_scan_api.py`, `ScanPage.test.tsx` (camera mocked), `e2e/scan.spec.ts`, `e2e/a11y.spec.ts` (/scan signed in and out), `e2e-system/scan.spec.ts` |
 | Privacy › Policies: both pages signed out, 18+, linked from the footer, You › Account, sign-up and sign-in | `LegalPages.test.tsx`, `YouPage.test.tsx`, `e2e/a11y.spec.ts` (both pages, axe + 44 px), `visual/screens.spec.ts` (privacy) |
 
 ## Test data
@@ -105,6 +130,8 @@ the moment it loads, and loading twice is a no-op.
 - The only real Discogs call is the nightly smoke test (#69, `.github/workflows/discogs-smoke.yml`,
   `backend/scripts/discogs_smoke.py`): two read-only GETs through the worker's queue and parser,
   scheduled and on demand, never on PRs. It needs the `DISCOGS_TOKEN` repository secret.
+- `scripts/check_production.py` (#215) is run by hand against a deployed app, never by tests or
+  CI; `test_check_production.py` fakes the app with an httpx `MockTransport`.
 
 ## CI gates
 

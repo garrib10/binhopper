@@ -75,9 +75,9 @@ def finish(client, google, params, **claims):
 
 
 def test_providers_reports_google_only_when_configured(client, google):
-    assert client.get("/api/auth/providers").json() == {"google": True}
+    assert client.get("/api/auth/providers").json()["google"] is True
     app.dependency_overrides.pop(get_google)
-    assert client.get("/api/auth/providers").json() == {"google": False}
+    assert client.get("/api/auth/providers").json()["google"] is False
     assert client.get("/api/auth/google/start").status_code == 404
 
 

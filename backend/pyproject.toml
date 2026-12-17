@@ -16,6 +16,7 @@ dependencies = [
     "pydantic-settings>=2.3",
     "argon2-cffi>=25.1",
     "PyJWT[crypto]>=2.15",
+    "pillow>=13,<14",
 ]
 
 [project.optional-dependencies]

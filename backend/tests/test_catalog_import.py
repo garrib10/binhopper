@@ -30,6 +30,9 @@ def test_real_cc0_sample_is_repeatable_and_never_needs_network(session, tmp_path
     assert pressing.discogs_release_id and pressing.label and pressing.variant_note
     assert session.scalar(select(Album)).tracklist
     assert session.scalar(select(Artist)).name
+    # AC-33: barcodes are kept as printed and as digits, which is what a scan looks up
+    scanned = session.scalar(select(Pressing).where(Pressing.barcode_digits == '752743004318'))
+    assert scanned is not None and scanned.barcode == '752743004318'
 
 
 def test_limit_and_vinyl_only(session):

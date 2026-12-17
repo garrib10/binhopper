@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,10 +7,11 @@ import { AuthProvider } from '../AuthContext';
 import { ThemeContext } from '../ThemeContext';
 import { YouPage } from './YouPage';
 
-const settings: AccountSettings = { username: 'crate_digger', email: 'collector@example.com', sign_in_methods: ['password'],
+const settings: AccountSettings = { username: 'crate_digger', email: 'collector@example.com', photo: null, sign_in_methods: ['password'],
   home_zip: '10011', default_radius_mi: 25, theme: 'system', use_current_location: false, privacy_profile: 'private',
-  privacy_collection: 'private', privacy_wishlist: 'private', favorite_genres: ['Rock'], genres: ['Rock', 'Jazz', 'Folk'] };
-const account = { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'] };
+  privacy_collection: 'private', privacy_wishlist: 'private', favorite_genres: ['Rock'], genres: ['Rock', 'Jazz', 'Folk'],
+  notify_frequency: 'instant', notify_stock: true, notify_price: true, notify_stores: true, notify_holds: true };
+const account = { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'], photo: null };
 
 function api(patch?: (body: Record<string, unknown>) => { status?: number; body?: unknown }) {
   let current = { ...settings };
@@ -38,16 +39,26 @@ function renderAt(path: string, setTheme = vi.fn()) {
 }
 
 describe('You', () => {
-  it('has four tabs (Notifications waits for v1.1) and arrow keys move between them', async () => {
+  it('has five tabs and arrow keys move between them', async () => {
     api();
     renderAt('/you');
     const tabs = await screen.findAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Profile', 'Settings', 'Privacy', 'Account']);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Profile', 'Settings', 'Notifications', 'Privacy', 'Account']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     tabs[0].focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(await screen.findByRole('tab', { name: 'Settings', selected: true })).toHaveFocus();
     expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Settings');
+  });
+
+  it('AC-28 Notifications: how often and which kinds, saved as you change them (#51)', async () => {
+    const fetch = api();
+    renderAt('/you/notifications');
+    expect(await screen.findByRole('button', { name: /Instantly/ })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /Daily digest/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Price drops/ }));
+    const patches = fetch.mock.calls.filter(([, init]) => init?.method === 'PATCH').map(([, init]) => JSON.parse(String(init?.body)));
+    expect(patches).toEqual([{ notify_frequency: 'digest' }, { notify_price: false }]);
   });
 
   it('AC-13 privacy starts at "Only me" and offers Everyone or Only me', async () => {
@@ -91,6 +102,27 @@ describe('You', () => {
     renderAt('/you/profile');
     await userEvent.click(await screen.findByRole('button', { name: 'Save username' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken');
+  });
+
+  it('clears a "Saved" confirmation after about 5 seconds, but keeps errors (#180)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let fail = false;
+      api(() => (fail ? { status: 409, body: { detail: 'That username is taken' } } : {}));
+      renderAt('/you/profile');
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(await screen.findByRole('button', { name: 'Save username' }));
+      expect(await screen.findByRole('status')).toHaveTextContent(/saved/i);
+      act(() => { vi.advanceTimersByTime(4500); });
+      expect(screen.getByRole('status')).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      fail = true;
+      await user.click(screen.getByRole('button', { name: 'Save username' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken');
+      act(() => { vi.advanceTimersByTime(6000); });
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
   });
 
   it('links the Privacy Policy and Terms of Use from You › Account (#85)', async () => {

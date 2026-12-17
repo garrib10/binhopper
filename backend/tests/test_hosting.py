@@ -163,3 +163,12 @@ def test_mysql_engine_retries_a_refused_connection(capsys):
     with pytest.raises(OperationalError, match="2003"):
         engine.connect()
     assert "Database not ready" in capsys.readouterr().err  # the do_connect hook retried
+
+
+def test_app_address_is_the_only_origin_allowed_to_change_things(client, monkeypatch):
+    # #180 B1: the app shows a banner when it's open anywhere else.
+    from app.config import settings
+    from app.csrf import allowed_origins
+    monkeypatch.setattr(settings, "public_app_url", "https://binhopper.vercel.app/")
+    assert client.get("/api/app-address").json() == {"app_url": "https://binhopper.vercel.app"}
+    assert {b"https://binhopper.vercel.app"} <= allowed_origins()  # a set of exact origins, not a substring

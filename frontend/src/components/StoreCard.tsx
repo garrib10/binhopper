@@ -59,7 +59,7 @@ export function StoreCard({ store, index, now = Date.now() }: Props) {
           {index + 1}
         </span>
         <div className="store-card__info">
-          <h3 className="store-card__name">{store.store_name}</h3>
+          <h3 className="store-card__name"><Link to={`/stores/${store.store_id}`}>{store.store_name}</Link></h3>
           <p className="store-card__meta">
             {store.distance_mi} mi{store.area ? ` · ${store.area}` : ''}
           </p>
@@ -98,7 +98,7 @@ export function OtherShopCard({ shop, albumId }: { shop: OtherShop; albumId: num
   return (
     <li className="store-card store-card--no-inventory">
       <div className="store-card__info">
-        <h3 className="store-card__name">{shop.name}</h3>
+        <h3 className="store-card__name"><Link to={`/stores/${shop.store_id}`}>{shop.name}</Link></h3>
         <p className="store-card__meta">{shop.distance_mi} mi{shop.area ? ` · ${shop.area}` : ''}</p>
         <p className="store-card__freshness">No online inventory{shop.phone ? '' : ': stop by to check'}</p>
       </div>

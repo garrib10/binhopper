@@ -18,12 +18,13 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME
+from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME, MEDIUMBLOB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -52,6 +53,12 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     settings: Mapped["UserSettings"] = relationship(back_populates="user", cascade="all, delete-orphan")
+    photo: Mapped["ProfilePhoto | None"] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+
+    @property
+    def photo_version(self) -> int | None:
+        """The profile photo's version, or None without one."""
+        return self.photo.version if self.photo else None
 
 
 class UserSettings(Base):
@@ -64,8 +71,31 @@ class UserSettings(Base):
     privacy_collection: Mapped[str] = mapped_column(String(10), default="private")
     privacy_wishlist: Mapped[str] = mapped_column(String(10), default="private")
     favorite_genres: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Notification settings (Alerts rule 4): instant | digest | weekly, and which kinds.
+    notify_frequency: Mapped[str] = mapped_column(String(10), default="instant", server_default="instant")
+    notify_stock: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    notify_price: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    notify_stores: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    notify_holds: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    notifications_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     user: Mapped[User] = relationship(back_populates="settings")
+
+
+class ProfilePhoto(Base):
+    """A user's profile photo (Account settings rule 3; #145): already cropped to a square,
+    resized and re-encoded as WebP with no metadata, so it holds no location data. Only its
+    owner can see it; deleted with the account."""
+
+    __tablename__ = "profile_photos"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # Deferred: knowing a photo exists (User.photo) doesn't load the image itself.
+    image: Mapped[bytes] = mapped_column(LargeBinary().with_variant(MEDIUMBLOB(), "mysql"), deferred=True)
+    content_type: Mapped[str] = mapped_column(String(20), default="image/webp")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Goes up with every new photo; the photo's URL carries it so browsers never show an old one.
+    version: Mapped[int] = mapped_column(BigInteger, default=1)
 
 
 class UserSession(Base):
@@ -176,6 +206,8 @@ class Pressing(Base):
     label: Mapped[str | None] = mapped_column(String(255), index=True)
     catalog_no: Mapped[str | None] = mapped_column(String(100))
     barcode: Mapped[str | None] = mapped_column(String(32), index=True)
+    # The barcode's digits only ("0 7599-27313-2 9" → "075992731329"), what a scan looks up (#50).
+    barcode_digits: Mapped[str | None] = mapped_column(String(20), index=True)
     format: Mapped[str] = mapped_column(String(60), default="LP")
     variant_note: Mapped[str | None] = mapped_column(String(255))  # "180g", "Clear vinyl"
     exclusive_to: Mapped[str | None] = mapped_column(String(120))  # "Urban Outfitters"
@@ -218,9 +250,58 @@ class StockListing(Base):
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
     discogs_listing_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
+    # When the shop first had this copy: "New arrivals" (Store profiles rule 3). Our own time,
+    # not Discogs data, set where a listing is made. Rows from before #53 have none and never count as new.
+    first_seen_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
 
     store: Mapped[Store] = relationship()
     pressing: Mapped[Pressing] = relationship()
+
+
+class StoreFollow(Base):
+    """A collector follows a shop for its new arrivals (Store profiles rule 4). Private to them."""
+
+    __tablename__ = "store_follows"
+    __table_args__ = (UniqueConstraint("user_id", "store_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime)  # new arrivals told up to here (#51)
+
+    store: Mapped[Store] = relationship()
+
+
+class Notification(Base):
+    """An inbox entry (Alerts rule 3). `key` stops the same news arriving twice."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (UniqueConstraint("user_id", "key"), Index("ix_notifications_user_deliver", "user_id", "deliver_at"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))  # stock | price | store | hold
+    key: Mapped[str] = mapped_column(String(80))
+    title: Mapped[str] = mapped_column(String(255))
+    body: Mapped[str] = mapped_column(String(500))
+    link: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    deliver_at: Mapped[datetime] = mapped_column(DateTime)  # later than created_at for digests
+    read_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class AlertListing(Base):
+    """A copy an alert has seen: its first price (to tell a price drop) and when it notified."""
+
+    __tablename__ = "alert_listings"
+    __table_args__ = (UniqueConstraint("user_id", "listing_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    listing_id: Mapped[int] = mapped_column(ForeignKey("stock_listings.id", ondelete="CASCADE"), index=True)
+    first_price: Mapped[float] = mapped_column(Numeric(8, 2))
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class StockReport(Base):
@@ -249,8 +330,35 @@ class WishlistItem(Base):
     max_price: Mapped[float | None] = mapped_column(Numeric(8, 2))
     min_condition: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Alert me (Alerts rule 1): price and condition are the fields above; distance from home ZIP.
+    alert_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    alert_radius_mi: Mapped[int | None] = mapped_column(Integer)  # None: any distance
 
     album: Mapped["Album"] = relationship()
+
+
+class Hold(Base):
+    """A copy the collector asked a shop to hold (SPEC.md › Holds; #52). The shop isn't in the app,
+    so the collector records it. Album, shop, price and condition are copied from the listing,
+    because a listing row goes away when the copy sells. Expired is `held` past `held_until`."""
+
+    __tablename__ = "holds"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    listing_id: Mapped[int | None] = mapped_column(Integer)  # no FK: the listing may be gone later
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"))
+    pressing_id: Mapped[int] = mapped_column(ForeignKey("pressings.id"))
+    price: Mapped[float] = mapped_column(Numeric(8, 2))
+    condition: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(12))  # held | picked_up | cancelled
+    held_until: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    copy_id: Mapped[int | None] = mapped_column(Integer)  # the collection copy it became, if any
+
+    store: Mapped["Store"] = relationship()
+    pressing: Mapped["Pressing"] = relationship()
 
 
 class CollectionItem(Base):

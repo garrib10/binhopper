@@ -18,6 +18,9 @@ export function PrivacyPage() {
     <ul>
       <li><strong>Your account:</strong> email address, username, and a securely hashed password (we never store the
         password itself). If you sign in with Google, we receive your email address and Google's account ID for you.</li>
+      <li><strong>Your profile photo, if you add one:</strong> only the square you choose, resized and saved without
+        the photo's hidden details (such as where and with what camera it was taken). Only you can see it, and
+        removing it deletes it.</li>
       <li><strong>Your settings:</strong> home ZIP code, search radius, appearance, favorite genres, and who can see your
         profile, collection and wishlist.</li>
       <li><strong>Your records:</strong> your wishlist (including any price cap or condition you set) and your collection,
@@ -34,6 +37,9 @@ export function PrivacyPage() {
     <ul>
       <li><strong>Your precise location.</strong> If you tap "Use my location", your device's rounded position is sent once
         to find your nearest ZIP code and is not stored. We keep your ZIP code, not GPS history.</li>
+      <li><strong>Camera pictures.</strong> When you scan a barcode, your browser reads it on your device; only the
+        barcode's numbers are sent to look up the record, and they aren't saved to your account. No picture leaves your
+        device. (A profile photo is different: it's only sent when you choose to upload one.)</li>
       <li><strong>Payment details.</strong> Binhopper doesn't sell anything; you buy records from shops directly.</li>
       <li><strong>Advertising or cross-site tracking data.</strong> There are no ads, analytics trackers or tracking
         cookies.</li>

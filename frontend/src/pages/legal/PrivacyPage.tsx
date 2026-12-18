@@ -37,7 +37,7 @@ export function PrivacyPage() {
     <ul>
       <li><strong>Your precise location.</strong> If you tap "Use my location", your device's rounded position is sent once
         to find your nearest ZIP code and is not stored. We keep your ZIP code, not GPS history.</li>
-      <li><strong>Camera pictures.</strong> When you scan a barcode, your browser reads it on your device; only the
+      <li><strong>Camera pictures.</strong> When you scan a barcode, your browser reads it on your device (with its own reader, or one Binhopper provides that also runs on your device); only the
         barcode's numbers are sent to look up the record, and they aren't saved to your account. No picture leaves your
         device. (A profile photo is different: it's only sent when you choose to upload one.)</li>
       <li><strong>Payment details.</strong> Binhopper doesn't sell anything; you buy records from shops directly.</li>

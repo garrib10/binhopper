@@ -4,15 +4,17 @@ import { ApiError } from '../api';
 import { useAuth } from '../AuthContext';
 import { ordinal } from '../collection';
 import { Cover } from '../components/AlbumTile';
-import { barcodeDetector, grades, lookupBarcode, type ScanMatch, type ScanResult } from '../scan';
+import { cameraAvailable, chooseReader, grades, lookupBarcode, type Detector, type ScanMatch, type ScanResult } from '../scan';
 import '../styles/scan.css';
 
-type Camera = 'off' | 'starting' | 'on' | 'blocked';
+// blocked: camera permission refused or no camera; no-reader: the barcode reader couldn't load (#233).
+type Camera = 'off' | 'starting' | 'on' | 'blocked' | 'no-reader';
 type Result = { kind: 'none' } | { kind: 'looking'; code: string } | { kind: 'done'; result: ScanResult } | { kind: 'error'; message: string };
 
 /** Barcode scan (SPEC.md › Barcode scan; mockups Scan.dc.html + ScanNoMatch.dc.html; #50). */
 export function ScanPage() {
-  const [detector] = useState(barcodeDetector);
+  const [hasCamera] = useState(cameraAvailable);
+  const detector = useRef<Detector | null>(null);
   const [camera, setCamera] = useState<Camera>('off');
   const [typed, setTyped] = useState('');
   const [result, setResult] = useState<Result>({ kind: 'none' });
@@ -23,7 +25,7 @@ export function ScanPage() {
   const stopCamera = () => {
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
-    setCamera((c) => c === 'blocked' ? c : 'off');
+    setCamera((c) => c === 'blocked' || c === 'no-reader' ? c : 'off');
   };
   useEffect(() => () => stream.current?.getTracks().forEach((t) => t.stop()), []);
 
@@ -37,20 +39,34 @@ export function ScanPage() {
   }
 
   async function startCamera() {
-    if (!detector) return;
+    if (!hasCamera) return;
     setCamera('starting'); setResult({ kind: 'none' });
+    // Ask for the camera straight away (Safari wants that right after the tap), and get the
+    // reader ready meanwhile: the browser's own, or the in-page one (loaded once, then kept).
+    const reader = detector.current ? Promise.resolve(detector.current) : chooseReader().then((r) => r.detector);
+    reader.catch(() => {});  // handled below, once the camera has answered
+    let media: MediaStream;
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
     } catch {
       setCamera('blocked');
       return;
     }
+    try {
+      detector.current = await reader;
+    } catch {
+      media.getTracks().forEach((t) => t.stop());
+      setCamera('no-reader');
+      return;
+    }
+    stream.current = media;
     setCamera('on');
   }
 
   // While the camera runs, read a frame a few times a second until a barcode shows up.
   useEffect(() => {
-    if (camera !== 'on' || !detector || !video.current || !stream.current) return;
+    const reader = detector.current;
+    if (camera !== 'on' || !reader || !video.current || !stream.current) return;
     const el = video.current;
     el.srcObject = stream.current;
     el.play?.().catch(() => {});
@@ -59,12 +75,12 @@ export function ScanPage() {
       if (busy || el.readyState < 2) return;
       busy = true;
       try {
-        const [code] = await detector.detect(el);
+        const [code] = await reader.detect(el);
         if (code?.rawValue) { window.clearInterval(timer); stopCamera(); look(code.rawValue); }
       } catch { /* a frame it couldn't read: try the next */ } finally { busy = false; }
     }, 250);
     return () => window.clearInterval(timer);
-  }, [camera, detector]);
+  }, [camera]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -77,20 +93,22 @@ export function ScanPage() {
   return <main id="content" className="page scan-page">
     <Link className="back-link" to="/collection">← Collection</Link>
     <h1 className="display">Scan a barcode</h1>
-    {detector ? <section className="scan-camera" aria-label="Camera">
+    {hasCamera ? <section className="scan-camera" aria-label="Camera">
       <div className={`scan-viewfinder${camera === 'on' ? ' scan-viewfinder--on' : ''}`}>
         <video ref={video} muted playsInline aria-hidden="true" />
         <span className="scan-frame" aria-hidden="true" />
-        <p className="scan-hint">{camera === 'on' ? 'Line up the barcode on the back sleeve' : 'The camera is off'}</p>
+        <p className="scan-hint">{camera === 'on' ? 'Line up the barcode on the back sleeve'
+          : camera === 'starting' ? 'Starting the camera…' : 'The camera is off'}</p>
       </div>
       {camera === 'blocked' && <p role="alert" className="notice notice--warn">Binhopper can't use the camera. Allow it in your browser's settings, or type the number below.</p>}
+      {camera === 'no-reader' && <p role="alert" className="notice notice--warn">The barcode reader didn't load. Check your connection and try again, or type the number below.</p>}
       {camera === 'on'
         ? <button type="button" className="button button--secondary" onClick={stopCamera}>Stop camera</button>
         : <button type="button" className="button button--primary" disabled={camera === 'starting'} onClick={startCamera}>Start camera</button>}
     </section>
-      : <p className="notice notice--warn">This browser can't read barcodes with the camera. Type the numbers under the bars instead.</p>}
+      : <p className="notice notice--warn">This browser can't use a camera here. Type the numbers under the bars instead.</p>}
     <form className="scan-type" onSubmit={submit}>
-      <label htmlFor="barcode">{detector ? 'Or type the barcode' : 'Barcode'}</label>
+      <label htmlFor="barcode">{hasCamera ? 'Or type the barcode' : 'Barcode'}</label>
       <div className="scan-type__row">
         <input id="barcode" ref={input} inputMode="numeric" autoComplete="off" maxLength={20} placeholder="0 12345 67890 5"
           value={typed} onChange={(e) => setTyped(e.target.value)} />

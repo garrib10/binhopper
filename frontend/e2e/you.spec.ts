@@ -67,6 +67,7 @@ test('choice controls in Settings and Privacy stay one touch target tall', async
     await page.goto(`/you/${tab}`);
     const groups = page.getByRole('main').locator('.segmented');
     await expect(groups.first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);  // measured in the real font, not the wider fallback
     for (const group of await groups.all()) {
       const box = (await group.boundingBox())!;
       expect(box.height, `${tab}: ${await group.getAttribute('aria-label') ?? await group.getAttribute('aria-labelledby')}`).toBeLessThan(64);

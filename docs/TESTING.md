@@ -21,7 +21,7 @@ system tests (#95) and the test-data seed (#96).
 | E2E (mocked API) | Playwright, 390 px + 1440 px; Chromium in `e2e`, WebKit + Firefox in `e2e-browsers` (#72) | `frontend/e2e/` | UI flows with the API faked by `page.route`, plus axe accessibility checks; `e2e/a11y.spec.ts` sweeps every screen (axe, 44 px targets, keyboard walkthroughs, #74) | `e2e` |
 | Visual | Playwright screenshots in the Playwright Linux image | `frontend/visual/` (#73) | Key screens in light and dark at 390 and 1440 px match committed baselines (AC-14); `npm run visual:docker` compares, `npm run visual:update` accepts a deliberate change | `visual` |
 | System | Playwright, real API + seeded MySQL | `frontend/e2e-system/` (#95) | The whole stack together, nothing mocked | `system` (#95) |
-| Acceptance | all of the above | the table below | AC-01 to AC-38, each at the level SPEC.md names | all |
+| Acceptance | all of the above | the table below | AC-01 to AC-40, each at the level SPEC.md names | all |
 
 **What a feature owes:** pytest for every API rule; a Vitest test for each piece of UI behavior;
 a Playwright test at 390 px and 1440 px for each core flow; the AC id in each of those tests.
@@ -73,6 +73,8 @@ the feature issue that will add them.
 | AC-36 | Wrong type, too big, empty, broken, tiny or huge pictures and bad crops are refused; the old photo stays | API + Unit + E2E | `test_photo_api.py`, `photo.test.ts`, `ProfilePhoto.test.tsx`, `e2e/photo.spec.ts`, `e2e-system/photo.spec.ts` | done |
 | AC-37 | The stored photo has no EXIF (location), XMP or other metadata | API | `test_photo_api.py` | done |
 | AC-38 | Remove brings the initials back; in data download; deleted with the account; only the owner can load it | API + Unit + E2E | `test_photo_api.py`, `ProfilePhoto.test.tsx`, `e2e/photo.spec.ts` | done |
+| AC-39 | The camera reads barcodes with the browser's own reader or the in-page one (Safari, iPhone, Firefox) | Unit + E2E | `scan.test.ts`, `ScanPage.test.tsx`, `e2e/scan-camera.spec.ts` (real decoding in Chromium, WebKit and Firefox) | done |
+| AC-40 | Camera refused, reader not loading, no camera, nothing in view: says why, typing still works | Unit + E2E | `scan.test.ts`, `ScanPage.test.tsx`, `e2e/scan-camera.spec.ts` | done |
 
 Spec rules without an AC id are tested the same way and named by rule in the test:
 

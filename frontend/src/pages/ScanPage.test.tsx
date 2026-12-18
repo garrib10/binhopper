@@ -5,6 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../AuthContext';
 import { ScanPage } from './ScanPage';
 
+// The in-page reader (#233), standing in for ZXing: what it reads and whether it loads.
+const inPage = vi.hoisted(() => ({ prepare: vi.fn(), detect: vi.fn() }));
+vi.mock('barcode-detector/ponyfill', () => ({
+  prepareZXingModule: inPage.prepare,
+  BarcodeDetector: class { detect = inPage.detect; },
+}));
+vi.mock('zxing-wasm/reader/zxing_reader.wasm?url', () => ({ default: '/assets/zxing_reader.wasm' }));
+
 const account = { id: 1, username: 'collector-1', email: 'a@example.com', email_verified: true, sign_in_methods: ['password'] };
 const match = (extra: Record<string, unknown> = {}) => ({
   album: { id: 1, title: 'Rumours', year: 1977, artist: 'Fleetwood Mac', cover_url: null },
@@ -31,7 +39,7 @@ describe('Barcode scan (#50)', () => {
   it('AC-33 typing the barcode finds the record, with compare and add links', async () => {
     const fetch = api((code) => ({ code, matches: [match({ on_wishlist: true })] }));
     renderPage();
-    expect(screen.getByText("This browser can't read barcodes with the camera. Type the numbers under the bars instead.")).toBeVisible();
+    expect(screen.getByText("This browser can't use a camera here. Type the numbers under the bars instead.")).toBeVisible();
     await userEvent.type(screen.getByLabelText('Barcode'), '0 12345-67890 5');
     await userEvent.click(screen.getByRole('button', { name: 'Look up' }));
     expect(await screen.findByText('Match found')).toBeVisible();
@@ -99,5 +107,79 @@ describe('Barcode scan (#50)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start camera' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("Binhopper can't use the camera.");
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
+  });
+
+  describe('Safari, iPhone and Firefox: the in-page reader (#233)', () => {
+    function camera() {
+      const stop = vi.fn();
+      const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [{ stop }] });
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+      Object.defineProperty(HTMLMediaElement.prototype, 'readyState', { configurable: true, get: () => 4 });
+      HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
+      return { stop, getUserMedia };
+    }
+    afterEach(() => { Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined }); });
+
+    it('AC-39 with no built-in reader, Start camera still shows, and the in-page reader reads the barcode', async () => {
+      const { stop } = camera();
+      inPage.prepare.mockReset().mockResolvedValue({});
+      inPage.detect.mockReset().mockResolvedValue([{ rawValue: '012345678905' }]);
+      const fetch = api((code) => ({ code, matches: [match()] }));
+      renderPage();
+      expect(screen.queryByText(/can't use a camera here/)).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Start camera' }));
+      expect(await screen.findByText('Match found', {}, { timeout: 2000 })).toBeVisible();
+      expect(fetch).toHaveBeenCalledWith('/api/barcode/012345678905', expect.anything());
+      expect(inPage.prepare).toHaveBeenCalledTimes(1);
+      expect(stop).toHaveBeenCalled();
+    });
+
+    it('AC-40 a frame with no barcode keeps looking, sends nothing, and Stop camera stops', async () => {
+      const { stop } = camera();
+      inPage.prepare.mockReset().mockResolvedValue({});
+      inPage.detect.mockReset().mockResolvedValue([]);
+      const fetch = api(() => ({ matches: [] }));
+      renderPage();
+      await userEvent.click(screen.getByRole('button', { name: 'Start camera' }));
+      expect(await screen.findByText('Line up the barcode on the back sleeve')).toBeVisible();
+      await new Promise((r) => setTimeout(r, 600));  // two or three frames
+      expect(inPage.detect.mock.calls.length).toBeGreaterThan(1);
+      expect(fetch.mock.calls.some(([u]) => String(u).startsWith('/api/barcode/'))).toBe(false);
+      await userEvent.click(screen.getByRole('button', { name: 'Stop camera' }));
+      expect(stop).toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Start camera' })).toBeVisible();
+    });
+
+    it("AC-40 a reader that won't load turns the camera off, says so, and typing still works", async () => {
+      const { stop } = camera();
+      inPage.prepare.mockReset().mockRejectedValue(new Error('wasm fetch failed'));
+      api((code) => ({ code, matches: [match()] }));
+      renderPage();
+      await userEvent.click(screen.getByRole('button', { name: 'Start camera' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent("The barcode reader didn't load.");
+      expect(stop).toHaveBeenCalled();  // the camera isn't left on
+      expect(screen.getByRole('button', { name: 'Start camera' })).toBeEnabled();  // can try again
+      await userEvent.type(screen.getByLabelText('Or type the barcode'), '012345678905');
+      await userEvent.click(screen.getByRole('button', { name: 'Look up' }));
+      expect(await screen.findByText('Match found')).toBeVisible();
+    });
+
+    it('AC-40 permission refused: says how to allow it', async () => {
+      camera().getUserMedia.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
+      inPage.prepare.mockReset().mockResolvedValue({});
+      api(() => ({ matches: [] }));
+      renderPage();
+      await userEvent.click(screen.getByRole('button', { name: 'Start camera' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent("Binhopper can't use the camera. Allow it in your browser's settings");
+    });
+
+    it('AC-40 with no camera at all (no camera API, or not HTTPS): typing only, and it says why', () => {
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
+      api(() => ({ matches: [] }));
+      renderPage();
+      expect(screen.queryByRole('button', { name: 'Start camera' })).toBeNull();
+      expect(screen.getByText("This browser can't use a camera here. Type the numbers under the bars instead.")).toBeVisible();
+      expect(screen.getByLabelText('Barcode')).toBeVisible();
+    });
   });
 });

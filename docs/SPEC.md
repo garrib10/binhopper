@@ -188,7 +188,12 @@ Shops aren't in the app, so a hold is the collector's own record of what a shop 
 
 ### Barcode scan (v1.1)
 
-1. **Scan a barcode** (`/scan`, from Collection; mockup `Scan.dc.html`, #50). Where the browser can read barcodes itself (Chrome and Edge, Android), "Start camera" uses the back camera and reads the barcode on the back sleeve; the camera stops as soon as it has one, and "Stop camera" stops it any time. Everywhere else (Safari, Firefox), and always as a second way, the collector types the numbers under the bars. No outside service or library is involved, and the picture never leaves the device. Signed out works too.
+1. **Scan a barcode** (`/scan`, from Collection; mockup `Scan.dc.html`, #50, #233). Wherever the browser offers a camera (HTTPS, including iPhone and iPad, Safari, Firefox, Chrome and Android), "Start camera" uses the back camera and reads the barcode on the back sleeve. The camera stops as soon as it has one, and "Stop camera" stops it any time. Reading happens on the device:
+   - **Browsers with their own barcode reader** (Chrome and Edge, Android) use it.
+   - **Everywhere else** (Safari on iPhone, iPad and Mac, Firefox, and builds whose reader can't read record barcodes) use an in-page reader: the open-source ZXing compiled to WebAssembly (`barcode-detector`). It's loaded only when "Start camera" is tapped in such a browser, from Binhopper's own site, never a CDN.
+   - **The picture never leaves the device;** only the barcode's digits are looked up.
+   - **When the camera can't be used,** the page says why and keeps typing available: permission refused ("Allow it in your browser's settings"), the reader didn't load within 20 seconds ("Check your connection and try again"), or no camera at all ("This browser can't use a camera here").
+   - **Typing the numbers under the bars** is always offered as a second way. Signed out works too.
 2. **Matching:** the barcode's digits (8 to 14) against the pressings' barcodes from the Discogs data, compared as digits only, with a 12-digit UPC and its 13-digit EAN form ("0" + UPC) counted as the same. Up to 10 pressings, and catalog rows past their six-hour freshness never match.
 3. **Match found:** cover, title (to the album page), artist, pressing and label. Signed in: if you own that pressing, "You already own this pressing" with your copy's grades, "View my copy" and "Add as 2nd copy"; otherwise "Not in your collection" (and "· on your wishlist" when it is), "Compare prices" (Nearby stock) and "Add to collection", which opens the add form with this pressing chosen. "Scan another" starts over.
 4. **No match** (mockup `ScanNoMatch.dc.html`): "No match for that barcode", why (older pressings often have none), what to try (the catalog number, the artist or title), "Search by text", "Scan another" and "Add it by hand".
@@ -374,6 +379,8 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-36 | Profile photo | Given another file type, a file over 10 MB, an empty, broken, tiny (under 64 px) or over-50-megapixel picture, or crop numbers outside 0–1, then it is refused with the reason and any existing photo is unchanged | API + Unit + E2E |
 | AC-37 | Profile photo | Given a photo carrying EXIF location and camera details, when it is saved, then the stored photo has no EXIF, XMP or other metadata | API |
 | AC-38 | Profile photo | Given a saved photo, when "Remove photo" is chosen then the initials return; the photo is in "Download all my data", deleted with the account, and no one else (or signed out) can load it | API + Unit + E2E |
+| AC-39 | Barcode scan | Given a browser with a camera, with or without its own barcode reader (Chrome and Android; Safari, iPhone and Firefox), when "Start camera" sees a record's barcode, then it is read on the device and its pressings show. The browser's own reader is used where it reads EAN/UPC; otherwise the in-page reader loads from Binhopper's own site | Unit + E2E (Chromium, WebKit, Firefox) |
+| AC-40 | Barcode scan | Given camera permission refused, the in-page reader failing or timing out, no camera API, or nothing readable in view, then the page says what happened (or keeps looking, sending nothing), turns the camera off when it can't read, and typing still finds the record | Unit + E2E (Chromium, WebKit, Firefox) |
 
 **Test approach**
 

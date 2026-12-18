@@ -68,6 +68,7 @@ for (const width of [344, 360, 412]) {
     await page.goto('/wishlist');
     const button = page.getByRole('link', { name: 'Find it: Rumours' });
     await expect(button).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);  // measured in the real font, not the wider fallback
     const box = (await button.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeLessThan(50);  // one line

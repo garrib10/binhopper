@@ -96,6 +96,8 @@ test('UI audit Q13 (#180): Nearby section headings stay on one line at 344 px', 
   await fakeApi(page);
   await page.setViewportSize({ width: 344, height: 800 });
   await page.goto('/albums/1/stores');
+  await expect(page.getByRole('heading', { name: 'Other record shops nearby' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);  // measured in the real font, not the wider fallback
   for (const name of ['Other record shops nearby', "Can't make it? Buy online"]) {
     const box = (await page.getByRole('heading', { name }).boundingBox())!;
     expect(box.height, name).toBeLessThan(40);

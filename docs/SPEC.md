@@ -61,7 +61,7 @@ Each v1 feature below lists the rules the build must follow; numbered rules map 
 
 Mockup: `design/mockups/Navigation.dc.html` (#174).
 
-1. **Main sections:** Search, Wishlist, Nearby and Collection. Each shows an icon and its label, has a target of at least 44 px, and the current section has `aria-current`. Search stays current while browsing genres and years.
+1. **Main sections:** Search, Wishlist, Nearby and Collection. Each shows an icon and its label, has a target of at least 44 px, and the current section has `aria-current` and shows in the link color (orange; brass in dark) and bold, with no fill, the same in the bottom bar and the sidebar. Search stays current while browsing genres and years.
 2. **Bottom bar:** shown only when the window is under 900 px wide *and* at least 480 px tall.
 3. **Sidebar:** shown everywhere else, on the left (#239). BINHOPPER and the collapse button are on top, the main sections below, and the account at the bottom.
    - From 1200 px it shows icons and labels. It can be collapsed to icons only, and the choice is remembered per browser. Collapsed, the record mark turns into "Expand sidebar" on hover or keyboard focus; on touch screens it always shows as the expand button.

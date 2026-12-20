@@ -36,7 +36,7 @@ export function SidebarAccount() {
   const signIn = useSignInPath();
   if (state.status === 'loading') return <div className="sidebar__account" aria-hidden="true"><span className="avatar avatar--small profile-link--pending" /></div>;
   if (state.status === 'signed-out') return <div className="sidebar__account">
-    <Link className="sidebar__item" to={signIn} data-label="Sign in">
+    <Link className="sidebar__item sidebar__sign-in" to={signIn} data-label="Sign in">
       <svg className="main-nav__icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>
       <span className="sidebar__label">Sign in</span></Link></div>;

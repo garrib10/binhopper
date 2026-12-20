@@ -148,3 +148,43 @@ test('#239 touch screens always show the expand button', async ({ browser, brows
   await expect(page.getByRole('button', { name: 'Expand sidebar' }).locator('.main-nav__icon')).toBeVisible();
   await context.close();
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`#239 the current section looks the same on phone and desktop: link color, bold, no fill (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await fakeApi(page);
+    await page.goto('/wishlist');
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    const current = nav.getByRole('link', { name: 'Wishlist' });
+    await expect(current).toHaveAttribute('aria-current', 'page');
+    const look = (l: typeof current) => l.evaluate((el) => {
+      const s = getComputedStyle(el);
+      const link = getComputedStyle(document.body).getPropertyValue('--color-link').trim();
+      const probe = document.createElement('i'); probe.style.color = link; document.body.append(probe);
+      const linkRgb = getComputedStyle(probe).color; probe.remove();
+      return { color: s.color === linkRgb, weight: Number(s.fontWeight), fill: s.backgroundColor, edge: s.boxShadow };
+    });
+    expect(await look(current)).toEqual({ color: true, weight: 800, fill: 'rgba(0, 0, 0, 0)', edge: 'none' });
+    const other = await look(nav.getByRole('link', { name: 'Collection' }));
+    expect(other.color).toBe(false);
+    expect(other.weight).toBeLessThan(800);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);  // 4.5:1 in both themes
+  });
+}
+
+test('#244 signed out, the sidebar has the same yellow Sign in as the phone header', async ({ page }, info) => {
+  test.skip(!info.project.name.startsWith('desktop'), 'sidebar is desktop only');
+  await fakeApi(page, { signedIn: false });
+  await page.goto('/albums/1');
+  const signIn = page.locator('.sidebar').getByRole('link', { name: 'Sign in' });
+  await expect(signIn).toHaveAttribute('href', '/sign-in?return_to=%2Falbums%2F1');
+  const fill = await signIn.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phone = page.getByRole('banner').getByRole('link', { name: 'Sign in' });
+  await expect(phone).toBeVisible();
+  expect(await phone.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(fill);
+  await page.setViewportSize({ width: 1000, height: 800 });  // icons only: a 44 px yellow circle
+  const box = (await signIn.boundingBox())!;
+  expect([Math.round(box.width), Math.round(box.height)]).toEqual([44, 44]);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});

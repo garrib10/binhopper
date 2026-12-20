@@ -149,4 +149,22 @@ test.describe('UI audit picks (#180)', () => {
     await expect(page.getByText(/^Added Rumours to your collection/)).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
+
+  for (const grade of ['graded', 'no condition yet']) {
+    test(`#238: "Just added" sits clear of the grade on the cover (${grade})`, async ({ page }) => {
+      await fakeApi(page);
+      await page.goto('/collection/add/1?from=collection&record=Rumours');
+      await page.getByRole('button', { name: /Original press/ }).click();
+      if (grade === 'graded') {
+        await page.getByRole('button', { name: /^NM/ }).first().click();
+        await page.getByRole('button', { name: /^VG\+/ }).last().click();
+      }
+      await page.getByRole('button', { name: 'Add to collection' }).click();
+      const added = page.locator('.collection-tile__new');
+      await expect(added).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const [a, g] = [(await added.boundingBox())!, (await page.locator('.collection-tile__grade').boundingBox())!];
+      expect(a.y >= g.y + g.height || a.x >= g.x + g.width + 4).toBe(true);
+    });
+  }
 });

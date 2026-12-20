@@ -791,7 +791,8 @@ a.text-button { display: inline-flex; align-items: center; text-decoration: none
 .collection-add, .collection-scan { gap: 6px; }
 .collection-add svg, .collection-scan svg { display: none; }
 .import-banner { display: none; }
-.collection-tile__new { position: absolute; top: 8px; right: 8px; padding: 3px 7px; border-radius: var(--radius-sm); background: var(--color-ok-bg); color: var(--color-ok-text);
+/* Under the grade, not beside it: the two don't fit across a phone's tile (#238). */
+.collection-tile__new { position: absolute; top: 38px; left: 8px; padding: 3px 7px; border-radius: var(--radius-sm); background: var(--color-ok-bg); color: var(--color-ok-text);
   font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 .collection-table .tag { margin-left: 8px; }
 @media (max-width: 599px) {

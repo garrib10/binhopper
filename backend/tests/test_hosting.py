@@ -9,7 +9,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.config import Settings
 from app.db import connect_when_ready, connect_with_retry, wait_for_server_on_connect
-from app.models import Album, StockListing, Store, ZipCode
+from app.models import Album, Pressing, StockListing, Store, ZipCode
 from scripts.seed_sample import load
 
 
@@ -40,6 +40,21 @@ def test_sample_seed_repeat_with_existing_zip(session):
     assert before == [1, 5, 4, 1]  # 4 shops with stock + 1 call-to-check shop (#138)
     assert load(session) is False
     assert counts() == before
+
+
+def test_AC_33_sample_seed_adds_the_barcode_to_an_older_database(client, session):
+    # Staging was seeded before barcode scan (#50) and reseeds on every deploy (#238).
+    load(session)
+    reissue = session.scalar(select(Pressing).where(Pressing.barcode_digits == "012345678905"))
+    reissue.barcode = reissue.barcode_digits = None
+    session.commit()
+    assert client.get("/api/barcode/012345678905").json()["matches"] == []
+
+    assert load(session) is True
+    matches = client.get("/api/barcode/012345678905").json()["matches"]
+    assert [m["pressing"]["id"] for m in matches] == [reissue.id]
+    assert session.scalar(select(func.count()).select_from(Pressing)) == 2
+    assert load(session) is False
 
 
 BACKEND = Path(__file__).resolve().parents[1]

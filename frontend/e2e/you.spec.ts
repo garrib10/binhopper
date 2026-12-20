@@ -75,3 +75,11 @@ test('choice controls in Settings and Privacy stay one touch target tall', async
     }
   }
 });
+
+test('#238: each You tab is in full view when opened by its own link', async ({ page }) => {
+  await fakeApi(page);
+  for (const name of ['Profile', 'Settings', 'Notifications', 'Privacy', 'Account']) {
+    await page.goto(`/you/${name.toLowerCase()}`);
+    await expect(page.getByRole('tab', { name, selected: true })).toBeInViewport({ ratio: 0.99 });
+  }
+});

@@ -171,3 +171,20 @@ for (const theme of ['light', 'dark'] as const) {
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);  // 4.5:1 in both themes
   });
 }
+
+test('#244 signed out, the sidebar has the same yellow Sign in as the phone header', async ({ page }, info) => {
+  test.skip(!info.project.name.startsWith('desktop'), 'sidebar is desktop only');
+  await fakeApi(page, { signedIn: false });
+  await page.goto('/albums/1');
+  const signIn = page.locator('.sidebar').getByRole('link', { name: 'Sign in' });
+  await expect(signIn).toHaveAttribute('href', '/sign-in?return_to=%2Falbums%2F1');
+  const fill = await signIn.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phone = page.getByRole('banner').getByRole('link', { name: 'Sign in' });
+  await expect(phone).toBeVisible();
+  expect(await phone.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(fill);
+  await page.setViewportSize({ width: 1000, height: 800 });  // icons only: a 44 px yellow circle
+  const box = (await signIn.boundingBox())!;
+  expect([Math.round(box.width), Math.round(box.height)]).toEqual([44, 44]);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});

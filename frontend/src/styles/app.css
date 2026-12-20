@@ -374,6 +374,10 @@ a {
 .sidebar__item { width: 100%; padding: 4px 8px; color: var(--color-text); text-align: left; }
 .sidebar__item .sidebar__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar__chevron { flex: none; color: var(--color-text-muted); }
+/* Signed out: the same yellow Sign in as the phone header's (#244). */
+.sidebar .sidebar__sign-in, .sidebar .sidebar__sign-in:hover { justify-content: center; min-height: 44px; border-radius: var(--radius-pill); background: var(--color-brass); color: var(--color-vinyl); font-weight: 700; }
+.sidebar .sidebar__sign-in .sidebar__label { flex: none; }
+:is(.shell-layout--collapsed, .shell-layout--rail) .sidebar__sign-in { width: 44px; margin-inline: auto; }
 .avatar.avatar--small { width: 36px; height: 36px; font-size: 13px; }
 .account-menu { position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 7; width: 208px; padding: 6px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg);
   background: var(--color-surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--color-vinyl) 25%, transparent); }

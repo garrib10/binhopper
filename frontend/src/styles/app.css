@@ -347,7 +347,10 @@ a {
      BINHOPPER on top, the sections, then the account. Collapsed, or as a narrow rail: icons only. */
 .main-nav a, .sidebar__item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 10px;
   background: transparent; color: var(--color-text-subtle); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; position: relative; }
-.main-nav a[aria-current='page'] { background: var(--color-inverse-bg); color: var(--color-inverse-text); }
+/* The current section, the same on the phone bar and the sidebar: orange (brass in dark), like the record mark,
+   with no fill. Bolder too, so it doesn't rely on color alone. */
+.main-nav a[aria-current='page'] { color: var(--color-link); font-weight: 800; }
+.main-nav a[aria-current='page'] .main-nav__icon { stroke-width: 2.4; }
 .main-nav a:hover:not([aria-current='page']) { background: var(--color-surface-sunken); color: var(--color-text); }
 .main-nav__icon, .brand-mark { flex: none; }
 .shell-main { min-width: 0; }
@@ -361,8 +364,6 @@ a {
 .sidebar { grid-row: 1 / span 2; position: sticky; top: 0; z-index: 4; display: flex; flex-direction: column; gap: var(--space-4); min-height: 100vh; padding: 16px 12px;
   border-right: 1px solid var(--color-border); background: var(--color-surface); }
 .sidebar .main-nav { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-/* The current section: a light fill with an accent edge. */
-.sidebar .main-nav a[aria-current='page'] { background: var(--color-chip-bg); color: var(--color-link); box-shadow: inset 3px 0 0 var(--color-accent); }
 .sidebar .main-nav a:hover:not([aria-current='page']), .sidebar__item:hover, .sidebar__toggle:hover, .sidebar__item[aria-expanded='true'] { background: var(--color-chip-bg); color: var(--color-text); }
 .sidebar__top { display: flex; align-items: center; justify-content: space-between; min-height: 46px; }
 .sidebar__top .app-header__brand { padding-left: 11px; }

@@ -148,3 +148,26 @@ test('#239 touch screens always show the expand button', async ({ browser, brows
   await expect(page.getByRole('button', { name: 'Expand sidebar' }).locator('.main-nav__icon')).toBeVisible();
   await context.close();
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`#239 the current section looks the same on phone and desktop: link color, bold, no fill (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await fakeApi(page);
+    await page.goto('/wishlist');
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    const current = nav.getByRole('link', { name: 'Wishlist' });
+    await expect(current).toHaveAttribute('aria-current', 'page');
+    const look = (l: typeof current) => l.evaluate((el) => {
+      const s = getComputedStyle(el);
+      const link = getComputedStyle(document.body).getPropertyValue('--color-link').trim();
+      const probe = document.createElement('i'); probe.style.color = link; document.body.append(probe);
+      const linkRgb = getComputedStyle(probe).color; probe.remove();
+      return { color: s.color === linkRgb, weight: Number(s.fontWeight), fill: s.backgroundColor, edge: s.boxShadow };
+    });
+    expect(await look(current)).toEqual({ color: true, weight: 800, fill: 'rgba(0, 0, 0, 0)', edge: 'none' });
+    const other = await look(nav.getByRole('link', { name: 'Collection' }));
+    expect(other.color).toBe(false);
+    expect(other.weight).toBeLessThan(800);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);  // 4.5:1 in both themes
+  });
+}

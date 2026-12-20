@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, isValidZip, RADII, type Radius } from '../api';
 import {
@@ -40,6 +40,16 @@ export function YouPage() {
       .catch(() => { if (active && peek('settings') === undefined) setError("Can't reach Binhopper right now."); });
     return () => { active = false; };
   }, [attempt]);
+
+  // On a phone the tabs are wider than the screen: bring the current one into view (#238).
+  const loaded = settings !== null;
+  useLayoutEffect(() => {
+    const button = tabRefs.current[tab];
+    const row = button?.parentElement;
+    if (!button || !row) return;
+    const [b, r] = [button.getBoundingClientRect(), row.getBoundingClientRect()];
+    row.scrollLeft += b.left + b.width / 2 - (r.left + r.width / 2);
+  }, [tab, loaded]);
 
   const go = (next: Tab) => navigate(`/you/${next}`, { replace: true });
   function arrows(event: KeyboardEvent) {  // WAI-ARIA tabs: arrows move between tabs
@@ -269,7 +279,7 @@ function NotificationsTab({ settings, save }: { settings: AccountSettings; save:
       {KINDS.map(([field, label, note]) => <label key={field} className="you-toggle"><span><strong>{label}</strong>
         <span className="muted">{note}</span></span>
         <input type="checkbox" checked={settings[field]} onChange={(e) => run({ [field]: e.target.checked }, `${label}: ${e.target.checked ? 'on' : 'off'}`)} /></label>)}
-      <p className="muted">Notifications show in your inbox in the app. Holds come next; Record Store Day later.</p>
+      <p className="muted">Notifications show in your inbox in the app.</p>
       {message}
     </Section>
   </>;

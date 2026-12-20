@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../test/fixtures';
+import { resize } from '../test/viewport';
 
 const STORES = [
   { listing_id: 1, store_id: 1, store_name: 'Spin Cycle Records', area: 'Chelsea', distance_mi: 3.2,
@@ -146,7 +147,7 @@ for (const theme of ['light', 'dark'] as const) {
 // Phones from a 344 px fold cover to a 412 px Pixel: the ZIP box and the radius buttons share one row.
 for (const width of [344, 360, 375, 393, 412]) {
   test(`ZIP and radius sit on one row at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
+    await resize(page, { width, height: 800 });
     const zip = (await page.getByLabel('ZIP code').boundingBox())!;
     const radius = (await page.getByRole('group', { name: 'Search radius' }).boundingBox())!;
     expect(Math.abs((zip.y + zip.height / 2) - (radius.y + radius.height / 2))).toBeLessThan(12);

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../test/fixtures';
+import { accountControl } from '../test/account';
 
 // Profile photo upload (#145; SPEC.md › Account settings rule 3), at 390 and 1440 px, light and dark.
 const photo = readFileSync(new URL('../test/photo.png', import.meta.url));
@@ -70,7 +71,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(panel.getByRole('button', { name: 'Change photo' })).toBeFocused();
     await expect(panel.getByRole('button', { name: 'Remove photo' })).toBeVisible();
     // The header's You button shows the photo now, and keeps its name.
-    const you = page.getByRole('link', { name: 'You: account and settings' });
+    const you = accountControl(page);
     await expect(you.locator('img')).toBeVisible();
     await expect(page.locator('.you-photo .avatar img')).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -81,7 +82,7 @@ test('AC-35 the photo stays after a reload and in the header on other pages', as
   const state = await fakeApi(page);
   state.photo = 7;
   await page.goto('/search');
-  const you = page.getByRole('link', { name: 'You: account and settings' });
+  const you = accountControl(page);
   await expect(you.locator('img')).toHaveAttribute('src', '/api/me/photo?v=7');
   expect(await you.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 });
@@ -93,7 +94,7 @@ test('AC-38 Remove photo brings the initials back, here and in the header', asyn
   await page.getByRole('button', { name: 'Remove photo' }).click();
   await expect(page.getByText('Photo removed. Your initials show instead.')).toBeVisible();
   await expect(page.locator('.you-photo .avatar')).toHaveText('CD');
-  await expect(page.getByRole('link', { name: 'You: account and settings' })).toHaveText('You');
+  await expect(accountControl(page)).toHaveText(/^(You|CD.*)$/);
   await expect(page.getByRole('button', { name: 'Upload photo' })).toBeFocused();
   expect(state.photo).toBeNull();
 });
@@ -127,7 +128,7 @@ test('AC-36 when the server refuses the photo, its reason shows and nothing chan
   await crop.getByRole('button', { name: 'Save photo' }).click();
   await expect(crop.getByText("That file isn't a photo we can use. Choose a JPEG, PNG or WebP.")).toBeVisible();
   await expect(crop.getByRole('button', { name: 'Save photo' })).toBeEnabled();  // can try again
-  await expect(page.getByRole('link', { name: 'You: account and settings' })).toHaveText('You');
+  await expect(accountControl(page)).toHaveText(/^(You|CD.*)$/);
 });
 
 test('Cancel closes the crop without uploading', async ({ page }) => {

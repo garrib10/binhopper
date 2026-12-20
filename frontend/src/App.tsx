@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { SearchPage } from './pages/SearchPage';
 import { ArtistPage } from './pages/ArtistPage';
 import { AlbumPage } from './pages/AlbumPage';
@@ -28,7 +28,7 @@ import { ReportPage } from './pages/ReportPage';
 import { SightingPage } from './pages/SightingPage';
 import { WishlistProvider } from './WishlistContext';
 import { fetchSettings } from './account';
-import { loadsOnIntent, prefetch } from './pageData';
+import { prefetch } from './pageData';
 import { StorePage } from './pages/StorePage';
 import { InboxLink } from './components/InboxLink';
 import { AlertPage } from './pages/AlertPage';
@@ -37,8 +37,8 @@ import { HoldsPage } from './pages/HoldsPage';
 import { InboxPage } from './pages/InboxPage';
 import { ScanPage } from './pages/ScanPage';
 import { AddressBanner } from './components/AddressBanner';
-import { MainNav, useSidebar } from './components/MainNav';
-import { photoUrl } from './photo';
+import { ProfileLink } from './components/Account';
+import { BrandMark, MainNav, Sidebar, useSidebar } from './components/MainNav';
 
 export function App() { return <BrowserRouter><AuthProvider><WishlistProvider><AppShell /></WishlistProvider></AuthProvider></BrowserRouter>; }
 
@@ -68,29 +68,6 @@ function NotFound() {
     <p>That record may have skipped. <Link to="/search">Back to search</Link>.</p></main>;
 }
 
-/** Signed out: "Sign in". Signed in: the "You" button (account and settings). */
-function ProfileLink() {
-  const { state } = useAuth();
-  // Signed in: have the You page's settings ready (one small read), so it opens without a jump.
-  const signedInId = state.status === 'signed-in' ? state.account.id : null;
-  useEffect(() => { if (signedInId !== null) void prefetch('settings', () => fetchSettings()); }, [signedInId]);
-  const location = useLocation();
-  // The profile photo when there is one (#145); "You" otherwise, or if it won't load.
-  const [failed, setFailed] = useState<number | null>(null);
-  const photo = state.status === 'signed-in' ? state.account.photo ?? null : null;
-  const showPhoto = photo !== null && failed !== photo;
-  if (state.status === 'loading') return <span className="profile-link profile-link--pending" aria-hidden="true" />;
-  if (state.status === 'signed-out') {
-    const here = location.pathname + location.search;
-    const authScreen = /^\/(sign-in|create-account|check-email|verify|forgot-password|reset-password)/.test(location.pathname);
-    return <Link className="profile-link profile-link--text"
-      to={authScreen ? '/sign-in' : `/sign-in?return_to=${encodeURIComponent(here)}`}>Sign in</Link>;
-  }
-  return <NavLink className={`profile-link${showPhoto ? ' profile-link--photo' : ''}`} to="/you"
-    aria-label="You: account and settings" {...youPage}>
-    {showPhoto && photo !== null ? <img src={photoUrl(photo)} alt="" onError={() => setFailed(photo)} /> : 'You'}</NavLink>;
-}
-
 const signedIn = (element: ReactElement) => <RequireAuth>{element}</RequireAuth>;
 
 function SearchEntry() {
@@ -112,22 +89,26 @@ function SearchEntry() {
       }} /><button type="submit" aria-label="Search">↗</button></form>;
 }
 
-const youPage = loadsOnIntent('settings', () => fetchSettings());
-
 export function AppShell() {
   const [theme, setTheme] = useState<ThemePreference>(loadThemePreference);
-  const [sidebarExpanded, setSidebarExpanded] = useSidebar();
+  const [layout, setSidebarExpanded] = useSidebar();
+  const phone = layout === 'bottom-bar';
+  const { state } = useAuth();
+  // Signed in: have the You page's settings ready (one small read), so it opens without a jump.
+  const signedInId = state.status === 'signed-in' ? state.account.id : null;
+  useEffect(() => { if (signedInId !== null) void prefetch('settings', () => fetchSettings()); }, [signedInId]);
   useEffect(() => { applyTheme(theme); saveThemePreference(theme); }, [theme]);
+  // Beside the sidebar, the header keeps search and the inbox; BINHOPPER and the account are in the sidebar (#239).
+  const header = <header key="header" className="app-header"><AddressBanner /><div className="shell-header">
+    {phone && <Link className="app-header__brand" to="/search"><BrandMark />Binhopper</Link>}
+    <SearchEntry />
+    <InboxLink />
+    {phone && <ProfileLink />}
+  </div></header>;
   return <ThemeContext.Provider value={{ theme, setTheme }}>
     <a className="skip-link" href="#content">Skip to content</a>
-    <header className="app-header"><AddressBanner /><div className="shell-header">
-      <Link className="app-header__brand" to="/search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></svg>Binhopper</Link>
-      <SearchEntry />
-      <InboxLink />
-      <ProfileLink />
-    </div></header>
-    <div className={`shell-layout${sidebarExpanded ? '' : ' shell-layout--collapsed'}`}>
-    <MainNav expanded={sidebarExpanded} onToggle={setSidebarExpanded} />
+    <div className={`shell-layout shell-layout--${layout}`}>
+    {phone ? [header, <MainNav key="nav" />] : [<Sidebar key="sidebar" layout={layout} onToggle={setSidebarExpanded} />, header]}
     <div className="shell-main">
     <Routes>
       <Route path="/" element={<Navigate to="/search" replace />} />

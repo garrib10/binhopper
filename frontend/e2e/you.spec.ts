@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../test/fixtures';
+import { openYou } from '../test/account';
 
 const account = { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'] };
 
@@ -23,7 +24,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await fakeApi(page);
     await page.goto('/search');
-    await page.getByRole('link', { name: 'You: account and settings' }).click();
+    await openYou(page);
     for (const tab of ['Profile', 'Settings', 'Privacy', 'Account']) {
       await page.getByRole('tab', { name: tab }).click();
       await expect(page.getByRole('tabpanel', { name: tab })).toBeVisible();

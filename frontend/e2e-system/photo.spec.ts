@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '../test/fixtures';
+import { accountControl } from '../test/account';
 import { signUp } from '../test/system-account';
 
 // Profile photo (#145) against the real API and MySQL: upload, see it after a reload, remove it.
@@ -8,7 +9,7 @@ const photo = readFileSync(new URL('../test/photo.png', import.meta.url));
 test('AC-35 AC-36 AC-38 upload a photo, see it after a reload, refuse a fake one, remove it', async ({ page }, testInfo) => {
   await signUp(page, `photo-${testInfo.project.name}`);
   await page.goto('/you/profile');
-  const you = page.getByRole('link', { name: 'You: account and settings' });
+  const you = accountControl(page);
 
   await page.getByLabel('Choose a photo').setInputFiles({ name: 'shop-day.png', mimeType: 'image/png', buffer: photo });
   await page.getByLabel('Zoom').fill('1.5');
@@ -32,6 +33,6 @@ test('AC-35 AC-36 AC-38 upload a photo, see it after a reload, refuse a fake one
   await page.getByRole('button', { name: 'Remove photo' }).click();
   await expect(page.getByText('Photo removed. Your initials show instead.')).toBeVisible();
   await page.reload();
-  await expect(you).toHaveText('You');
+  await expect(you.locator('img')).toHaveCount(0);
   expect(await page.evaluate(async () => (await fetch('/api/me/photo')).status)).toBe(404);
 });

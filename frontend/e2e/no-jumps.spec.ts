@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../test/fixtures';
+import { openYou } from '../test/account';
 import { fakeApi } from '../test/fake-api';
 
 // Owner's report on staging: Hold or buy, Report stock, a copy's page and Add to collection
@@ -78,7 +79,7 @@ test('You opens complete from the header', async ({ page }) => {
   await page.goto('/search');
   await early;  // signed in: the settings are fetched in the background
   await slowFromNowOn(page, /\/api\/me\/settings$/);
-  await page.getByRole('link', { name: 'You: account and settings' }).click();
+  await openYou(page);
   await opensComplete(page, 'You');
   await expect(page.getByRole('tab', { name: 'Profile' })).toBeVisible({ timeout: 500 });
 });

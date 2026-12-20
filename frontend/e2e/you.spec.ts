@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../test/fixtures';
+import { openYou } from '../test/account';
 
 const account = { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'] };
 
@@ -23,7 +24,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await fakeApi(page);
     await page.goto('/search');
-    await page.getByRole('link', { name: 'You: account and settings' }).click();
+    await openYou(page);
     for (const tab of ['Profile', 'Settings', 'Privacy', 'Account']) {
       await page.getByRole('tab', { name: tab }).click();
       await expect(page.getByRole('tabpanel', { name: tab })).toBeVisible();
@@ -72,5 +73,13 @@ test('choice controls in Settings and Privacy stay one touch target tall', async
       const box = (await group.boundingBox())!;
       expect(box.height, `${tab}: ${await group.getAttribute('aria-label') ?? await group.getAttribute('aria-labelledby')}`).toBeLessThan(64);
     }
+  }
+});
+
+test('#238: each You tab is in full view when opened by its own link', async ({ page }) => {
+  await fakeApi(page);
+  for (const name of ['Profile', 'Settings', 'Notifications', 'Privacy', 'Account']) {
+    await page.goto(`/you/${name.toLowerCase()}`);
+    await expect(page.getByRole('tab', { name, selected: true })).toBeInViewport({ ratio: 0.99 });
   }
 });

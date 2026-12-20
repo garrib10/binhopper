@@ -63,13 +63,14 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
 
 1. **Main sections:** Search, Wishlist, Nearby and Collection. Each shows an icon and its label, has a target of at least 44 px, and the current section has `aria-current`. Search stays current while browsing genres and years.
 2. **Bottom bar:** shown only when the window is under 900 px wide *and* at least 480 px tall.
-3. **Sidebar:** shown everywhere else, on the left.
-   - From 1200 px it shows icons and labels. It can be collapsed to icons only, and the choice is remembered per browser.
-   - From 900 to 1199 px, and on phones turned sideways, it is always icons only.
+3. **Sidebar:** shown everywhere else, on the left (#239). BINHOPPER and the collapse button are on top, the main sections below, and the account at the bottom.
+   - From 1200 px it shows icons and labels. It can be collapsed to icons only, and the choice is remembered per browser. Collapsed, the record mark turns into "Expand sidebar" on hover or keyboard focus; on touch screens it always shows as the expand button.
+   - From 900 to 1199 px, and on phones turned sideways, it is always icons only, with no expand button.
    - When labels are hidden, each item keeps its name for screen readers and shows it as a tooltip on hover or focus.
-4. **Header:** BINHOPPER, the search bar and You (or Sign in).
+   - The account shows the photo or initials and the username, and opens a menu: You, Settings, Sign out. If signing out fails, the menu says so and you stay signed in. Signed out, it is "Sign in".
+4. **Header:** with the bottom bar: BINHOPPER, the search bar, the inbox and You (or Sign in). With the sidebar: the search bar and the inbox only.
    - Under 600 px the search bar has its own row.
-   - From 600 px all three share one row.
+   - From 600 px they share one row.
    - The search bar shows on every page (owner to confirm; the alternative is the Search section only).
 
 ### Onboarding
@@ -201,7 +202,7 @@ Shops aren't in the app, so a hold is the collector's own record of what a shop 
 
 ### Account settings ("You")
 
-1. Opened from the profile button in the header on every main screen, mobile and desktop.
+1. Opened from the profile button on every main screen: in the header on phones, in the account menu at the bottom of the sidebar on desktop (Navigation rules 3 and 4).
 2. Tabs: Profile, Settings, Privacy, Account (side tabs on desktop). A Notifications tab came with alerts in v1.1 (Alerts and notifications rule 4).
 3. Profile: avatar (an uploaded photo, or initials without one; Profile photo rules), username, favorite genres, connected accounts (Discogs in v1; Spotify and Apple Music listen links need no account).
 4. Settings: home ZIP, default radius, current-location toggle (off by default), appearance (Light, Dark, Match system; default Match system). Appearance is chosen only here, not in the header; signed-out visitors follow their device.
@@ -375,7 +376,7 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-32 | Holds | A reminder the day before a hold ends and a notice when it has ended arrive once each, at once even with a digest, never for a hold of a day or less, and never when Holds notifications are off | API + E2E |
 | AC-33 | Barcode scan | Given a barcode read by the camera or typed, written with spaces or dashes, as UPC or EAN, then its pressings show, with whether you own that pressing (and its grades) or have it on your wishlist, and Add to collection opens with that pressing chosen | API + E2E |
 | AC-34 | Barcode scan | Given a barcode no pressing has, then "No match for that barcode" offers text search; fewer than 8 or more than 14 digits is refused before any lookup | API + E2E |
-| AC-35 | Profile photo | Given a JPEG, PNG or WebP photo, when it is chosen, positioned in the circle and saved, then the kept square shows on You and in the header's You button, also after a reload; changing it shows the new one at once | API + Unit + E2E |
+| AC-35 | Profile photo | Given a JPEG, PNG or WebP photo, when it is chosen, positioned in the circle and saved, then the kept square shows on You and on the account button (header or sidebar), also after a reload; changing it shows the new one at once | API + Unit + E2E |
 | AC-36 | Profile photo | Given another file type, a file over 10 MB, an empty, broken, tiny (under 64 px) or over-50-megapixel picture, or crop numbers outside 0–1, then it is refused with the reason and any existing photo is unchanged | API + Unit + E2E |
 | AC-37 | Profile photo | Given a photo carrying EXIF location and camera details, when it is saved, then the stored photo has no EXIF, XMP or other metadata | API |
 | AC-38 | Profile photo | Given a saved photo, when "Remove photo" is chosen then the initials return; the photo is in "Download all my data", deleted with the account, and no one else (or signed out) can load it | API + Unit + E2E |

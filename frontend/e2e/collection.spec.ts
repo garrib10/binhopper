@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../test/fixtures';
+import { resize } from '../test/viewport';
 
 const account = { id: 1, username: 'collector-1', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'] };
 const album = { id: 1, title: 'Rumours', artist: { id: 1, name: 'Fleetwood Mac' }, year: 1977, cover_url: null, label: 'Warner Bros.',
@@ -115,7 +116,7 @@ test.describe('UI audit picks (#180)', () => {
       expect(add.y).toBeLessThan(title.y + title.height);           // same row as the title
       await expect(header).toBeHidden();
       await expect(banner).toBeVisible();
-      await page.setViewportSize({ width: 344, height: 800 });
+      await resize(page, { width: 344, height: 800 });
       expect((await page.getByRole('main').getByRole('link', { name: 'Add a record' }).boundingBox())!.y).toBeLessThan(title.y + title.height);
     } else {
       await expect(header).toBeVisible();
@@ -134,7 +135,7 @@ test.describe('UI audit picks (#180)', () => {
       return [...new Set(boxes.map((b) => b.top))].length;
     };
     expect(await rows()).toBe(1);
-    await page.setViewportSize({ width: 344, height: 800 });
+    await resize(page, { width: 344, height: 800 });
     expect(await rows()).toBe(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(344);
   });
@@ -149,4 +150,22 @@ test.describe('UI audit picks (#180)', () => {
     await expect(page.getByText(/^Added Rumours to your collection/)).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
+
+  for (const grade of ['graded', 'no condition yet']) {
+    test(`#238: "Just added" sits clear of the grade on the cover (${grade})`, async ({ page }) => {
+      await fakeApi(page);
+      await page.goto('/collection/add/1?from=collection&record=Rumours');
+      await page.getByRole('button', { name: /Original press/ }).click();
+      if (grade === 'graded') {
+        await page.getByRole('button', { name: /^NM/ }).first().click();
+        await page.getByRole('button', { name: /^VG\+/ }).last().click();
+      }
+      await page.getByRole('button', { name: 'Add to collection' }).click();
+      const added = page.locator('.collection-tile__new');
+      await expect(added).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const [a, g] = [(await added.boundingBox())!, (await page.locator('.collection-tile__grade').boundingBox())!];
+      expect(a.y >= g.y + g.height || a.x >= g.x + g.width + 4).toBe(true);
+    });
+  }
 });

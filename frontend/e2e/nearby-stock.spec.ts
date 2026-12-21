@@ -122,6 +122,23 @@ for (const theme of ['Light', 'Dark']) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
+  // The grey call-to-check card had muted text and a link under 4.5:1 in light mode (sign-off #243).
+  test(`AC-17 the call-to-check card passes axe, contrast included (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.route('**/api/albums/*/stock?*', (route) => route.fulfill({ json: {
+      album_id: 1, center_lat: 40.74, center_lng: -74, zip: '10011', radius_mi: 25, stores: STORES.slice(0, 2),
+      nearest_outside_mi: null,
+      other_shops: [{ store_id: 9, name: 'Side B Listening Room', area: 'Hoboken, NJ', distance_mi: 1.5,
+        phone: '(201) 555-0142', lat: 40.744, lng: -74.0324 }] } }));
+    await page.reload();
+    const others = page.getByRole('list', { name: 'Other record shops nearby' });
+    await expect(others.getByRole('heading', { level: 3 })).toHaveText(['Side B Listening Room']);
+    const results = await new AxeBuilder({ page }).include('.store-card--no-inventory').analyze();
+    expect(results.violations).toEqual([]);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
   test(`AC-17 shops without online inventory sit below the stock list (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.route('**/api/albums/*/stock?*', (route) => route.fulfill({ json: {

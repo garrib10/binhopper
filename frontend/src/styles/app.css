@@ -488,7 +488,7 @@ a {
 .nearby-layout { display: grid; gap: var(--space-5); min-width: 0; }
 .stock-map-panel { min-width: 0; }
 .stock-map { height: 230px; width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-sunken); z-index: 0; }
-.stock-map--unavailable { display: grid; place-items: center; padding: var(--space-5); color: var(--color-text-muted); text-align: center; }
+.stock-map--unavailable { display: grid; place-items: center; padding: var(--space-5); color: var(--color-text-subtle); text-align: center; }
 .map-caption, .osm-credit { font-size: var(--text-sm); color: var(--color-text-muted); }
 .shop-marker { display: grid; place-items: center; border-radius: var(--radius-pill); border: 2px solid var(--color-surface); background: var(--color-accent); color: var(--color-on-accent); font: 700 var(--text-sm) var(--font-body); }
 .stock-map .search-radius { stroke: var(--color-accent); fill: var(--color-accent); fill-opacity: .06; stroke-dasharray: 7 7; }
@@ -638,6 +638,9 @@ a {
 .other-shops { margin-top: var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); }
 .other-shops .section-title { margin: 0; }
 .store-card--no-inventory { background: var(--color-surface-sunken); }
+/* On the grey card, muted text and links need darker tokens to keep 4.5:1. */
+.store-card--no-inventory .store-card__meta { color: var(--color-text-subtle); }
+.store-card--no-inventory .store-card__report { color: var(--color-link-on-sunken); }
 
 /* Stock reports (#37): Report.dc.html. */
 .store-card__report { display: inline-flex; align-items: center; min-height: var(--touch-target); margin-top: var(--space-1); color: var(--color-link); font-size: var(--text-sm); font-weight: 700; }

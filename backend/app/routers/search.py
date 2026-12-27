@@ -1,13 +1,11 @@
 """Local catalog search/browse only: never calls Discogs from a request."""
 from datetime import datetime, timedelta
 from collections import Counter, defaultdict
-from heapq import nsmallest
-from itertools import islice
 from typing import Annotated, Literal
 from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import exists, func, or_, select, true
+from sqlalchemy import collate, exists, func, or_, select, true
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db import get_session
@@ -51,16 +49,28 @@ def listing_terms(lp, new, used, under_30, now):
     return terms
 
 
-def summary(session, album, center, radius, terms, now):
-    listings = session.scalars(select(StockListing).join(Pressing).join(Store).where(
-        Pressing.album_id == album.id, *terms).options(joinedload(StockListing.store))).all()
-    nearby, outside = [], []
-    for listing in listings:
-        distance = haversine_mi(center.lat, center.lng, listing.store.lat, listing.store.lng)
-        if within_radius(distance, radius):
-            nearby.append(listing)
-        else:
-            outside.append(distance)
+def stores_within(session, center, radius):
+    """Ids of the active stores inside the radius: a bounding box in SQL, then the exact distance."""
+    min_lat, max_lat, min_lng, max_lng = bounding_box(center.lat, center.lng, radius)
+    rows = session.execute(select(Store.id, Store.lat, Store.lng).where(
+        Store.active.is_(True), Store.lat.between(min_lat, max_lat), Store.lng.between(min_lng, max_lng))).all()
+    return [id for id, lat, lng in rows if within_radius(haversine_mi(center.lat, center.lng, lat, lng), radius)]
+
+
+def summaries(session, albums, center, radius, terms, now):
+    """One page of results with their stock lines. One stock query for the whole page (#260)."""
+    stock = defaultdict(list)
+    rows = session.execute(select(Pressing.album_id, StockListing.store_id, StockListing.price, Store.lat, Store.lng)
+                           .select_from(StockListing).join(Pressing).join(Store)
+                           .where(Pressing.album_id.in_([a.id for a in albums]), *terms)).all() if albums else []
+    for album_id, store_id, price, lat, lng in rows:
+        stock[album_id].append((store_id, price, haversine_mi(center.lat, center.lng, lat, lng)))
+    return [summary(album, stock[album.id], radius, now) for album in albums]
+
+
+def summary(album, stock, radius, now):
+    nearby = [(store_id, price) for store_id, price, distance in stock if within_radius(distance, radius)]
+    outside = [distance for _, _, distance in stock if not within_radius(distance, radius)]
     artist = album.artist
     pressings = [p for p in album.pressings if getattr(p, "api_fetched_at", None) is None
                  or now - p.api_fetched_at < timedelta(hours=6)]
@@ -69,8 +79,8 @@ def summary(session, album, center, radius, terms, now):
             "year": album.year, "format": next((p.format for p in pressings), "Vinyl"),
             "cover_url": fresh_image(album.cover_url, getattr(album, "cover_fetched_at", None), now),
             "label": next((p.label for p in pressings if p.label), None),
-            "store_count": len({s.store_id for s in nearby}),
-            "lowest_price": min((float(s.price) for s in nearby), default=None),
+            "store_count": len({store_id for store_id, _ in nearby}),
+            "lowest_price": min((float(price) for _, price in nearby), default=None),
             "nearest_outside_mi": round(min(outside), 1) if outside else None,
             "discogs_url": (f"https://www.discogs.com/master/{master_id}" if master_id and master_id > 0
                              else "https://www.discogs.com/search/?" + urlencode({"q": album.title}))}
@@ -109,7 +119,8 @@ def albums(session, now, center, radius, q=None, genre=None, decade=None, year=N
            lp=False, new=False, used=False, under_30=False, in_stock_nearby=False,
            sort="popular", limit=50, offset=0):
     terms = listing_terms(lp, new, used, under_30, now)
-    statement = select(Album).join(Artist).where(visible(Album, now), visible(Artist, now))
+    # Ids first, then the page's albums: sorting whole rows (tracklists and all) is what's slow (#260).
+    statement = select(Album.id).join(Artist).where(visible(Album, now), visible(Artist, now))
     if q:
         pattern = '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
         label_match = exists(select(Pressing.id).where(Pressing.album_id == Album.id,
@@ -128,35 +139,36 @@ def albums(session, now, center, radius, q=None, genre=None, decade=None, year=N
     if lp:
         statement = statement.where(exists(select(Pressing.id).where(Pressing.album_id == Album.id,
                                     visible(Pressing, now), Pressing.format.ilike('%LP%'))))
-    if new or used or under_30 or in_stock_nearby or sort == 'near':
-        stock = select(StockListing.id).join(Pressing).join(Store).where(Pressing.album_id == Album.id, *terms)
-        if in_stock_nearby or sort == 'near':
-            min_lat, max_lat, min_lng, max_lng = bounding_box(center.lat, center.lng, radius)
-            stock = stock.where(Store.lat.between(min_lat, max_lat), Store.lng.between(min_lng, max_lng))
-        statement = statement.where(exists(stock))
-    # Aggregate popularity is only an ordering signal; no private wishlist rows/counts leave the API.
-    popularity = select(func.count(WishlistItem.id)).where(WishlistItem.album_id == Album.id).scalar_subquery()
-    statement = statement.order_by(popularity.desc(), Album.title, Album.id).options(
-        joinedload(Album.artist), selectinload(Album.pressings))
-    # Fetch bounded batches; exact radius filtering precedes pagination.
-    def candidates():
-        cursor = 0
-        while True:
-            batch = session.scalars(statement.limit(100).offset(cursor)).all()
-            if not batch:
-                return
-            cursor += len(batch)
-            for album in batch:
-                item = summary(session, album, center, radius, terms, now)
-                if (in_stock_nearby or sort == 'near') and not item['store_count']:
-                    continue
-                yield item
+    if in_stock_nearby or sort == 'near':
+        # Nearby store counts for every album at once, so ranking and paging happen in the
+        # database instead of one album at a time (#260).
+        nearby = stores_within(session, center, radius)
+        if not nearby:
+            return []
+        stocked = (select(Pressing.album_id, func.count(func.distinct(StockListing.store_id)).label('stores'))
+                   .select_from(StockListing).join(Pressing).join(Store)
+                   .where(StockListing.store_id.in_(nearby), *terms).group_by(Pressing.album_id).subquery())
+        statement = statement.join(stocked, stocked.c.album_id == Album.id)
+    elif new or used or under_30:
+        statement = statement.where(exists(
+            select(StockListing.id).join(Pressing).join(Store).where(Pressing.album_id == Album.id, *terms)))
     if sort == 'near':
-        # Bounded heap ranks all matching nearby candidates, not just the first page.
-        return nsmallest(offset + limit, candidates(),
-                         key=lambda a: (-a['store_count'], a['title'], a['id']))[offset:]
-    return list(islice(candidates(), offset, offset + limit))
+        statement = statement.order_by(stocked.c.stores.desc(), by_code_point(session, Album.title), Album.id)
+    else:
+        # Aggregate popularity is only an ordering signal; no private wishlist rows/counts leave the API.
+        popularity = select(func.count(WishlistItem.id)).where(WishlistItem.album_id == Album.id).scalar_subquery()
+        statement = statement.order_by(popularity.desc(), Album.title, Album.id)
+    ids = session.scalars(statement.limit(limit).offset(offset)).all()
+    rows = session.scalars(select(Album).where(Album.id.in_(ids)).options(
+        joinedload(Album.artist), selectinload(Album.pressings))).all() if ids else []
+    page = sorted(rows, key=lambda album: ids.index(album.id))
+    return summaries(session, page, center, radius, terms, now)
 
+
+def by_code_point(session, column):
+    """Sort text the way Python does ("Zuma" before "abba"), whatever the column's collation.
+    SQLite already does; MySQL's default ignores case and accents."""
+    return collate(column, 'utf8mb4_0900_bin') if session.get_bind().dialect.name == 'mysql' else column
 
 
 MAX_BROWSE_GENRES = 10

@@ -164,6 +164,24 @@ Zero errors across 2,621 requests. Thresholds sit about 4–5× above the baseli
 slower CI runners; if a change legitimately needs more, record the new numbers here and raise
 the threshold in the same PR.
 
+### Search on a large catalog (#260)
+
+`backend/scripts/seed_large_catalog.py` fills a separate `…_bench` database with 50,000 made-up
+albums, 30 shops and 30,000 listings; `--time` times the broadest searches. Medians recorded
+2026-12-27 on a local Mac (MySQL 8.4 in Docker, 25 mi), before and after nearby store counts
+moved into one grouped query:
+
+| Search | Before | After |
+| --- | --- | --- |
+| Rock, in stock near me | 29,508 ms | 153 ms |
+| Rock, in stock near me, page 20 | 30,967 ms | 153 ms |
+| 1970s, in stock near me | 10,461 ms | 107 ms |
+| Rock, most popular | 1,563 ms | 108 ms |
+| Rock, most popular, in stock nearby | 425 ms | 158 ms |
+
+The aim is under about 500 ms. `test_search_api.py` (`test_260_…`) fails if the number of
+queries grows with the number of albums, so it can't quietly get slow again.
+
 ## Running tests locally
 
 Commands are in [README.md › Tests](../README.md#tests). In short: `pytest` in `backend/`,

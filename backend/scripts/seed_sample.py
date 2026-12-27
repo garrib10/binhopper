@@ -27,6 +27,9 @@ STORES = [
 # No Discogs seller account and no listings: shows under "Other record shops nearby" (#138).
 CALL_TO_CHECK = dict(name="Side B Listening Room", area="Hoboken, NJ", lat=40.7440, lng=-74.0324,
                      phone="(201) 555-0142", shop_key="sample-side-b-listening-room")
+# A made-up barcode (a valid UPC check digit), so a scan of "012345678905" finds the sample (#50).
+REISSUE = "180g reissue"
+REISSUE_BARCODE = dict(barcode="0 12345-67890 5", barcode_digits="012345678905")
 
 
 def add_call_to_check_shop(s: Session) -> bool:
@@ -38,10 +41,25 @@ def add_call_to_check_shop(s: Session) -> bool:
     return True
 
 
+def add_reissue_barcode(s: Session) -> bool:
+    """Added on its own so databases seeded before #50 get it too (#238)."""
+    reissue = s.scalar(
+        select(Pressing).join(Album, Album.id == Pressing.album_id).join(Artist, Artist.id == Album.artist_id)
+        .where(Artist.name == "Fleetwood Mac", Album.title == "Rumours", Pressing.variant_note == REISSUE,
+               Pressing.barcode.is_(None)).limit(1))
+    if reissue is None:
+        return False
+    for field, value in REISSUE_BARCODE.items():
+        setattr(reissue, field, value)
+    s.commit()
+    return True
+
+
 def load(s: Session) -> bool:
     now = utcnow()
     if s.scalar(select(Store.id).where(Store.name == STORES[0][0])) is not None:
-        return add_call_to_check_shop(s)
+        added = [add_call_to_check_shop(s), add_reissue_barcode(s)]
+        return any(added)
     for z, lat, lng in ZIPS:
         if s.get(ZipCode, z) is None:
             s.add(ZipCode(zip=z, lat=lat, lng=lng))
@@ -72,7 +90,7 @@ def load(s: Session) -> bool:
         ]
     )
     original = Pressing(album_id=album.id, label="Warner Bros.", variant_note="Original press")
-    reissue = Pressing(album_id=album.id, label="Warner Bros.", variant_note="180g reissue")
+    reissue = Pressing(album_id=album.id, label="Warner Bros.", variant_note=REISSUE, **REISSUE_BARCODE)
     s.add_all([original, reissue])
     s.flush()
 
@@ -82,14 +100,14 @@ def load(s: Session) -> bool:
     s.add_all(
         [
             StockListing(source="manual", store_id=stores[0].id, pressing_id=reissue.id, price=26, condition="New",
-                         quantity=2, last_synced_at=now - timedelta(hours=3)),
+                         quantity=2, last_synced_at=now - timedelta(hours=3), first_seen_at=now - timedelta(hours=3)),
             StockListing(source="manual", store_id=stores[1].id, pressing_id=original.id, price=18, condition="VG+",
                          quantity=1, last_synced_at=now - timedelta(hours=20),
-                         last_verified_at=now - timedelta(hours=2)),
+                         last_verified_at=now - timedelta(hours=2), first_seen_at=now - timedelta(days=2)),
             StockListing(source="manual", store_id=stores[2].id, pressing_id=reissue.id, price=28, condition="New",
-                         quantity=3, last_synced_at=now - timedelta(days=9)),
+                         quantity=3, last_synced_at=now - timedelta(days=9), first_seen_at=now - timedelta(days=30)),
             StockListing(source="manual", store_id=stores[3].id, pressing_id=original.id, price=22, condition="NM",
-                         quantity=1, last_synced_at=now - timedelta(days=1)),
+                         quantity=1, last_synced_at=now - timedelta(days=1), first_seen_at=now - timedelta(days=1)),
         ]
     )
     s.commit()

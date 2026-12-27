@@ -18,10 +18,11 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('link', { name: /Fleetwood Mac.*View artist/ })).toHaveAttribute('href', '/artists/1');
     await page.goto('/genres');
     await page.getByRole('button', { name: 'Rock', exact: true }).click();
+    await page.getByRole('link', { name: 'Year', exact: true }).click();
     await page.getByRole('button', { name: '1970s', exact: true }).click();
     await page.getByRole('button', { name: '1977', exact: true }).click();
     await page.screenshot({ path: test.info().outputPath(`genre-picker-${theme}.png`), fullPage: true });
-    await page.getByRole('link', { name: 'Show Rock from 1977', exact: true }).click();
+    await page.getByRole('link', { name: 'Show Rock · 1977', exact: true }).click();
     await expect(page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ })).toBeVisible();
     await page.getByRole('button', { name: 'In stock near me', exact: true }).click();
     await expect(page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ })).toBeVisible();
@@ -29,15 +30,15 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('Search rules 1 and 5: a style from the search box and the picker, on the real catalog', async ({ page }) => {
+test('Search rules 1 and 5: a style (typed into Add a genre) from the search box and the picker, on the real catalog', async ({ page }) => {
   await page.goto('/search');
   await page.getByLabel('Search records', { exact: true }).fill('soft rock');
   await page.getByRole('link', { name: 'Browse Soft Rock →' }).click();
   await expect(page.getByRole('heading', { name: 'Soft Rock', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ })).toBeVisible();
   await page.goto('/genres');
-  await page.getByRole('button', { name: 'Rock', exact: true }).click();
-  await page.getByRole('button', { name: 'Pop Rock', exact: true }).click();
+  await page.getByLabel('Add a genre or style').fill('pop r');           // suggestions from the real catalog (#179)
+  await page.getByRole('button', { name: 'Add Pop Rock', exact: true }).click();
   await page.getByRole('link', { name: 'Show Pop Rock', exact: true }).click();
   await expect(page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ })).toBeVisible();
 });

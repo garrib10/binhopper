@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../test/fixtures';
+import { resize } from '../test/viewport';
 
 const STORES = [
   { listing_id: 1, store_id: 1, store_name: 'Spin Cycle Records', area: 'Chelsea', distance_mi: 3.2,
@@ -121,6 +122,23 @@ for (const theme of ['Light', 'Dark']) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
+  // The grey call-to-check card had muted text and a link under 4.5:1 in light mode (sign-off #243).
+  test(`AC-17 the call-to-check card passes axe, contrast included (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.route('**/api/albums/*/stock?*', (route) => route.fulfill({ json: {
+      album_id: 1, center_lat: 40.74, center_lng: -74, zip: '10011', radius_mi: 25, stores: STORES.slice(0, 2),
+      nearest_outside_mi: null,
+      other_shops: [{ store_id: 9, name: 'Side B Listening Room', area: 'Hoboken, NJ', distance_mi: 1.5,
+        phone: '(201) 555-0142', lat: 40.744, lng: -74.0324 }] } }));
+    await page.reload();
+    const others = page.getByRole('list', { name: 'Other record shops nearby' });
+    await expect(others.getByRole('heading', { level: 3 })).toHaveText(['Side B Listening Room']);
+    const results = await new AxeBuilder({ page }).include('.store-card--no-inventory').analyze();
+    expect(results.violations).toEqual([]);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
   test(`AC-17 shops without online inventory sit below the stock list (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.route('**/api/albums/*/stock?*', (route) => route.fulfill({ json: {
@@ -146,7 +164,7 @@ for (const theme of ['light', 'dark'] as const) {
 // Phones from a 344 px fold cover to a 412 px Pixel: the ZIP box and the radius buttons share one row.
 for (const width of [344, 360, 375, 393, 412]) {
   test(`ZIP and radius sit on one row at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
+    await resize(page, { width, height: 800 });
     const zip = (await page.getByLabel('ZIP code').boundingBox())!;
     const radius = (await page.getByRole('group', { name: 'Search radius' }).boundingBox())!;
     expect(Math.abs((zip.y + zip.height / 2) - (radius.y + radius.height / 2))).toBeLessThan(12);

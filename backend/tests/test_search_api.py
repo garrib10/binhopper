@@ -100,3 +100,17 @@ def test_browse_by_style(client, session):  # Search rule 5
     load(session)
     add_genres(session, ('Loveless', 'Rock', ['Shoegaze']))
     assert [a['title'] for a in client.get('/api/browse?genre=Shoegaze').json()['albums']] == ['Loveless']
+
+
+def test_browse_several_genres_or_a_year_alone(client, session):  # Search rule 5 (#179)
+    load(session)
+    add_genres(session, ('Loveless', 'Rock', ['Shoegaze']))
+    both = client.get('/api/browse', params=[('genre', 'Shoegaze'), ('genre', 'Jazz')]).json()['albums']
+    assert [a['title'] for a in both] == ['Loveless']
+    rock_or_shoegaze = client.get('/api/browse', params=[('genre', 'Shoegaze'), ('genre', 'rock')]).json()['albums']
+    assert {a['title'] for a in rock_or_shoegaze} >= {'Rumours', 'Loveless'}
+    assert [a['title'] for a in client.get('/api/browse?decade=1970&year=1977').json()['albums']] == ['Rumours']
+    assert client.get('/api/browse').status_code == 422                       # nothing picked
+    assert client.get('/api/browse?genre=%20').status_code == 422             # blank only
+    assert client.get('/api/browse', params=[('genre', f'G{i}') for i in range(11)]).status_code == 422
+    assert client.get('/api/browse', params={'genre': 'x' * 61}).status_code == 422

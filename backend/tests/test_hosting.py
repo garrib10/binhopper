@@ -9,7 +9,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.config import Settings
 from app.db import connect_when_ready, connect_with_retry, wait_for_server_on_connect
-from app.models import Album, StockListing, Store, ZipCode
+from app.models import Album, Pressing, StockListing, Store, ZipCode
 from scripts.seed_sample import load
 
 
@@ -40,6 +40,21 @@ def test_sample_seed_repeat_with_existing_zip(session):
     assert before == [1, 5, 4, 1]  # 4 shops with stock + 1 call-to-check shop (#138)
     assert load(session) is False
     assert counts() == before
+
+
+def test_AC_33_sample_seed_adds_the_barcode_to_an_older_database(client, session):
+    # Staging was seeded before barcode scan (#50) and reseeds on every deploy (#238).
+    load(session)
+    reissue = session.scalar(select(Pressing).where(Pressing.barcode_digits == "012345678905"))
+    reissue.barcode = reissue.barcode_digits = None
+    session.commit()
+    assert client.get("/api/barcode/012345678905").json()["matches"] == []
+
+    assert load(session) is True
+    matches = client.get("/api/barcode/012345678905").json()["matches"]
+    assert [m["pressing"]["id"] for m in matches] == [reissue.id]
+    assert session.scalar(select(func.count()).select_from(Pressing)) == 2
+    assert load(session) is False
 
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -163,3 +178,12 @@ def test_mysql_engine_retries_a_refused_connection(capsys):
     with pytest.raises(OperationalError, match="2003"):
         engine.connect()
     assert "Database not ready" in capsys.readouterr().err  # the do_connect hook retried
+
+
+def test_app_address_is_the_only_origin_allowed_to_change_things(client, monkeypatch):
+    # #180 B1: the app shows a banner when it's open anywhere else.
+    from app.config import settings
+    from app.csrf import allowed_origins
+    monkeypatch.setattr(settings, "public_app_url", "https://binhopper.vercel.app/")
+    assert client.get("/api/app-address").json() == {"app_url": "https://binhopper.vercel.app"}
+    assert {b"https://binhopper.vercel.app"} <= allowed_origins()  # a set of exact origins, not a substring

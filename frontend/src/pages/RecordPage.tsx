@@ -4,6 +4,7 @@ import { Cover } from '../components/AlbumTile';
 import { GotItPrompt } from '../components/GotItPrompt';
 import { describeLoadError, LoadError, type LoadProblem } from '../components/LoadError';
 import { HeartButton } from '../components/HeartButton';
+import { HoldForm } from '../components/HoldForm';
 import { fetchListing, pendingHandoffs, recordHandoff, type HandoffListing } from '../handoff';
 import { usePageData } from '../pageData';
 import '../styles/handoff.css';
@@ -49,13 +50,13 @@ export function RecordPage() {
           <p>{record.condition}{pressing.note ? ` · ${pressing.note}` : ''} · {record.quantity} in stock</p></div>
         <span className="record-shop__price">{money.format(record.price)}</span>
       </div>
-      <p className="muted">Holds and orders happen with the shop for now: call to hold it, or buy from its listing.</p>
       <div className="record-shop__actions">
         <a className="button" href={`https://www.google.com/maps/dir/?api=1&destination=${store.lat},${store.lng}`} onClick={handedOff}>Directions</a>
         {phone && <a className="button" href={`tel:${phone}`} onClick={handedOff}>Call store</a>}
         {store.website && <a className="button" href={store.website} target="_blank" rel="noopener noreferrer" onClick={handedOff}>Shop website</a>}
         {record.discogs_url && <a className="button button--primary" href={record.discogs_url} target="_blank" rel="noopener noreferrer" onClick={handedOff}>Buy on Discogs</a>}
       </div>
+      <HoldForm listingId={record.listing_id} storeName={store.name} />
     </section>
     {asking && <GotItPrompt handoff={asking} onDone={() => setAsking(null)} />}
     <Link className="text-link" to={`/albums/${album.id}/stores`}>Compare other stores in range</Link>

@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../App';
+import { resultCount, suggest } from './SearchPage';
 
 const album = { id: 1, title: 'Rumours', artist: { id: 1, name: 'Fleetwood Mac' }, year: 1977,
   format: 'LP', cover_url: null, label: 'Warner Bros.', store_count: 3, lowest_price: 26, nearest_outside_mi: null,
@@ -41,22 +42,37 @@ it('preserves filters when query changes and serializes saved location', async (
   expect(request.searchParams.get('radius')).toBe('50');
 });
 
-it('allows genre, decade and optional year browsing', async () => {
+it('Search rule 5: Genre and Year work together; nothing loads until "Show"', async () => {
   const fetch = setup('/genres');
   fireEvent.click(screen.getByRole('button', { name: /^Rock$/ }));
+  await advance(0);
+  fireEvent.click(screen.getByRole('link', { name: 'Year' }));
   await advance(0);
   fireEvent.click(screen.getByRole('button', { name: '1970s' }));
   await advance(0);
   fireEvent.click(screen.getByRole('button', { name: '1977' }));
   await advance(0);
+  expect(screen.getByText(/With Rock\./)).toBeVisible();
   expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(['/api/genres']);  // no results until "Show"
-  fireEvent.click(screen.getByRole('link', { name: 'Show Rock from 1977' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Show Rock · 1977' }));
   await advance(0);
+  expect(screen.getByRole('heading', { level: 1, name: 'Rock · 1977' })).toBeVisible();
   const request = new URL(String(fetch.mock.calls.at(-1)![0]), 'http://test');
   expect(request.pathname).toBe('/api/browse');
-  expect(request.searchParams.get('genre')).toBe('Rock');
-  expect(request.searchParams.get('decade')).toBe('1970');
-  expect(request.searchParams.get('year')).toBe('1977');
+  expect([request.searchParams.getAll('genre'), request.searchParams.get('decade'), request.searchParams.get('year')]).toEqual([['Rock'], '1970', '1977']);
+  expect(screen.getByRole('link', { name: 'Genre' })).toHaveAttribute('aria-current', 'page');
+});
+
+it('Search rule 5: the Year tab works alone', async () => {
+  const fetch = setup('/years');
+  fireEvent.click(screen.getByRole('button', { name: '1980s' }));
+  await advance(0);
+  fireEvent.click(screen.getByRole('link', { name: 'Show 1980s' }));
+  await advance(0);
+  const request = new URL(String(fetch.mock.calls.at(-1)![0]), 'http://test');
+  expect([request.pathname, request.searchParams.has('genre'), request.searchParams.get('decade')]).toEqual(['/api/browse', false, '1980']);
+  expect(screen.getByRole('link', { name: 'Year' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('link', { name: 'Add a genre' })).toHaveAttribute('href', '/genres?decade=1980');
 });
 
 it('shows the notice the Discogs API terms require on every screen', () => {
@@ -81,25 +97,43 @@ function setupWith(path: string, routes: Record<string, unknown>) {
   return fetch;
 }
 
-it('Search rule 5: lists every catalog genre, then its styles, and browses a style', async () => {
+it('Search rule 5: lists every catalog genre, suggests styles as you type, and browses several at once', async () => {
   const fetch = setupWith('/genres', { '/api/genres': catalog });
   await advance(0);
   expect(screen.getByRole('button', { name: 'Brass & Military' })).toBeVisible();  // beyond the starter list
   expect(screen.getByRole('button', { name: 'Jazz' })).toBeVisible();  // the starter list stays, even with a small catalog
   expect(screen.getAllByRole('button').filter((b) => b.closest('.genre-picker')).map((b) => b.textContent).slice(0, 3))
     .toEqual(['Rock', 'Brass & Military', 'Jazz']);  // catalog genres first
-  fireEvent.click(screen.getByRole('button', { name: 'Rock' }));
+  fireEvent.change(screen.getByLabelText('Add a genre or style'), { target: { value: 'gaze' } });
+  expect(screen.getByText('1 suggestion')).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole('list', { name: 'Suggestions' })).getByRole('button', { name: 'Add Shoegaze' }));
   await advance(0);
-  expect(screen.getByRole('heading', { name: '2 · Style (optional)' })).toBeVisible();
-  expect(screen.getByRole('heading', { name: '3 · Decade' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Shoegaze' }));
+  expect(screen.getByRole('button', { name: 'Remove Shoegaze' })).toBeVisible();
+  expect(screen.getByLabelText('Add a genre or style')).toHaveValue('');
+  fireEvent.change(screen.getByLabelText('Add a genre or style'), { target: { value: 'jaz' } });
+  fireEvent.keyDown(screen.getByLabelText('Add a genre or style'), { key: 'Enter' });  // Enter adds the first suggestion
   await advance(0);
-  fireEvent.click(screen.getByRole('link', { name: 'Show Shoegaze' }));
+  expect(screen.getByRole('button', { name: 'Jazz' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('link', { name: 'Show Shoegaze + Jazz' }));
   await advance(0);
-  expect(screen.getByRole('heading', { name: 'Shoegaze' })).toBeVisible();
+  expect(screen.getByRole('heading', { level: 1, name: 'Shoegaze + Jazz' })).toBeVisible();
   const request = new URL(String(fetch.mock.calls.at(-1)![0]), 'http://test');
-  expect([request.pathname, request.searchParams.get('genre'), request.searchParams.has('style')]).toEqual(['/api/browse', 'Shoegaze', false]);
-  expect(screen.getByRole('link', { name: 'Change genre or year' })).toHaveAttribute('href', '/genres?genre=Rock&style=Shoegaze');
+  expect([request.pathname, request.searchParams.getAll('genre')]).toEqual(['/api/browse', ['Shoegaze', 'Jazz']]);
+  expect(screen.getByRole('link', { name: 'Change genres' })).toHaveAttribute('href', '/genres?genre=Shoegaze&genre=Jazz');
+});
+
+it('suggests nothing already picked, and starts-with matches first', () => {
+  const genres = [{ name: 'Rock', albums: 1, styles: ['Punk', 'Post-Punk', 'Pop Punk'] }];
+  expect(suggest('punk', genres, [])).toEqual(['Punk', 'Post-Punk', 'Pop Punk']);
+  expect(suggest('punk', genres, ['punk'])).toEqual(['Post-Punk', 'Pop Punk']);
+  expect(suggest('  ', genres, [])).toEqual([]);
+});
+
+it('old genre links still land on their results', async () => {
+  const fetch = setup('/genres/Shoegaze/years?genre=Rock&style=Shoegaze&decade=1990');
+  await advance(0);
+  const request = new URL(String(fetch.mock.calls.at(-1)![0]), 'http://test');
+  expect([request.pathname, request.searchParams.getAll('genre'), request.searchParams.get('decade')]).toEqual(['/api/browse', ['Shoegaze'], '1990']);
 });
 
 it('keeps the starter genres when the catalog list cannot load', async () => {
@@ -113,7 +147,7 @@ it('keeps the starter genres when the catalog list cannot load', async () => {
 it('Search rule 1: a search naming a genre or style offers to browse it', async () => {
   setupWith('/search?q=shoegaze', { '/api/search': { albums: [], artists: [], genres: [{ name: 'Shoegaze', genre: 'Rock' }] } });
   await advance(300);
-  expect(screen.getByRole('link', { name: 'Browse Shoegaze →' })).toHaveAttribute('href', '/genres/Shoegaze/years?genre=Rock&style=Shoegaze');
+  expect(screen.getByRole('link', { name: 'Browse Shoegaze →' })).toHaveAttribute('href', '/browse?genre=Shoegaze');
   expect(screen.queryByText('No records found')).toBeNull();
 });
 
@@ -121,4 +155,12 @@ it('keeps Appearance out of the header: it lives in You › Settings only', () =
   setup();
   expect(screen.getByRole('banner')).not.toHaveTextContent('Match system');
   expect(screen.queryByRole('group', { name: 'Appearance' })).toBeNull();
+});
+
+describe('Result count (#180)', () => {
+  it('says "1 result" and "2 results"', () => {
+    expect(resultCount(1)).toBe('1 result');
+    expect(resultCount(0)).toBe('0 results');
+    expect(resultCount(2)).toBe('2 results');
+  });
 });

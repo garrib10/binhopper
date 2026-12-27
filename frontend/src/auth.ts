@@ -7,6 +7,8 @@ export interface Account {
   email: string;
   email_verified: boolean;
   sign_in_methods: ('password' | 'google')[];
+  /** The profile photo's version (#145), or null. */
+  photo: number | null;
 }
 
 /** Sent on every request that changes something; the API rejects those without it (#38). */

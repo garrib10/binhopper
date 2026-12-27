@@ -14,13 +14,49 @@ const store = (id: number, name: string, freshness: string, price: number, miles
 const copy = { id: 5, album: { id: 1, title: 'Rumours', year: 1977, cover_url: null, artist }, copy_number: 1,
   pressing: { id: 12, note: '180g reissue', label: 'Warner Bros.', format: 'LP' }, media_grade: 'NM', sleeve_grade: 'VG+',
   price_paid: 26, bought_at: 'Spin Cycle Records', notes: null, added_at: '2026-10-22T12:00:00' };
-export const settings = { username: 'crate_digger', email: 'collector@example.com', sign_in_methods: ['password'], home_zip: '10011',
+export const settings = { username: 'crate_digger', email: 'collector@example.com', photo: null, sign_in_methods: ['password'], home_zip: '10011',
   default_radius_mi: 25, theme: 'system', use_current_location: false, privacy_profile: 'private', privacy_collection: 'private',
   privacy_wishlist: 'private', favorite_genres: ['Rock'], genres: ['Rock', 'Jazz', 'Soul & Funk', 'Hip-Hop', 'Electronic', 'Folk',
-    'Country', 'Reggae', 'Classical', 'Metal', 'Latin', 'Blues'] };
+    'Country', 'Reggae', 'Classical', 'Metal', 'Latin', 'Blues'],
+  notify_frequency: 'instant', notify_stock: true, notify_price: true, notify_stores: true, notify_holds: true };
+const inbox = { unread: 2, items: [
+  { id: 1, kind: 'stock', title: 'Rumours is in stock nearby', body: 'Spin Cycle Records · 3.2 mi · $26 · New', link: '/albums/1/stores', created_at: '2026-10-22T11:48:00', read: false },
+  { id: 2, kind: 'price', title: 'Price drop on Rumours', body: 'Second Pressing dropped it to $18, under your $20 alert', link: '/albums/1/stores', created_at: '2026-10-22T11:00:00', read: false },
+  { id: 3, kind: 'store', title: 'Spin Cycle Records: 3 new arrivals', body: '1 on your wishlist', link: '/stores/1', created_at: '2026-10-21T12:00:00', read: true }] };
+
+const iso = (ms: number) => new Date(ms).toISOString().slice(0, 19);
+export const hold = (id: number, state: string, hoursLeft: number, extra: Record<string, unknown> = {}) => ({
+  id, state, album: { id: 1, title: 'Rumours', artist: 'Fleetwood Mac', cover_url: null }, pressing_note: '180g reissue',
+  store: { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', phone: '+1 212 555 0101', lat: 40.75, lng: -74 },
+  price: 26, condition: 'New', held_until: iso(Date.now() + hoursLeft * 3_600_000), created_at: iso(Date.now() - 86_400_000),
+  closed_at: null, listing_id: 1, still_listed: true, price_now: 26, wishlist_item_id: 7, copy_id: null, ...extra });
+const holds = { waiting: [hold(1, 'held', 28)], past: [
+  hold(2, 'expired', -30, { album: { id: 2, title: 'Tusk', artist: 'Fleetwood Mac', cover_url: null } }),
+  hold(3, 'picked_up', -200, { closed_at: '2026-10-10T15:00:00', copy_id: 5 })] };
+
+const arrival = (id: number, title: string, days: number, onWishlist = false) => ({ listing_id: id, album_id: 1, title, artist: 'Fleetwood Mac',
+  cover_url: null, pressing_note: '180g reissue', condition: 'New', price: 26,
+  first_seen_at: new Date(Date.UTC(2026, 9, 22 - days, 12)).toISOString().slice(0, 19), on_wishlist: onWishlist });
+const storeProfile = { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', address: '12 W 18th St, New York, NY', phone: '+1 212 555 0101',
+  website: 'https://spincycle.example', lat: 40.75, lng: -74, distance_mi: 3.2,
+  hours_week: [[['11:00', '20:00']], [['11:00', '20:00']], [['11:00', '20:00']], [['11:00', '20:00']], [['11:00', '21:00']], [['10:00', '21:00']], [['12:00', '18:00']]],
+  hours_text: 'Mo-Th 11:00-20:00; Fr 11:00-21:00; Sa 10:00-21:00; Su 12:00-18:00', stock_source: 'discogs', in_stock: 42,
+  top_genres: ['Rock', 'Jazz', 'Soul'], new_arrivals: [arrival(1, 'Rumours', 1, true), arrival(2, 'Tusk', 3), arrival(3, 'Mirage', 9)],
+  wishlist_matches: [arrival(1, 'Rumours', 1, true)], following: false };
 
 const ROUTES: [RegExp, unknown][] = [
-  [/\/api\/auth\/me$/, { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'] }],
+  [/\/api\/stores\/\d+(\?|$)/, storeProfile],
+  [/\/api\/barcode\/0{6,}/, { code: '000000000000', matches: [] }],
+  [/\/api\/barcode\/\d+$/, { code: '012345678905', matches: [{ album: { id: 1, title: 'Rumours', year: 1977, artist: 'Fleetwood Mac', cover_url: null },
+    pressing: { id: 12, note: '180g reissue', label: 'Warner Bros.', format: 'LP', catalog_no: null },
+    owned: [{ id: 5, media_grade: 'NM', sleeve_grade: 'VG+' }], on_wishlist: true }] }],
+  [/\/api\/me\/holds\/count$/, { waiting: 1 }],
+  [/\/api\/me\/holds\/2$/, holds.past[0]],
+  [/\/api\/me\/holds\/\d+$/, holds.waiting[0]],
+  [/\/api\/me\/holds$/, holds],
+  [/\/api\/me\/notifications\/unread$/, { unread: 2 }],
+  [/\/api\/me\/notifications$/, inbox],
+  [/\/api\/auth\/me$/, { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'], photo: null }],
   [/\/api\/auth\/providers$/, { google: true }],
   [/\/api\/me\/wishlist\/albums$/, { album_ids: [1] }],
   [/\/api\/me\/wishlist\?/, { items: [{ id: 7, album: copy.album, pressing_id: null, pressing_note: null, max_price: 35, min_condition: null,

@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 
 from app.db import SessionLocal
 from app.models import Album, AlbumGenre, Artist, Pressing
+from app.scan import barcode_digits
 
 
 def records(path: Path, tag: str):
@@ -108,7 +109,8 @@ def release(s, node, *, from_api=False):
     upsert(s, Pressing, "discogs_release_id", int(node.get("id")), album_id=a.id,
            label=label.get("name", "")[:255] if label is not None else None,
            catalog_no=label.get("catno", "")[:100] if label is not None else None,
-           barcode=barcode[:32] if barcode else None, format="LP" if "LP" in descriptions else "Vinyl",
+           barcode=barcode[:32] if barcode else None, barcode_digits=barcode_digits(barcode),
+           format="LP" if "LP" in descriptions else "Vinyl",
            variant_note=details[:255] or None, exclusive_kind=exclusive,
            exclusive_to=details[:120] if exclusive else None, api_fetched_at=None)
     return True

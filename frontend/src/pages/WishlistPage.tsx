@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '../api';
 import { useAuth } from '../AuthContext';
 import { Cover } from '../components/AlbumTile';
@@ -27,12 +27,14 @@ export function WishlistPage() {
   // Hand-offs still waiting for "Got it?" (up to 7 days; SPEC › Locate, hold, buy rule 3).
   const [handoffs, setHandoffs] = useState(pendingHandoffs);
   const count = state.kind === 'loaded' ? state.data.length : null;
+  const saved = (useLocation().state as { alert?: string } | null)?.alert;  // back from Alert me
   return <main id="content" className="page wishlist-page">
     <header className="wishlist-header">
       <h1 className="display">Wishlist</h1>
       {count !== null && <span className="muted">{count} {count === 1 ? 'record' : 'records'}</span>}
     </header>
     <p className="muted">Stock within {location.radius} mi of {location.zip} · <Link to="/albums/1/stores">Change location</Link></p>
+    {saved && <p className="notice notice--ok" role="status">{saved}.</p>}
     {handoffs.length > 0 && <div className="wishlist-got-it">{handoffs.map((h) =>
       <GotItPrompt key={h.listingId} handoff={h} onAdded={reload} onDone={() => setHandoffs(pendingHandoffs())} />)}</div>}
     {state.kind === 'loading' && <ListPlaceholder label="Loading your wishlist…" layout="cards" />}
@@ -100,6 +102,9 @@ function WishlistCard({ item, radius, onRemoved, onSaved }: {
     <div className="wishlist-card__actions">
       <button type="button" className="text-button" aria-expanded={editing} onClick={() => setEditing(!editing)}>
         {editing ? 'Close' : 'Change what you want'}</button>
+      {/* Alerts rule 1: in-app alerts for this record. */}
+      <Link className="text-button" to={`/wishlist/${item.id}/alert`} aria-label={`${item.alert_on ? 'Alert on' : 'Alert me'}: ${album.title}`}>
+        {item.alert_on ? `Alert on · ${item.alert_radius_mi ? `${item.alert_radius_mi} mi` : 'any distance'}` : 'Alert me'}</Link>
       <button type="button" className="text-button" onClick={remove} aria-label={`Remove ${album.title} from wishlist`}>Remove</button>
     </div>
     {editing && <TargetForm item={item} onSaved={(target) => { setEditing(false); onSaved(target); }} />}

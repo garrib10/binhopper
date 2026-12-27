@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { SearchPage } from './pages/SearchPage';
 import { ArtistPage } from './pages/ArtistPage';
 import { AlbumPage } from './pages/AlbumPage';
@@ -28,7 +28,17 @@ import { ReportPage } from './pages/ReportPage';
 import { SightingPage } from './pages/SightingPage';
 import { WishlistProvider } from './WishlistContext';
 import { fetchSettings } from './account';
-import { loadsOnIntent, prefetch } from './pageData';
+import { prefetch } from './pageData';
+import { StorePage } from './pages/StorePage';
+import { InboxLink } from './components/InboxLink';
+import { AlertPage } from './pages/AlertPage';
+import { HoldPage } from './pages/HoldPage';
+import { HoldsPage } from './pages/HoldsPage';
+import { InboxPage } from './pages/InboxPage';
+import { ScanPage } from './pages/ScanPage';
+import { AddressBanner } from './components/AddressBanner';
+import { ProfileLink } from './components/Account';
+import { BrandMark, MainNav, Sidebar, useSidebar } from './components/MainNav';
 
 export function App() { return <BrowserRouter><AuthProvider><WishlistProvider><AppShell /></WishlistProvider></AuthProvider></BrowserRouter>; }
 
@@ -37,7 +47,7 @@ export function Placeholder({ title }: { title: string }) {
     <p className="muted">This part of Binhopper is coming soon.</p>
     <nav aria-label="Explore Binhopper" className="explore-links">
       <Link to="/search">Search records</Link><Link to="/genres">Browse genres</Link>
-      <Link to="/genres/Rock/years">Browse years</Link><Link to="/albums/1">Sample album</Link><Link to="/artists/1">Sample artist</Link>
+      <Link to="/years">Browse years</Link><Link to="/albums/1">Sample album</Link><Link to="/artists/1">Sample artist</Link>
       <Link to="/albums/1/stores">Find nearby stock</Link><Link to="/import">Import from Discogs</Link>
       <Link to="/collection/1">Your copy</Link><Link to="/records/1">Locate, hold or buy</Link>
       <Link to="/onboarding">Get started</Link><Link to="/stock/1/report">Report stock</Link>
@@ -56,23 +66,6 @@ function NearbyRoute() {
 function NotFound() {
   return <main id="content" className="page shell-page"><h1 className="display">Page not found</h1>
     <p>That record may have skipped. <Link to="/search">Back to search</Link>.</p></main>;
-}
-
-/** Signed out: "Sign in". Signed in: the "You" button (account and settings). */
-function ProfileLink() {
-  const { state } = useAuth();
-  // Signed in: have the You page's settings ready (one small read), so it opens without a jump.
-  const signedInId = state.status === 'signed-in' ? state.account.id : null;
-  useEffect(() => { if (signedInId !== null) void prefetch('settings', () => fetchSettings()); }, [signedInId]);
-  const location = useLocation();
-  if (state.status === 'loading') return <span className="profile-link profile-link--pending" aria-hidden="true" />;
-  if (state.status === 'signed-out') {
-    const here = location.pathname + location.search;
-    const authScreen = /^\/(sign-in|create-account|check-email|verify|forgot-password|reset-password)/.test(location.pathname);
-    return <Link className="profile-link profile-link--text"
-      to={authScreen ? '/sign-in' : `/sign-in?return_to=${encodeURIComponent(here)}`}>Sign in</Link>;
-  }
-  return <NavLink className="profile-link" to="/you" aria-label="You: account and settings" {...youPage}>You</NavLink>;
 }
 
 const signedIn = (element: ReactElement) => <RequireAuth>{element}</RequireAuth>;
@@ -96,35 +89,46 @@ function SearchEntry() {
       }} /><button type="submit" aria-label="Search">↗</button></form>;
 }
 
-const youPage = loadsOnIntent('settings', () => fetchSettings());
-
 export function AppShell() {
   const [theme, setTheme] = useState<ThemePreference>(loadThemePreference);
-  // Browse by genre and year is part of search, so "Search" stays highlighted there too.
-  const searching = /^\/(search|genres)(\/|$)/.test(useLocation().pathname);
+  const [layout, setSidebarExpanded] = useSidebar();
+  const phone = layout === 'bottom-bar';
+  const { state } = useAuth();
+  // Signed in: have the You page's settings ready (one small read), so it opens without a jump.
+  const signedInId = state.status === 'signed-in' ? state.account.id : null;
+  useEffect(() => { if (signedInId !== null) void prefetch('settings', () => fetchSettings()); }, [signedInId]);
   useEffect(() => { applyTheme(theme); saveThemePreference(theme); }, [theme]);
+  // Beside the sidebar, the header keeps search and the inbox; BINHOPPER and the account are in the sidebar (#239).
+  const header = <header key="header" className="app-header"><AddressBanner /><div className="shell-header">
+    {phone && <Link className="app-header__brand" to="/search"><BrandMark />Binhopper</Link>}
+    <SearchEntry />
+    <InboxLink />
+    {phone && <ProfileLink />}
+  </div></header>;
   return <ThemeContext.Provider value={{ theme, setTheme }}>
     <a className="skip-link" href="#content">Skip to content</a>
-    <header className="app-header"><div className="shell-header">
-      <Link className="app-header__brand" to="/search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></svg>Binhopper</Link>
-      <SearchEntry />
-      <nav aria-label="Main" className="main-nav">
-        <Link to="/search" aria-current={searching ? 'page' : undefined}>Search</Link><NavLink to="/wishlist">Wishlist</NavLink>
-        <NavLink to="/albums/1/stores">Nearby</NavLink><NavLink to="/collection" end>Collection</NavLink>
-      </nav>
-      <ProfileLink />
-    </div></header>
+    <div className={`shell-layout shell-layout--${layout}`}>
+    {phone ? [header, <MainNav key="nav" />] : [<Sidebar key="sidebar" layout={layout} onToggle={setSidebarExpanded} />, header]}
+    <div className="shell-main">
     <Routes>
       <Route path="/" element={<Navigate to="/search" replace />} />
       <Route path="/search" element={<SearchPage />} />
       <Route path="/genres" element={<SearchPage />} />
       <Route path="/genres/:genre/years" element={<SearchPage />} />
+      <Route path="/years" element={<SearchPage />} />
+      <Route path="/browse" element={<SearchPage />} />
       <Route path="/artists/:id" element={<ArtistPage />} />
       <Route path="/albums/:id" element={<AlbumPage />} />
       <Route path="/albums/:id/stores" element={<NearbyRoute />} />
       <Route path="/records/:id" element={<RecordPage />} />
       <Route path="/wishlist" element={signedIn(<WishlistPage />)} />
+      <Route path="/wishlist/:itemId/alert" element={signedIn(<AlertPage />)} />
+      <Route path="/inbox" element={signedIn(<InboxPage />)} />
+      <Route path="/scan" element={<ScanPage />} />
+      <Route path="/holds" element={signedIn(<HoldsPage />)} />
+      <Route path="/holds/:id" element={signedIn(<HoldPage />)} />
       <Route path="/collection" element={signedIn(<CollectionPage />)} />
+      <Route path="/collection/add" element={signedIn(<AddCopyPage />)} />
       <Route path="/collection/add/:albumId" element={signedIn(<AddCopyPage />)} />
       <Route path="/collection/:id" element={signedIn(<OwnedPage />)} />
       <Route path="/import" element={signedIn(<ImportPage />)} />
@@ -140,6 +144,7 @@ export function AppShell() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/onboarding" element={signedIn(<OnboardingPage />)} />
       <Route path="/stock/:id/report" element={signedIn(<ReportPage />)} />
+      <Route path="/stores/:id" element={<StorePage />} />
       <Route path="/stores/:id/report" element={signedIn(<SightingPage />)} />
       <Route path="*" element={<NotFound />} />
     </Routes>
@@ -149,5 +154,6 @@ export function AppShell() {
       <p>This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</p>
       <nav aria-label="Legal" className="app-legal-links"><Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms of Use</Link></nav>
     </footer>
+    </div></div>
   </ThemeContext.Provider>;
 }

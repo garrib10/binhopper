@@ -8,6 +8,7 @@ import { useAuth } from '../AuthContext';
 import { fetchOwned } from '../collection';
 import { loadLocation } from '../location';
 import { share } from '../pageData';
+import { AddedNotice, useJustAdded } from '../components/AddedNotice';
 
 export function AlbumPage() {
   const { id } = useParams();
@@ -65,7 +66,10 @@ function CollectionLink({ albumId }: { albumId: number }) {
       .then((r) => setOwned(Object.values(r.copies).reduce((a, b) => a + b, 0))).catch(() => {});
     return () => controller.abort();
   }, [albumId, signedIn]);
+  // Coming back from Add to collection (Collection rule 1): confirm it, with a way to the copy.
+  const justAdded = useJustAdded();
   return <>
+    {justAdded && <AddedNotice added={justAdded} />}
     {owned > 0 && <p className="tag tag--ok">In your collection · {owned} {owned === 1 ? 'copy' : 'copies'}</p>}
     <Link className="button button--secondary button--block" to={`/collection/add/${albumId}`}>Add to collection</Link>
   </>;

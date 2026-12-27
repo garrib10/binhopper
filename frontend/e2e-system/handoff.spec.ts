@@ -9,6 +9,7 @@ test('AC-10 a hand-off then "Got it?" moves the album from wishlist to collectio
 
   await page.goto('/albums/1/stores');
   await page.getByRole('link', { name: 'Hold or buy: Spin Cycle Records' }).click();
+  await expect(page).toHaveURL(/\/records\/\d+$/);  // the shop's name is a heading on Nearby stock too
   await expect(page.getByRole('heading', { name: 'Spin Cycle Records' })).toBeVisible();
   await page.getByRole('link', { name: 'Directions' }).click({ modifiers: ['Meta'] });  // opens maps elsewhere; we stay
   await page.goto('/wishlist');

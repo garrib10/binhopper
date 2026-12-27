@@ -1,5 +1,6 @@
 """You: settings, privacy, your data and account deletion (SPEC.md › Account settings; #42)."""
 
+import base64
 import csv
 import io
 import json
@@ -14,8 +15,8 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.db import delete_where, get_session
 from app.models import (
-    Album, AuthToken, CollectionItem, DiscogsAccount, ImportJob, Pressing, StockReport, User, UserSession, UserSettings,
-    WishlistItem, ZipCode,
+    Album, AuthToken, CollectionItem, DiscogsAccount, ImportJob, Pressing, AlertListing, Hold, Notification, ProfilePhoto, StockReport, StoreFollow, User, UserSession,
+    UserSettings, WishlistItem, ZipCode,
 )
 from app.routers.discogs_import import forget_discogs
 from app.routers.stock import get_now
@@ -47,6 +48,11 @@ class SettingsChange(BaseModel):
     privacy_collection: Visibility | None = None
     privacy_wishlist: Visibility | None = None
     favorite_genres: list[str] | None = None
+    notify_frequency: Literal["instant", "digest", "weekly"] | None = None
+    notify_stock: bool | None = None
+    notify_price: bool | None = None
+    notify_stores: bool | None = None
+    notify_holds: bool | None = None
 
     @field_validator("username")
     @classmethod
@@ -78,7 +84,7 @@ def user_settings(db: Session, user: User) -> UserSettings:
 
 def view(user: User, prefs: UserSettings) -> dict:
     return {
-        "username": user.username, "email": user.email,
+        "username": user.username, "email": user.email, "photo": user.photo_version,
         "sign_in_methods": [m for m, has in (("password", user.password_hash),
                                              ("google", user.google_sub)) if has],
         "home_zip": user.home_zip, "default_radius_mi": user.default_radius_mi, "theme": user.theme,
@@ -87,6 +93,9 @@ def view(user: User, prefs: UserSettings) -> dict:
         "privacy_wishlist": prefs.privacy_wishlist,
         "favorite_genres": prefs.favorite_genres or [],
         "genres": GENRES,
+        "notify_frequency": prefs.notify_frequency or "instant",
+        "notify_stock": prefs.notify_stock is not False, "notify_price": prefs.notify_price is not False,
+        "notify_stores": prefs.notify_stores is not False, "notify_holds": prefs.notify_holds is not False,
     }
 
 
@@ -107,7 +116,8 @@ def change_settings(body: SettingsChange, user: Me, db: DB):
     if changes.get("home_zip") and db.get(ZipCode, changes["home_zip"]) is None:
         raise HTTPException(422, "We don't have that ZIP yet. Check it or try a nearby one.")
     for field, value in changes.items():
-        if value is None and field in {"username", "default_radius_mi", "theme"}:
+        if value is None and field in {"username", "default_radius_mi", "theme", "notify_frequency",
+                                          "notify_stock", "notify_price", "notify_stores", "notify_holds"}:
             continue  # required on the account; ignore an explicit null
         setattr(user if hasattr(User, field) else prefs, field, value)
     db.commit()
@@ -148,6 +158,13 @@ def download_data(user: Me, db: DB, now: Now):
     sessions = db.scalars(select(UserSession).where(UserSession.user_id == user.id)).all()
     discogs = db.get(DiscogsAccount, user.id)
     imports = db.scalars(select(ImportJob).where(ImportJob.user_id == user.id)).all()
+    notifications = db.scalars(select(Notification).where(Notification.user_id == user.id)
+                               .order_by(Notification.created_at)).all()
+    follows = db.scalars(select(StoreFollow).where(StoreFollow.user_id == user.id)
+                         .options(joinedload(StoreFollow.store))).all()
+    photo = db.get(ProfilePhoto, user.id)
+    holds = db.scalars(select(Hold).where(Hold.user_id == user.id).order_by(Hold.created_at)
+                       .options(joinedload(Hold.store), joinedload(Hold.pressing))).all()
 
     def when(value):
         return value.isoformat() if value else None
@@ -157,17 +174,27 @@ def download_data(user: Me, db: DB, now: Now):
         "account": {"username": user.username, "email": user.email, "created_at": when(user.created_at),
                     "email_verified_at": when(user.email_verified_at),
                     "sign_in_methods": view(user, prefs)["sign_in_methods"]},
+        # The photo exactly as stored: a cropped WebP with no metadata (#145).
+        "profile_photo": {"content_type": photo.content_type, "updated_at": when(photo.updated_at),
+                          "base64": base64.b64encode(photo.image).decode()} if photo else None,
         "settings": {k: v for k, v in view(user, prefs).items()
                      if k not in {"username", "email", "sign_in_methods", "genres"}},
         "wishlist": [{"album": w.album.title, "artist": w.album.artist.name, "pressing_id": w.pressing_id,
                       "max_price": float(w.max_price) if w.max_price is not None else None,
-                      "min_condition": w.min_condition, "added": when(w.created_at)} for w in wishlist],
+                      "min_condition": w.min_condition, "added": when(w.created_at),
+                      "alert": {"on": bool(w.alert_on), "radius_mi": w.alert_radius_mi}} for w in wishlist],
+        "holds": [{"album": h.pressing.album.title, "shop": h.store.name, "price": float(h.price),
+                   "condition": h.condition, "status": h.status, "held_until": when(h.held_until),
+                   "created_at": when(h.created_at), "closed_at": when(h.closed_at)} for h in holds],
+        "notifications": [{"title": n.title, "body": n.body, "created_at": when(n.created_at),
+                           "read_at": when(n.read_at)} for n in notifications],
         "collection": [{"album": i.pressing.album.title, "artist": i.pressing.album.artist.name,
                         "pressing": i.pressing.variant_note or i.pressing.label or i.pressing.format,
                         "media_grade": i.media_grade, "sleeve_grade": i.sleeve_grade,
                         "price_paid": float(i.price_paid) if i.price_paid is not None else None,
                         "bought_at": i.bought_at, "notes": i.notes, "added": when(i.added_at)}
                        for i in collection_rows(db, user)],
+        "following": [{"shop": f.store.name, "area": f.store.area, "since": when(f.created_at)} for f in follows],
         "stock_reports": [{"listing_id": r.listing_id, "result": r.result,
                            "reported_price": float(r.reported_price) if r.reported_price is not None else None,
                            "created_at": when(r.created_at)} for r in reports],
@@ -188,8 +215,10 @@ def delete_account(user: Me, request: Request, db: DB):
     """Delete the account and its data (AC-15). Stock reports stay, anonymized, for listing
     accuracy (SPEC › Privacy › Account deletion)."""
     db.execute(update(StockReport).where(StockReport.user_id == user.id).values(user_id=None))
-    for model in (WishlistItem, CollectionItem, UserSession, AuthToken):
+    for model in (WishlistItem, CollectionItem, StoreFollow, Notification, AlertListing, Hold, UserSession, AuthToken):
         delete_where(db, model, model.user_id == user.id)
+    if (photo := db.get(ProfilePhoto, user.id)) is not None:
+        db.delete(photo)
     forget_discogs(db, user)  # tokens, import jobs, pending lookups
     db.delete(user)  # its settings row goes with it (cascade)
     db.commit()

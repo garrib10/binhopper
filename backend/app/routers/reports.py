@@ -138,10 +138,11 @@ def report_sighting(store_id: int, body: ShopSighting, user: Me, db: DB, now: No
                                                    StockListing.pressing_id == pressing.id,
                                                    StockListing.source == "report"))
     if listing is None:
-        listing = StockListing(store_id=store.id, pressing_id=pressing.id, source="report")
+        listing = StockListing(store_id=store.id, pressing_id=pressing.id, source="report", first_seen_at=now)
         db.add(listing)
     listing.price, listing.condition, listing.quantity = body.price, body.condition, 1
-    listing.last_verified_at = now
+    # Seen on the shelf again: it's a new arrival at this shop (Store profiles rule 3).
+    listing.last_verified_at = listing.first_seen_at = now
     db.flush()
     db.add(StockReport(listing_id=listing.id, user_id=user.id, result="present", created_at=now))
     db.commit()

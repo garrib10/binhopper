@@ -147,6 +147,12 @@ keeps cookies first-party at no cost. Option B, putting the app and API on one c
 together with the domain and trademark checks (section 3). Implemented in #117; setup is in
 [DEPLOY.md](../DEPLOY.md).
 
+**Decision (2026-12-14): soft launch on the provider addresses.** v1 went live on
+`binhopper.vercel.app` (#119, #199). The owner decided against a custom domain (Option B not taken)
+and against Railway Pro: production stays on Hobby without automated backups, and manual dumps
+cover data loads. Until a domain exists, email sign-up only reaches the Resend account owner and
+Google sign-in stays in Testing mode with listed test users. Follow-ups: #215.
+
 **Decision (2026-10-27): Binhopper stays free for users; no paid tiers.**
 
 **Decision (2026-10-27): pre-launch hosting mode until v1 ships.** Keep hosting costs near zero

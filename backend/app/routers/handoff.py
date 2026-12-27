@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.db import get_session
 from app.freshness import classify
 from app.grades import GRADES
-from app.models import CollectionItem, StockListing, User
+from app.models import CollectionItem, Pressing, StockListing, User
 from app.routers.collection import DUPLICATE, copies_of, leave_wishlist, view
 from app.routers.reports import visible_listing
 from app.routers.search import fresh_image
@@ -60,14 +60,24 @@ def got_it(body: GotIt, user: Annotated[User, Depends(current_user)], db: DB, no
     item = db.get(StockListing, body.listing_id)  # may have sold out since the hand-off
     if item is None:
         raise HTTPException(404, "Listing not found")
-    owned = copies_of(db, user, item.pressing_id)
-    if owned and not body.another_copy:
+    result = add_from_shop(db, user, item.pressing, item.price, item.condition, item.store.name,
+                           now, body.another_copy)
+    db.commit()
+    return result
+
+
+def add_from_shop(db: Session, user: User, pressing: Pressing, price, condition: str, store_name: str,
+                  now: datetime, another_copy: bool) -> dict:
+    """Add a copy bought at a shop (hand-off or hold) and take it off the wishlist (rule 6).
+    The caller commits."""
+    owned = copies_of(db, user, pressing.id)
+    if owned and not another_copy:
         raise HTTPException(409, {"message": DUPLICATE, "copies": len(owned)})
-    grade = "M" if item.condition.strip().upper() == "NEW" else item.condition.strip().upper()
-    copy = CollectionItem(user_id=user.id, pressing_id=item.pressing_id, added_at=now,
-                          price_paid=item.price, bought_at=item.store.name,
+    grade = "M" if condition.strip().upper() == "NEW" else condition.strip().upper()
+    copy = CollectionItem(user_id=user.id, pressing_id=pressing.id, added_at=now,
+                          price_paid=price, bought_at=store_name,
                           media_grade=grade if grade in GRADES else None)
     db.add(copy)
-    wishlist = leave_wishlist(db, user.id, item.pressing)  # rule 6: a different specific pressing stays
-    db.commit()
+    wishlist = leave_wishlist(db, user.id, pressing)  # rule 6: a different specific pressing stays
+    db.flush()
     return {**view(copy, len(owned) + 1, now), **wishlist}

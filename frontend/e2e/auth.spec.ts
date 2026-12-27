@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../test/fixtures';
+import { accountControl, openYou } from '../test/account';
 
 const account = { id: 1, username: 'collector-abc123', email: 'collector@example.com',
   email_verified: true, sign_in_methods: ['password'] };
@@ -49,7 +50,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/verify#token=emailed-token');
     await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
     await expect(page).toHaveURL(/\/verify$/); // the token is gone from the address bar
-    await expect(page.getByRole('link', { name: 'You: account and settings' })).toBeVisible();
+    await expect(accountControl(page)).toBeVisible();
     expect(api.csrf.every((value) => value === '1')).toBe(true);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
@@ -71,7 +72,7 @@ test('AC-20 a wrong password shows one message; protected pages return after sig
   await page.route('**/api/me/settings', (route) => route.fulfill({ json: { username: 'collector-abc123', email: 'collector@example.com',
     sign_in_methods: ['password'], home_zip: null, default_radius_mi: 25, theme: 'system', use_current_location: false,
     privacy_profile: 'private', privacy_collection: 'private', privacy_wishlist: 'private', favorite_genres: [], genres: ['Rock'] } }));
-  await page.getByRole('link', { name: 'You: account and settings' }).click();
+  await openYou(page);
   await page.getByRole('tab', { name: 'Account' }).click();
   await expect(page.getByText('collector@example.com')).toBeVisible();
 });

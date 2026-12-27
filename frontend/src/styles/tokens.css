@@ -49,6 +49,7 @@
   --color-accent: #d2451e; /* primary buttons, map pins */
   --color-on-accent: #ffffff;
   --color-link: #b83a17;
+  --color-link-on-sunken: #a83414; /* links on --color-surface-sunken: 4.95:1 */
   --color-heart: #d2451e;
   --color-brass: #e2b13c;
   --color-ok: #1f6b4a;
@@ -78,6 +79,7 @@
   --color-accent: #e8b23a; /* brass replaces red-orange in the dark */
   --color-on-accent: #2a0f14;
   --color-link: #e8b23a;
+  --color-link-on-sunken: #e8b23a;
   --color-heart: #f06a4a;
   --color-brass: #e8b23a;
   --color-ok: #9bd9b0;
@@ -108,6 +110,7 @@
     --color-accent: #e8b23a;
     --color-on-accent: #2a0f14;
     --color-link: #e8b23a;
+    --color-link-on-sunken: #e8b23a;
     --color-heart: #f06a4a;
     --color-brass: #e8b23a;
     --color-ok: #9bd9b0;

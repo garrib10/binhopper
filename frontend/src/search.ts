@@ -28,10 +28,24 @@ export async function fetchGenres(signal?: AbortSignal): Promise<Genre[] | null>
   return Array.isArray(body.genres) && body.genres.length ? body.genres : null;
 }
 
-/** Where a genre or style's results live; `genre` and `style` bring "Change genre or year" back to it. */
-export function browsePath(name: string, genre: string, extra?: URLSearchParams) {
-  const params = new URLSearchParams(extra);
-  params.set('genre', genre);
-  if (name !== genre) params.set('style', name); else params.delete('style');
-  return `/genres/${encodeURIComponent(name)}/years?${params}`;
+/** Browse filters carried between the Genre tab, the Year tab and results (Search rule 5). */
+const BROWSE_KEYS = ['genre', 'decade', 'year', 'sort', 'lp', 'new', 'used', 'under_30', 'in_stock_nearby'];
+export function browseParams(from: URLSearchParams) {
+  const params = new URLSearchParams();
+  for (const [key, value] of from) if (BROWSE_KEYS.includes(key)) params.append(key, value);
+  return params;
+}
+
+/** Results for genres or styles (any of them), keeping the picked decade and year. */
+export function browsePath(names: string[], extra?: URLSearchParams) {
+  const params = browseParams(extra ?? new URLSearchParams());
+  params.delete('genre');
+  for (const name of names) params.append('genre', name);
+  return `/browse?${params}`;
+}
+
+/** "Punk + Metal · 1977", "Rock · 1970s", "1970s". */
+export function browseTitle(names: string[], decade: number | null, year: number | null) {
+  const when = year ? String(year) : decade ? `${decade}s` : '';
+  return [names.join(' + '), when].filter(Boolean).join(' · ');
 }

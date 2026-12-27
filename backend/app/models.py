@@ -445,6 +445,14 @@ class CatalogJob(Base):
     next_fetch: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
+class BarcodeMiss(Base):
+    """A scanned barcode Discogs had no vinyl for, so scans don't ask again for a day (#247).
+    Only a real empty answer is kept, never a failure. Not linked to who scanned it."""
+    __tablename__ = "barcode_misses"
+    code: Mapped[str] = mapped_column(String(14), primary_key=True)
+    checked_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
 class DiscogsCall(Base):
     """Persist reservations so a worker restart cannot reset its rolling quota."""
     __tablename__ = "discogs_calls"

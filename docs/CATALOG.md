@@ -43,7 +43,8 @@ It does not scrape websites, fetch artwork or contact the Discogs API.
 
 ## Separate worker and gap queue
 
-Set `DISCOGS_TOKEN` and optional `DISCOGS_USER_AGENT` only on the backend worker. The default
+Set `DISCOGS_TOKEN` and optional `DISCOGS_USER_AGENT` on the backend worker, and on the API if
+barcode scans should ask Discogs (#247); never anywhere else. The default
 agent identifies Binhopper and its repository. Never put the token in Vercel/VITE variables.
 
 ```bash

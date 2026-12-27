@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api';
 import { useAuth } from '../AuthContext';
 import { ordinal } from '../collection';
@@ -37,6 +37,16 @@ export function ScanPage() {
       setResult({ kind: 'error', message: err instanceof ApiError && err.status < 500 ? err.message : "Can't reach Binhopper right now." });
     }
   }
+
+  // Back from signing in to look it up on Discogs: carry on with the same barcode (rule 5), once.
+  const [params, setParams] = useSearchParams();
+  const waiting = useRef(params.get('code')?.replace(/\D/g, '') ?? '');
+  useEffect(() => {
+    if (params.has('code')) setParams({}, { replace: true });
+    const code = waiting.current;
+    waiting.current = '';
+    if (code.length >= 8 && code.length <= 14) { setTyped(code); look(code); }
+  }, []);
 
   async function startCamera() {
     if (!hasCamera) return;
@@ -124,7 +134,7 @@ export function ScanPage() {
           {result.result.matches.map((m) => <MatchCard key={m.pressing.id} match={m} />)}
           <button type="button" className="button button--secondary button--block" onClick={again}>Scan another</button>
         </section>
-        : <NoMatch onAgain={again} />)}
+        : <NoMatch result={result.result} onAgain={again} onRetry={() => look(result.result.code)} />)}
     </div>
   </main>;
 }
@@ -158,16 +168,23 @@ function MatchCard({ match }: { match: ScanMatch }) {
   </article>;
 }
 
-function NoMatch({ onAgain }: { onAgain: () => void }) {
+function NoMatch({ result, onAgain, onRetry }: { result: ScanResult; onAgain: () => void; onRetry: () => void }) {
   return <section className="scan-nomatch" aria-labelledby="nomatch-h">
     <h2 id="nomatch-h" className="scan-nomatch__title">No match for that barcode</h2>
+    {result.discogs === 'unavailable' && <div className="notice notice--warn scan-nomatch__discogs">
+      <p>Couldn't check Discogs right now. Try again, or search by text.</p>
+      <button type="button" className="button button--secondary" onClick={onRetry}>Try again</button></div>}
+    {result.discogs === 'sign_in' && <div className="scan-nomatch__discogs">
+      <p>It isn't in our catalog yet, but Discogs may have it.</p>
+      <Link className="button button--primary" to={`/sign-in?return_to=${encodeURIComponent(`/scan?code=${result.code}`)}`}>Sign in to look it up on Discogs</Link></div>}
+    {result.discogs === 'none' && <p>Discogs doesn't have it either.</p>}
     <p>Older pressings often have no barcode, or one we haven't seen. A few things to try:</p>
     <ul>
       <li>Search the catalog number on the spine or label</li>
       <li>Search the artist or album title</li>
     </ul>
     <div className="scan-match__actions">
-      <Link className="button button--primary" to="/search">Search by text</Link>
+      <Link className={`button ${result.discogs === 'sign_in' ? 'button--secondary' : 'button--primary'}`} to="/search">Search by text</Link>
       <button type="button" className="button button--secondary" onClick={onAgain}>Scan another</button>
     </div>
     <Link className="text-link" to="/collection/add?from=collection">Add it by hand</Link>

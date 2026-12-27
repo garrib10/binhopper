@@ -496,6 +496,8 @@ a {
 .stock-map .leaflet-control-zoom a { min-width: var(--touch-target); min-height: var(--touch-target); display: grid; place-items: center; background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
 .stock-map .leaflet-control-attribution, .stock-map .leaflet-popup-content-wrapper, .stock-map .leaflet-popup-tip { background: var(--color-surface); color: var(--color-text); }
 .stock-map .leaflet-control-attribution a, .stock-map a.leaflet-popup-close-button { color: var(--color-link); }
+/* Leaflet drops the underline, but in dark mode color alone doesn't set the link apart. */
+.stock-map .leaflet-control-attribution a { text-decoration: underline; }
 .stock-map .leaflet-popup-close-button { min-width: var(--touch-target); min-height: var(--touch-target); }
 .stock-map .leaflet-popup-content { margin-right: 44px; }
 .store-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }

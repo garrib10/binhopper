@@ -55,6 +55,13 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+// axe only judges this link before the map tiles load behind it, so the scans above rarely do (#215).
+test("the map's credit link is underlined, not set apart by color alone", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto('/albums/1/stores');
+  await expect(page.getByRole('link', { name: 'Leaflet' })).toHaveCSS('text-decoration-line', 'underline');
+});
+
 /** Safari only tabs to links with Option+Tab (its default setting), so WebKit uses that. */
 function tabKey(page: Page): string {
   return page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab';

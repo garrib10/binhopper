@@ -2,15 +2,26 @@ name: Release
 
 # Every merge into main is a release: tag it and publish a GitHub Release with
 # notes generated from the merged pull requests.
-# Tags are calendar versions: v2026.10.22, then v2026.10.22.2 for a second
-# release the same day.
+#
+# Tags are version numbers (v1.1, v1.2, v2.0):
+# - A promotion (staging → main) takes its version from the PR title, which the
+#   Promote workflow writes as "Promote staging → main: v1.2 (2026-12-27)".
+# - A hotfix (hotfix/… → main) bumps the patch of the latest version: v1.1 → v1.1.1.
+# - Run it by hand with a version to tag a merge the workflow couldn't.
+# Anything else fails with a message rather than guessing a number.
+# Before v1.1 the tags were dates (v2026.10.22); those stay as they are.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to tag main's latest commit with, e.g. v1.2
+        required: true
 
 permissions:
   contents: write
+  pull-requests: read
 
 concurrency:
   group: release
@@ -23,15 +34,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Pick the next tag
+      - name: Pick the version tag
         id: tag
-        run: |
-          BASE="v$(date -u +%Y.%m.%d)"
-          TAG="$BASE"; N=2
-          while git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; do
-            TAG="$BASE.$N"; N=$((N+1))
-          done
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REPO: ${{ github.repository }}
+        run: python3 .github/scripts/release_tag.py
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

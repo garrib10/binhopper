@@ -29,17 +29,23 @@ and record a go/no-go decision before promoting staging to main.
    listing every change. Merge it with **Create a merge commit**; Railway and Vercel
    autodeploy staging, then Deploy verifies the promoted commit after CI.
 2. Test on staging.
-3. **Actions → Promote → Run workflow → to: main.** Merge the `staging → main` PR with
-   **Create a merge commit**.
+3. **Actions → Promote → Run workflow → to: main, version: v1.2.** This opens
+   "Promote staging → main: v1.2 (date)". Merge it with **Create a merge commit**.
    Railway and Vercel autodeploy production; Deploy verifies it after CI, and Release
-   tags it (`v2026.10.22`) with notes.
+   tags it with the version from the PR title (`v1.2`) and publishes notes. Opening the PR by
+   hand works too, as long as its title has exactly one version.
+
+**Version tags.** Releases are tagged `vMAJOR.MINOR`, matching the version issues (v1.1, v1.2).
+A hotfix gets the next patch (`v1.1` → `v1.1.1`). If Release can't find a version, it fails
+with a message and tags nothing: run **Actions → Release → Run workflow** with the version.
+Releases before v1.1 were tagged by date (`v2026.10.22`); v1 is also tagged `v1.0`.
 
 ## Hotfixes
 
 For something broken in production that can't wait for a full release:
 
 1. Branch from `main`: `git switch -c hotfix/short-name origin/main`
-2. PR into `main`, merge when CI is green.
+2. PR into `main`, merge when CI is green. Release tags it with the next patch version (`v1.1.1`).
 3. The Back-merge workflow opens a `main → develop` PR. Merge it with **Create a merge
    commit** so the next release doesn't undo the fix. (If staging is mid-release, merge the hotfix there too.)
 

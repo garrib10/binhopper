@@ -153,11 +153,12 @@ describe('Emailed links', () => {
 });
 
 describe('Header and signed-in screens', () => {
-  it('shows "Sign in" when signed out, and protected pages send you to sign in', async () => {
+  it('#250 protected pages send you to sign in, without a second Sign in button, showing where you were going', async () => {
     api({});
     render(<MemoryRouter initialEntries={['/wishlist']}><AuthProvider><AppShell /></AuthProvider></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: 'Sign in' }, { timeout: 5000 })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Wishlist' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('shows "You" when signed in and signs out from the You page', async () => {

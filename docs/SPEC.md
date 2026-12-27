@@ -67,8 +67,9 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
    - From 1200 px it shows icons and labels. It can be collapsed to icons only, and the choice is remembered per browser. Collapsed, the record mark turns into "Expand sidebar" on hover or keyboard focus; on touch screens it always shows as the expand button.
    - From 900 to 1199 px, and on phones turned sideways, it is always icons only, with no expand button.
    - When labels are hidden, each item keeps its name for screen readers and shows it as a tooltip on hover or focus.
-   - The account shows the photo or initials and the username, and opens a menu: You, Settings, Sign out. If signing out fails, the menu says so and you stay signed in. Signed out, it is "Sign in".
-4. **Header:** with the bottom bar: BINHOPPER, the search bar, the inbox and You (or Sign in). With the sidebar: the search bar and the inbox only.
+   - The account shows the photo or initials and the username, and opens a menu: You, Settings, Sign out. If signing out fails, the menu says so and you stay signed in. Signed out, it is "Sign in", except on the sign-in screens (Sign in, Create account, Check your email, Verify, Forgot password, Reset password): there the space stays empty, with its divider, because the page has its own button (#250).
+   - Signed out, Wishlist and Collection open Sign in. That section shows as current there, in the sidebar and the bottom bar, so it's clear why (#250).
+4. **Header:** with the bottom bar: BINHOPPER, the search bar, the inbox and You (or Sign in; neither on the sign-in screens when signed out, #250). With the sidebar: the search bar and the inbox only.
    - Under 600 px the search bar has its own row.
    - From 600 px they share one row.
    - The search bar shows on every page (owner to confirm; the alternative is the Search section only).

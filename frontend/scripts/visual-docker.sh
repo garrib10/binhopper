@@ -4,7 +4,7 @@
 #                  sh scripts/visual-docker.sh --update-snapshots  (accept new baselines)
 # Needs Docker (Colima). Keep the image tag equal to the installed @playwright/test version.
 set -e
-IMAGE=mcr.microsoft.com/playwright:v1.64.1-noble
+IMAGE=mcr.microsoft.com/playwright:v1.66.1-noble
 cd "$(dirname "$0")/.."
 # node_modules lives in a container-only volume: the Mac's native binaries don't run on Linux.
 docker run --rm --ipc=host \

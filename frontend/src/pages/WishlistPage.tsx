@@ -1,8 +1,9 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ApiError } from '../api';
 import { useAuth } from '../AuthContext';
 import { Cover } from '../components/AlbumTile';
+import { FlashNotice, useFlashState } from '../components/FlashNotice';
 import { ListPlaceholder } from '../components/ListPlaceholder';
 import { useCachedList } from '../listCache';
 import { loadLocation } from '../location';
@@ -27,14 +28,14 @@ export function WishlistPage() {
   // Hand-offs still waiting for "Got it?" (up to 7 days; SPEC › Locate, hold, buy rule 3).
   const [handoffs, setHandoffs] = useState(pendingHandoffs);
   const count = state.kind === 'loaded' ? state.data.length : null;
-  const saved = (useLocation().state as { alert?: string } | null)?.alert;  // back from Alert me
+  const saved = useFlashState((state) => state.alert as string | undefined);  // back from Alert me
   return <main id="content" className="page wishlist-page">
     <header className="wishlist-header">
       <h1 className="display">Wishlist</h1>
       {count !== null && <span className="muted">{count} {count === 1 ? 'record' : 'records'}</span>}
     </header>
     <p className="muted">Stock within {location.radius} mi of {location.zip} · <Link to="/albums/1/stores">Change location</Link></p>
-    {saved && <p className="notice notice--ok" role="status">{saved}.</p>}
+    {saved && <FlashNotice key={saved} tone="ok">{saved}.</FlashNotice>}
     {handoffs.length > 0 && <div className="wishlist-got-it">{handoffs.map((h) =>
       <GotItPrompt key={h.listingId} handoff={h} onAdded={reload} onDone={() => setHandoffs(pendingHandoffs())} />)}</div>}
     {state.kind === 'loading' && <ListPlaceholder label="Loading your wishlist…" layout="cards" />}
@@ -68,6 +69,7 @@ function WishlistCard({ item, radius, onRemoved, onSaved }: {
   const [error, setError] = useState<string | null>(null);
   const { album } = item;
   async function remove() {
+    setError(null);
     try {
       await removeWishlistItem(item.id);
       forget(album.id);
@@ -108,7 +110,7 @@ function WishlistCard({ item, radius, onRemoved, onSaved }: {
       <button type="button" className="text-button" onClick={remove} aria-label={`Remove ${album.title} from wishlist`}>Remove</button>
     </div>
     {editing && <TargetForm item={item} onSaved={(target) => { setEditing(false); onSaved(target); }} />}
-    {error && <p role="alert" className="field-error">{error}</p>}
+    {error && <FlashNotice tone="error" small onClose={() => setError(null)}>{error}</FlashNotice>}
   </li>;
 }
 
@@ -131,7 +133,7 @@ function TargetForm({ item, onSaved }: { item: WishlistItem; onSaved: (target: W
       setError(err instanceof ApiError && err.status < 500 ? err.message : "Couldn't save. Try again.");
     }
   }
-  return <form className="wishlist-form" onSubmit={submit}>
+  return <form className="wishlist-form" onSubmit={submit} onChange={() => setError(null)}>
     <div className="text-field"><label htmlFor={`${id}-pressing`}>Pressing</label>
       <select id={`${id}-pressing`} value={pressing} onChange={(e) => setPressing(e.target.value)}>
         <option value="">Any pressing</option>

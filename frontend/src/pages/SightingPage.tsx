@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api';
 import { describeLoadError, LoadError, type LoadProblem } from '../components/LoadError';
+import { FlashNotice } from '../components/FlashNotice';
 import { fetchSightingForm, parsePrice, reportSighting, type SightingForm } from '../reports';
 
 /**
@@ -56,18 +57,18 @@ export function SightingPage() {
       : <p role="status">Loading…</p>}</main>;
   if (done) return <main id="content" className="page report-page">
     <h1 className="display">Thanks!</h1>
-    <p role="status" className="notice notice--ok">{form.store.name} now shows {form.album.title} in nearby stock, verified for the next 24 hours.</p>
+    <FlashNotice tone="ok">{form.store.name} now shows {form.album.title} in nearby stock, verified for the next 24 hours.</FlashNotice>
     <Link className="button button--primary button--block" to={back}>Back to nearby stock</Link>
   </main>;
   return <main id="content" className="page report-page">
     <Link className="back-link" to={back}>← Nearby stock</Link>
     <header><h1 className="display">I saw it here</h1>
       <p className="muted">{form.store.name}{form.store.area ? ` · ${form.store.area}` : ''}</p></header>
-    <form className="report-form" onSubmit={submit} noValidate>
+    <form className="report-form" onSubmit={submit} onChange={() => setError(null)} noValidate>
       <fieldset className="copy-form__group">
         <legend className="section-title">Which {form.album.title} did you see?</legend>
         <div className="pressing-choices">{form.pressings.map((p) =>
-          <button key={p.id} type="button" className="pressing-choice" aria-pressed={pressing === p.id} onClick={() => setPressing(p.id)}>
+          <button key={p.id} type="button" className="pressing-choice" aria-pressed={pressing === p.id} onClick={() => { setPressing(p.id); setError(null); }}>
             <span className="pressing-choice__dot" aria-hidden="true" />
             <span><strong>{p.note}</strong>{p.detail && <span className="muted">{p.detail}</span>}</span>
           </button>)}</div>
@@ -75,7 +76,7 @@ export function SightingPage() {
       <fieldset className="copy-form__group">
         <legend>New or used?</legend>
         <div className="report-answers">{(['New', 'Used'] as const).map((c) =>
-          <button key={c} type="button" className="report-answer" aria-pressed={condition === c} onClick={() => setCondition(c)}>{c}</button>)}</div>
+          <button key={c} type="button" className="report-answer" aria-pressed={condition === c} onClick={() => { setCondition(c); setError(null); }}>{c}</button>)}</div>
       </fieldset>
       <div className="text-field"><label htmlFor={priceId}>Price on the sticker ($)</label>
         <input id={priceId} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></div>

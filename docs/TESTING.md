@@ -75,6 +75,7 @@ the feature issue that will add them.
 | AC-38 | Remove brings the initials back; in data download; deleted with the account; only the owner can load it | API + Unit + E2E | `test_photo_api.py`, `ProfilePhoto.test.tsx`, `e2e/photo.spec.ts` | done |
 | AC-39 | The camera reads barcodes with the browser's own reader or the in-page one (Safari, iPhone, Firefox) | Unit + E2E | `scan.test.ts`, `ScanPage.test.tsx`, `e2e/scan-camera.spec.ts` (real decoding in Chromium, WebKit and Firefox) | done |
 | AC-40 | Camera refused, reader not loading, no camera, nothing in view: says why, typing still works | Unit + E2E | `scan.test.ts`, `ScanPage.test.tsx`, `e2e/scan-camera.spec.ts` | done |
+| AC-41 | Inline messages: green 8 s, red one-tap 10 s or next tap, form errors stay; pause, close, shown once | Unit + E2E | `FlashNotice.test.tsx`, `YouPage.test.tsx`, `StorePage.test.tsx`, `e2e/messages.spec.ts` | done |
 
 Spec rules without an AC id are tested the same way and named by rule in the test:
 

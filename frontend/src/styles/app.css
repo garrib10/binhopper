@@ -381,7 +381,7 @@ a {
 .avatar.avatar--small { width: 36px; height: 36px; font-size: 13px; }
 .account-menu { position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 7; width: 208px; padding: 6px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg);
   background: var(--color-surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--color-vinyl) 25%, transparent); }
-.account-menu__error { margin: 0 0 6px; padding: 8px 12px; border-radius: 8px; background: var(--color-danger-bg); color: var(--color-danger); font-size: var(--text-sm); font-weight: 600; }
+.account-menu .flash { margin-bottom: 6px; font-size: var(--text-sm); font-weight: 600; }
 .account-menu [role='menuitem'] { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px;
   background: transparent; color: var(--color-text); font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
 .account-menu [role='menuitem']:is(:hover, :focus-visible) { background: var(--color-chip-bg); }
@@ -543,6 +543,18 @@ a {
 .button--secondary { background: var(--color-surface); color: var(--color-text); border: 1.5px solid var(--color-border-strong); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .button:disabled { opacity: 0.7; cursor: progress; }
 .notice--ok { background: var(--color-ok-bg); color: var(--color-ok-text); }
+/* Timed messages (FlashNotice, SPEC › Messages): fade and close up, so what's below slides rather than jumps. */
+.flash { display: grid; grid-template-rows: 1fr; min-width: 0; }
+.flash__clip { min-height: 0; overflow: hidden; }
+.flash__body { display: flex; align-items: center; gap: var(--space-2); }
+.flash__body p { flex: 1; min-width: 0; margin: 0; }
+.flash__body--small { font-size: var(--text-sm); color: var(--color-danger); }
+.flash__close { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: -8px -8px -8px 0; padding: 0;
+  border: 0; border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }
+.flash__body--small .flash__close { margin: 0; }
+.flash__close:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.flash--leaving { grid-template-rows: 0fr; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .flash { transition: opacity 250ms ease-out, grid-template-rows 250ms ease-out; } }
 .notice .text-button { min-height: 0; margin-left: var(--space-1); color: inherit; text-decoration: underline; }
 .auth-links { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; margin: 0; }
 .auth-links a { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--color-link); font-weight: 700; }

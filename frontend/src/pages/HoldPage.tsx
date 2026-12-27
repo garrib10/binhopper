@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api';
 import { Cover } from '../components/AlbumTile';
 import { describeLoadError, LoadError, type LoadProblem } from '../components/LoadError';
+import { FlashNotice } from '../components/FlashNotice';
 import { PagePlaceholder } from '../components/PagePlaceholder';
 import { fetchHold, heldUntil, holdAgain, type HoldView } from '../holds';
 import '../styles/holds.css';
@@ -56,7 +57,7 @@ export function HoldPage() {
       <p className="hold-page__lead">{hold.still_listed
         ? `Good news: ${hold.store.name} still lists it.`
         : `${hold.store.name} no longer lists it. It may have sold.`}</p>
-      {error && <p role="alert" className="notice notice--danger">{error}</p>}
+      {error && <FlashNotice tone="error" onClose={() => setError(null)}>{error}</FlashNotice>}
       {hold.still_listed && <button type="button" className="button button--primary button--block hold-page__again" disabled={busy} onClick={again}>
         <span>Hold it again</span>
         <span className="hold-page__again-note">Another 48 hours · {priceNow === hold.price ? 'still' : 'now'} {money.format(priceNow)}. Call the shop to ask first.</span>

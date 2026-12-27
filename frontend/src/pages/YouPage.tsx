@@ -8,6 +8,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { Avatar } from '../components/Avatar';
 import { FormMessage } from '../components/AuthForm';
+import { FlashNotice } from '../components/FlashNotice';
 import { PhotoEditor } from '../components/PhotoEditor';
 import { photoProblem, removePhoto } from '../photo';
 import { saveLocation } from '../location';
@@ -99,28 +100,24 @@ export function YouPage() {
   </main>;
 }
 
-/** How long a "Saved" confirmation stays on screen. */
-const OK_MESSAGE_MS = 5000;
-
 type Save = (change: SettingsChange) => Promise<AccountSettings>;
 
 /** Saves a change right away and says so, or says why it couldn't. */
 function useSaver(save: Save) {
-  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-  // Confirmations clear after about 5 s; errors stay until the next try (#180).
-  useEffect(() => {
-    if (message?.tone !== 'ok') return;
-    const timer = setTimeout(() => setMessage(null), OK_MESSAGE_MS);
-    return () => clearTimeout(timer);
-  }, [message]);
-  const run = async (change: SettingsChange, done = 'Saved') => {
-    try { await save(change); setMessage({ tone: 'ok', text: done }); return true; } catch (err) {
-      setMessage({ tone: 'error', text: err instanceof ApiError && err.status < 500 ? err.message : "Couldn't save. Try again." });
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string; form: boolean; nth: number } | null>(null);
+  const nth = useRef(0);  // a new message starts its own time, even with the same words
+  const run = async (change: SettingsChange, done = 'Saved', form = false) => {
+    const say = (tone: 'ok' | 'error', text: string) => setMessage({ tone, text, form, nth: ++nth.current });
+    try { await save(change); say('ok', done); return true; } catch (err) {
+      say('error', err instanceof ApiError && err.status < 500 ? err.message : "Couldn't save. Try again.");
       return false;
     }
   };
-  const view = message && <FormMessage tone={message.tone}>{message.text}</FormMessage>;
-  return [run, view] as const;
+  // SPEC › Messages: a one-tap change's message is timed; a typed form's error stays until it's edited.
+  const view = message && (message.tone === 'error' && message.form ? <FormMessage tone="error">{message.text}</FormMessage>
+    : <FlashNotice key={message.nth} tone={message.tone}>{message.text}</FlashNotice>);
+  const edited = () => setMessage((m) => (m?.tone === 'error' ? null : m));
+  return [run, view, edited] as const;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -131,15 +128,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /** Upload, change or remove the profile photo (SPEC.md › Account settings rule 3; AC-35 to AC-38). */
 function ProfilePhoto({ settings, setPhoto }: { settings: AccountSettings; setPhoto: (photo: number | null) => void }) {
   const [file, setFile] = useState<File | null>(null);
-  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  // `form`: the chosen file was refused, which stays until another is chosen (SPEC › Messages).
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string; form?: boolean } | null>(null);
   const [removing, setRemoving] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const chooseRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {  // confirmations clear after a few seconds; errors stay (#180)
-    if (message?.tone !== 'ok') return;
-    const timer = setTimeout(() => setMessage(null), OK_MESSAGE_MS);
-    return () => clearTimeout(timer);
-  }, [message]);
   const has = (settings.photo ?? null) !== null;
   // Back to the photo button once the crop panel has closed (it's disabled while that's open).
   const [returnFocus, setReturnFocus] = useState(0);
@@ -149,11 +142,11 @@ function ProfilePhoto({ settings, setPhoto }: { settings: AccountSettings; setPh
     if (input.current) input.current.value = '';  // choosing the same file again still counts
     if (!picked) return;
     const problem = photoProblem(picked);
-    setMessage(problem ? { tone: 'error', text: problem } : null);
+    setMessage(problem ? { tone: 'error', text: problem, form: true } : null);
     setFile(problem ? null : picked);
   }
   async function remove() {
-    setRemoving(true);
+    setRemoving(true); setMessage(null);
     try { await removePhoto(); setPhoto(null); setMessage({ tone: 'ok', text: 'Photo removed. Your initials show instead.' }); }
     catch { setMessage({ tone: 'error', text: "Couldn't remove your photo. Try again." }); }
     setRemoving(false);
@@ -181,13 +174,14 @@ function ProfilePhoto({ settings, setPhoto }: { settings: AccountSettings; setPh
         setMessage({ tone: 'ok', text: 'Photo saved' });
         refocus();
       }} />}
-    {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
+    {message && (message.form ? <FormMessage tone="error">{message.text}</FormMessage>
+      : <FlashNotice key={message.text} tone={message.tone} onClose={() => setMessage(null)}>{message.text}</FlashNotice>)}
   </>;
 }
 
 function ProfileTab({ settings, save, setPhoto }: { settings: AccountSettings; save: Save; setPhoto: (photo: number | null) => void }) {
   const [username, setUsername] = useState(settings.username);
-  const [run, message] = useSaver(save);
+  const [run, message, edited] = useSaver(save);
   const [genreRun, genreMessage] = useSaver(save);
   const usernameId = useId();
   const toggle = (genre: string) => {
@@ -197,10 +191,10 @@ function ProfileTab({ settings, save, setPhoto }: { settings: AccountSettings; s
   return <>
     <Section title="Profile">
       <ProfilePhoto settings={settings} setPhoto={setPhoto} />
-      <form className="you-inline-form" onSubmit={(e: FormEvent) => { e.preventDefault(); run({ username }, 'Username saved'); }}>
+      <form className="you-inline-form" onSubmit={(e: FormEvent) => { e.preventDefault(); run({ username }, 'Username saved', true); }}>
         <div className="text-field"><label htmlFor={usernameId}>Username</label>
           <input id={usernameId} value={username} autoComplete="username" maxLength={30}
-            aria-describedby={`${usernameId}-hint`} onChange={(e) => setUsername(e.target.value)} />
+            aria-describedby={`${usernameId}-hint`} onChange={(e) => { setUsername(e.target.value); edited(); }} />
           <p id={`${usernameId}-hint`} className="text-field__hint">3–30 lowercase letters, numbers, _ or -</p></div>
         <button type="submit" className="button button--secondary">Save username</button>
       </form>
@@ -222,7 +216,7 @@ function SettingsTab({ settings, save }: { settings: AccountSettings; save: Save
   const { theme, setTheme } = useTheme();
   const [zip, setZip] = useState(settings.home_zip ?? '');
   const [zipError, setZipError] = useState<string | null>(null);
-  const [run, message] = useSaver(save);
+  const [run, message, edited] = useSaver(save);
   const zipId = useId();
   const radius = settings.default_radius_mi as Radius;
   const remember = (z: string | null, r: Radius) => { if (z) saveLocation(z, r); };  // search, nearby and wishlist use it
@@ -232,12 +226,12 @@ function SettingsTab({ settings, save }: { settings: AccountSettings; save: Save
         e.preventDefault();
         if (!isValidZip(zip)) { setZipError('Enter a 5-digit ZIP code'); return; }
         setZipError(null);
-        if (await run({ home_zip: zip }, 'Home ZIP saved')) remember(zip, radius);
+        if (await run({ home_zip: zip }, 'Home ZIP saved', true)) remember(zip, radius);
       }}>
         <div className="text-field"><label htmlFor={zipId}>Home ZIP</label>
           <input id={zipId} inputMode="numeric" autoComplete="postal-code" maxLength={5} value={zip}
             aria-invalid={zipError ? true : undefined} aria-describedby={zipError ? `${zipId}-error` : undefined}
-            onChange={(e) => setZip(e.target.value)} />
+            onChange={(e) => { setZip(e.target.value); setZipError(null); edited(); }} />
           {zipError && <p id={`${zipId}-error`} role="alert" className="field-error">{zipError}</p>}</div>
         <button type="submit" className="button button--secondary">Save ZIP</button>
       </form>
@@ -350,6 +344,6 @@ function AccountTab({ settings, onExportFirst }: { settings: AccountSettings; on
         </div>
       </div>}
     </Section>
-    {error && <FormMessage tone="error">{error}</FormMessage>}
+    {error && <FlashNotice tone="error" onClose={() => setError(null)}>{error}</FlashNotice>}
   </>;
 }

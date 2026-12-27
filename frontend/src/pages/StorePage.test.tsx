@@ -64,6 +64,12 @@ describe('Store profiles (#53)', () => {
     expect(screen.getByRole('button', { name: 'Follow' })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('AC-41 a shop you already follow opens without the message; it belongs to the tap (#248)', async () => {
+    open({ ...store, following: true });
+    expect(await screen.findByRole('button', { name: 'Following' })).toBeVisible();
+    expect(screen.queryByText(/You'll get new arrivals/)).toBeNull();
+  });
+
   it('signed out, Follow goes to sign in and comes back; no wishlist tab', async () => {
     open(store, { signedIn: false });
     expect(await screen.findByRole('link', { name: 'Follow' })).toHaveAttribute('href', '/sign-in?return_to=%2Fstores%2F9');

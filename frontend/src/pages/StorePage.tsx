@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { Cover } from '../components/AlbumTile';
+import { FlashNotice } from '../components/FlashNotice';
 import { describeLoadError, LoadError, type LoadProblem } from '../components/LoadError';
 import { PagePlaceholder } from '../components/PagePlaceholder';
 import { age } from '../components/StoreCard';
@@ -77,13 +78,14 @@ function FollowButton({ store, signedIn, onFollow, children }: {
   const [following, setFollowing] = useState(store.following);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [justFollowed, setJustFollowed] = useState(false);
   useEffect(() => setFollowing(store.following), [store.following]);
   if (!signedIn) return <div className="store-actions">
     <Link className="button button--secondary store-follow" to={`/sign-in?return_to=${encodeURIComponent(pathname)}`}>Follow</Link>{children}</div>;
   async function toggle() {
     const next = !following;
-    setBusy(true); setError(null); setFollowing(next);
-    try { await (next ? follow(store.id) : unfollow(store.id)); onFollow(next); }
+    setBusy(true); setError(null); setJustFollowed(false); setFollowing(next);
+    try { await (next ? follow(store.id) : unfollow(store.id)); onFollow(next); setJustFollowed(next); }
     catch { setFollowing(!next); setError("Couldn't save. Try again."); }
     finally { setBusy(false); }
   }
@@ -91,8 +93,8 @@ function FollowButton({ store, signedIn, onFollow, children }: {
     <div className="store-actions">
       <button type="button" className="button button--secondary store-follow" aria-pressed={following} disabled={busy} onClick={toggle}>
         {following ? 'Following' : 'Follow'}</button>{children}</div>
-    {following && <p className="notice notice--ok" role="status">You'll get new arrivals from this shop in your inbox.</p>}
-    {error && <p role="alert" className="notice notice--danger">{error}</p>}
+    {justFollowed && <FlashNotice tone="ok" onClose={() => setJustFollowed(false)}>You'll get new arrivals from this shop in your inbox.</FlashNotice>}
+    {error && <FlashNotice tone="error" onClose={() => setError(null)}>{error}</FlashNotice>}
   </>;
 }
 

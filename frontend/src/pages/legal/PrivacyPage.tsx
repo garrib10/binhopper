@@ -26,6 +26,8 @@ export function PrivacyPage() {
       <li><strong>Your records:</strong> your wishlist (including any price cap or condition you set) and your collection,
         including the pressing, condition, price paid, where you bought it and your notes, and the releases you pick for
         Record Store Day.</li>
+      <li><strong>Your holds, alerts and followed shops:</strong> the holds you note (the record, shop, price, condition and
+        dates), your alert settings, the shops you follow, and the messages in your inbox.</li>
       <li><strong>Stock reports</strong> you send about a shop's listing ("still there", "gone", a new price).</li>
       <li><strong>Discogs, if you connect it:</strong> your Discogs username, the access tokens Discogs gives us (encrypted),
         and which releases are in the collection and wantlist you choose to import. Your condition grades and notes on
@@ -89,7 +91,7 @@ export function PrivacyPage() {
         (JSON), from <Link to="/you/privacy">You › Privacy</Link>.</li>
       <li><strong>Disconnect Discogs</strong> to delete its tokens.</li>
       <li><strong>Delete your account</strong> from <Link to="/you/account">You › Account</Link>. Your account, settings,
-        wishlist, collection and sign-ins are deleted at once. Stock reports stay, with your name removed, so listings stay
+        wishlist, collection, holds, alerts, followed shops, inbox and sign-ins are deleted at once. Stock reports stay, with your name removed, so listings stay
         accurate.</li>
     </ul>
     <p>Wherever you live in the US, you can also ask us to access, correct or delete your information by writing

@@ -13,6 +13,7 @@ const SCREENS: { name: string; path: string; signedIn?: boolean }[] = [
   { name: 'route', path: '/wishlist/route?stops=most' },
   { name: 'record-store-day', path: '/record-store-day' },
   { name: 'collection', path: '/collection' },
+  { name: 'collection-list', path: '/collection?view=list' },
   { name: 'your-copy', path: '/collection/5' },
   { name: 'you-settings', path: '/you/settings' },
   { name: 'onboarding', path: '/onboarding' },

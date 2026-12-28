@@ -1,4 +1,5 @@
 import { expect, test } from '../test/fixtures';
+import { collectionRows } from '../test/collection-rows';
 import { signUp } from '../test/system-account';
 
 // Holds (#52) against the real API and the seeded sample shops.
@@ -23,5 +24,5 @@ test('AC-29 AC-31 note a hold, find it under Holds, then pick it up into the col
   await page.reload();
   await expect(page.getByRole('link', { name: /Rumours · picked up/ })).toBeVisible();
   await page.goto('/collection?view=list');
-  await expect(page.getByRole('row', { name: /Rumours Fleetwood Mac/ })).toBeVisible();
+  await expect(collectionRows(page, 'Rumours').filter({ hasText: 'Fleetwood Mac' })).toBeVisible();
 });

@@ -29,10 +29,13 @@ def estimate(queue: RequestQueue, release_id: int, grade: str) -> float | None:
     try:
         answer = queue.price_suggestions(release_id)
     except httpx.HTTPStatusError as error:
-        if error.response.status_code == 404:
+        # Discogs also answers 404 when the token's account hasn't filled in its seller settings
+        # (seen 2026-12-28). That says nothing about this release.
+        no_seller_settings = "seller settings" in error.response.text.lower()
+        if error.response.status_code == 404 and not no_seller_settings:
             return None
-        # 401/403: the token is wrong, or its account hasn't filled in Discogs' seller settings.
-        log.warning("Discogs price suggestion failed: HTTP %s", error.response.status_code)
+        log.warning("Discogs price suggestion failed: HTTP %s%s", error.response.status_code,
+                    " (seller settings not filled in)" if no_seller_settings else "")
         raise Unavailable from error
     except (DiscogsBusy, httpx.HTTPError, OperationalError, ValueError) as error:
         queue.session.rollback()

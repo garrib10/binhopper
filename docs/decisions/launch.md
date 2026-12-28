@@ -58,7 +58,8 @@ suggestions, which are restricted "Marketplace Data" like shop inventory. So Bin
 to the copy's owner, asks for it when the page opens, never saves or logs it, asks again before it's
 six hours old, credits and links Discogs beside it, and doesn't charge for it. Ads, affiliate links or
 a paid tier would need another look at the terms, and possibly Discogs' written permission, first.
-This is our reading of the terms, not legal advice.
+This is our reading of the terms, not legal advice. **Off since 2026-12-28:** Discogs only gives suggestions to
+accounts set up to sell, so v1.2 ships with estimates switched off (`docs/DEPLOY.md`).
 
 ## 2. Places provider: Google Places vs alternatives
 

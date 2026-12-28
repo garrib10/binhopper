@@ -684,12 +684,13 @@ all catalog/inventory calls share durable rolling quota reservations.
 only. They share the worker's 60 calls a minute. Records a scan adds are hidden after six
 hours unless the worker is running to refresh them; scanning again brings them back.
 
-**Estimated value (#55)** uses the same two variables on the **API**. The Discogs account the token
-belongs to must also have its **seller settings** filled in, with **US dollars** as its currency:
-Discogs refuses price suggestions otherwise, and Binhopper only shows prices in dollars. To check,
-open one of your copies that has a media condition. "Couldn't get an estimate right now." every
-time, with `Discogs price suggestion failed: HTTP 401` or `403` or `not a price in USD` in the API's
-logs, means those settings need fixing.
+**Estimated value (#55) is off** on every environment, and the card isn't shown. Discogs gives price
+suggestions only to accounts with their **seller settings** filled in, which means a name, address,
+PayPal account and seller agreement (checked 2026-12-28: `HTTP 404`, "You must fill out your seller settings
+first."). To turn it on later, the account the token belongs to needs those settings, with **US dollars**
+as its currency; then set `DISCOGS_PRICE_ESTIMATES=true` on the **API**, next to the two variables
+above. Check it by opening one of your copies that has a media condition. If it always says "Couldn't
+get an estimate right now.", the API's logs give the reason after `Discogs price suggestion failed:`.
 
 **Discogs import (#44).** Users connect their own Discogs accounts, so the app needs a
 Discogs **application** (separate from `DISCOGS_TOKEN`, the app's own personal token):

@@ -45,6 +45,8 @@ const storeProfile = { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', addre
   wishlist_matches: [arrival(1, 'Rumours', 1, true)], following: false };
 
 const ROUTES: [RegExp, unknown][] = [
+  [/\/api\/stores\?/, { zip: '10011', radius_mi: 25, total: 2, shops: [
+    { store_id: 1, name: 'Spin Cycle Records', area: 'Chelsea', distance_mi: 0.4 }, { store_id: 9, name: 'Side B Listening Room', area: 'Hoboken, NJ', distance_mi: 1.5 }] }],
   [/\/api\/stores\/\d+(\?|$)/, storeProfile],
   [/\/api\/barcode\/0{6,}/, { code: '000000000000', matches: [] }],
   [/\/api\/barcode\/\d+$/, { code: '012345678905', matches: [{ album: { id: 1, title: 'Rumours', year: 1977, artist: 'Fleetwood Mac', cover_url: null },

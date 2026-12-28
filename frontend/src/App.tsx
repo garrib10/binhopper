@@ -4,6 +4,8 @@ import { SearchPage } from './pages/SearchPage';
 import { ArtistPage } from './pages/ArtistPage';
 import { AlbumPage } from './pages/AlbumPage';
 import { NearbyStockPage } from './pages/NearbyStockPage';
+import { NearbyShopsPage } from './pages/NearbyShopsPage';
+import { forgetLastAlbum, loadLastAlbum, saveLastAlbum } from './lastAlbum';
 import { applyTheme, loadThemePreference, saveThemePreference, type ThemePreference } from './theme';
 import { loadLocation, saveLocation } from './location';
 import { AuthProvider, RequireAuth, useAuth } from './AuthContext';
@@ -48,19 +50,34 @@ export function Placeholder({ title }: { title: string }) {
     <nav aria-label="Explore Binhopper" className="explore-links">
       <Link to="/search">Search records</Link><Link to="/genres">Browse genres</Link>
       <Link to="/years">Browse years</Link><Link to="/albums/1">Sample album</Link><Link to="/artists/1">Sample artist</Link>
-      <Link to="/albums/1/stores">Find nearby stock</Link><Link to="/import">Import from Discogs</Link>
+      <Link to="/nearby">Find nearby stock</Link><Link to="/import">Import from Discogs</Link>
       <Link to="/collection/1">Your copy</Link><Link to="/records/1">Locate, hold or buy</Link>
       <Link to="/onboarding">Get started</Link><Link to="/stock/1/report">Report stock</Link>
     </nav></main>;
 }
 
-function NearbyRoute() {
+function StockRoute() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const fromTab = (useLocation().state as { nearbyTab?: boolean } | null)?.nearbyTab === true;
   const [saved] = useState(loadLocation);
+  const [last] = useState(loadLastAlbum);
   if (!/^[1-9]\d*$/.test(id)) return <NotFound />;
-  return <NearbyStockPage key={id} albumId={Number(id)} albumTitle={id === '1' ? 'Rumours' : 'Nearby stock'}
-    artistName={id === '1' ? 'Fleetwood Mac' : ''} initialZip={saved.zip} initialRadius={saved.radius}
-    onLocationChange={saveLocation} />;
+  const albumId = Number(id);
+  const known = last?.id === albumId ? last : null;  // its name shows at once, while the API answers
+  return <NearbyStockPage key={id} albumId={albumId} albumTitle={known?.title ?? 'Nearby stock'}
+    artistName={known?.artist ?? ''} initialZip={saved.zip} initialRadius={saved.radius} onLocationChange={saveLocation}
+    onAlbum={(title, artist) => saveLastAlbum({ id: albumId, title, artist })}
+    onAlbumGone={() => {
+      if (loadLastAlbum()?.id === albumId) forgetLastAlbum();
+      if (fromTab) navigate('/nearby', { replace: true });  // the tab never ends on an error for an old album
+    }} />;
+}
+
+/** The Nearby tab: the last album opened on this device, or the shops near you (#258). */
+function NearbyEntry() {
+  const [last] = useState(loadLastAlbum);
+  return last ? <Navigate to={`/albums/${last.id}/stores`} state={{ nearbyTab: true }} replace /> : <NearbyShopsPage />;
 }
 
 function NotFound() {
@@ -119,7 +136,8 @@ export function AppShell() {
       <Route path="/browse" element={<SearchPage />} />
       <Route path="/artists/:id" element={<ArtistPage />} />
       <Route path="/albums/:id" element={<AlbumPage />} />
-      <Route path="/albums/:id/stores" element={<NearbyRoute />} />
+      <Route path="/albums/:id/stores" element={<StockRoute />} />
+      <Route path="/nearby" element={<NearbyEntry />} />
       <Route path="/records/:id" element={<RecordPage />} />
       <Route path="/wishlist" element={signedIn(<WishlistPage />)} />
       <Route path="/wishlist/:itemId/alert" element={signedIn(<AlertPage />)} />

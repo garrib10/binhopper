@@ -621,6 +621,73 @@
         "title": "ListingReport",
         "type": "object"
       },
+      "NearbyShop": {
+        "description": "A shop in the radius, whatever it stocks (Nearby stock rule 10).",
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "distance_mi": {
+            "title": "Distance Mi",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "store_id": {
+            "title": "Store Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "area",
+          "distance_mi"
+        ],
+        "title": "NearbyShop",
+        "type": "object"
+      },
+      "NearbyShops": {
+        "properties": {
+          "radius_mi": {
+            "title": "Radius Mi",
+            "type": "integer"
+          },
+          "shops": {
+            "items": {
+              "$ref": "#/components/schemas/NearbyShop"
+            },
+            "title": "Shops",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "zip": {
+            "title": "Zip",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zip",
+          "radius_mi",
+          "total",
+          "shops"
+        ],
+        "title": "NearbyShops",
+        "type": "object"
+      },
       "NearbyStockResponse": {
         "properties": {
           "album_id": {
@@ -4565,6 +4632,64 @@
         "summary": "Report Listing",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/stores": {
+      "get": {
+        "description": "Rule 10: every active shop in the radius, closest first, up to 50.",
+        "operationId": "nearby_shops_api_stores_get",
+        "parameters": [
+          {
+            "description": "5-digit US ZIP code",
+            "in": "query",
+            "name": "zip",
+            "required": true,
+            "schema": {
+              "description": "5-digit US ZIP code",
+              "pattern": "^\\d{5}$",
+              "title": "Zip",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Search radius in miles: 10, 25, 50 or 100",
+            "in": "query",
+            "name": "radius",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Search radius in miles: 10, 25, 50 or 100",
+              "title": "Radius",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NearbyShops"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nearby Shops",
+        "tags": [
+          "stock"
         ]
       }
     },

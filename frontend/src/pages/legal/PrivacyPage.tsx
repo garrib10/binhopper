@@ -74,8 +74,8 @@ export function PrivacyPage() {
       never shown to anyone else. Stock reports are used without your name.</p>
 
     <h2 className="section-title">Cookies and browser storage</h2>
-    <p>We use one cookie, to keep you signed in. Your browser also remembers your ZIP code, radius, appearance and
-      recent shop visits on your device so the app opens where you left off. Because we don't track you across sites,
+    <p>We use one cookie, to keep you signed in. Your browser also remembers your ZIP code, radius, appearance, the last
+      album you opened and recent shop visits on your device so the app opens where you left off. Because we don't track you across sites,
       there's nothing for a browser's "Do Not Track" signal to turn off.</p>
 
     <h2 className="section-title">Your choices and rights</h2>

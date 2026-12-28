@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, fetchNearbyStock, isValidZip, RADII, type NearbyStockResponse, type Radius } from '../api';
-import { RadiusPicker } from '../components/RadiusPicker';
+import { useEffect, useState } from 'react';
+import { ApiError, fetchNearbyStock, RADII, type NearbyStockResponse, type Radius } from '../api';
+import { LocationControls } from '../components/LocationControls';
 import { OtherShopCard, StoreCard } from '../components/StoreCard';
 import { StockMap } from '../components/StockMap';
 import { OnlineSellers, type OnlineResult } from '../components/OnlineSellers';
@@ -16,6 +16,10 @@ interface Props {
   initialZip?: string;
   initialRadius?: Radius;
   onLocationChange?: (zip: string, radius: Radius) => void;
+  /** The album's real name arrived: remember it for the Nearby tab (rule 10). */
+  onAlbum?: (title: string, artist: string) => void;
+  /** The album isn't in Binhopper (any more). */
+  onAlbumGone?: () => void;
 }
 
 type State =
@@ -27,17 +31,15 @@ const UNKNOWN_ZIP = "We don't have that ZIP yet. Check it or try a nearby one.";
 const UNREACHABLE = "Can't reach Binhopper right now.";
 
 /** Turn a failed request into what the user sees. Network failures and 5xx can be retried. */
-function describeError(err: unknown): { message: string; canRetry: boolean } {
+export function describeStockError(err: unknown): { message: string; canRetry: boolean } {
   if (!(err instanceof ApiError) || err.status >= 500) return { message: UNREACHABLE, canRetry: true };
   if (err.status === 404 && err.message === 'Unknown ZIP code') return { message: UNKNOWN_ZIP, canRetry: false };
   return { message: err.message, canRetry: false };
 }
 
 /** Nearby stock (SPEC.md › Nearby stock; mockups Stores.dc.html + Desktop.dc.html). */
-export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = '10011', initialRadius = 25, onLocationChange }: Props) {
-  const [zipInput, setZipInput] = useState(initialZip);
+export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = '10011', initialRadius = 25, onLocationChange, onAlbum, onAlbumGone }: Props) {
   const [zip, setZip] = useState(initialZip);
-  const [zipError, setZipError] = useState<string | null>(null);
   const [radius, setRadius] = useState<Radius>(initialRadius);
   // Coming back (from Hold or buy, say) shows the last results for this album, ZIP and radius at once.
   const [state, setState] = useState<State>(() => {
@@ -51,7 +53,11 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
     const controller = new AbortController();
     setOnline(null); setOnlineError(false);
     getCatalog<OnlineResult>(`/albums/${albumId}/online`, controller.signal)
-      .then((data) => { if (!controller.signal.aborted) setOnline(data); })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setOnline(data);
+        onAlbum?.(data.album_title, data.artist_name);
+      })
       .catch(() => { if (!controller.signal.aborted) setOnlineError(true); });
     return () => controller.abort();
   }, [albumId, attempt]);
@@ -73,22 +79,13 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        setState({ kind: 'error', ...describeError(err) });
+        if (err instanceof ApiError && err.status === 404 && err.message === 'Album not found') onAlbumGone?.();
+        setState({ kind: 'error', ...describeStockError(err) });
       });
     return () => controller.abort();
   }, [albumId, zip, radius, attempt]);
 
   useEffect(() => { onLocationChange?.(zip, radius); }, [zip, radius, onLocationChange]);
-
-  function submitZip(event: FormEvent) {
-    event.preventDefault();
-    if (!isValidZip(zipInput)) {
-      setZipError('Enter a 5-digit ZIP code');
-      return;
-    }
-    setZipError(null);
-    setZip(zipInput);
-  }
 
   const nextRadius = RADII.find((r) => r > radius);
 
@@ -100,27 +97,7 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
         <p className="muted">{online?.artist_name ?? artistName}</p>
       </header>
 
-      <div className="controls">
-        <form className="zip-field" onSubmit={submitZip} noValidate>
-          <label htmlFor="zip">ZIP code</label>
-          <input
-            id="zip"
-            inputMode="numeric"
-            autoComplete="postal-code"
-            maxLength={5}
-            value={zipInput}
-            aria-invalid={zipError ? true : undefined}
-            aria-describedby={zipError ? 'zip-error' : undefined}
-            onChange={(e) => setZipInput(e.target.value)}
-          />
-          {zipError && (
-            <p id="zip-error" role="alert" className="field-error">
-              {zipError}
-            </p>
-          )}
-        </form>
-        <RadiusPicker value={radius} onChange={setRadius} />
-      </div>
+      <LocationControls zip={zip} radius={radius} onZip={setZip} onRadius={setRadius} />
 
       <div className="nearby-layout">
       {state.kind === 'loaded' && <StockMap data={state.data} />}

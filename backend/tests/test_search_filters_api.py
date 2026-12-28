@@ -150,6 +150,13 @@ def test_ac47_next_year_is_allowed_and_no_later(client, catalog):
         app.dependency_overrides.pop(get_now)
 
 
+def test_ac47_genres_say_where_the_years_start(client, session, catalog):
+    assert client.get('/api/genres').json()['first_year'] == 1990
+    session.query(Album).filter(Album.title == 'Undated').one().year = 0  # Discogs' "unknown" isn't a year
+    session.commit()
+    assert client.get('/api/genres').json()['first_year'] == 1990
+
+
 @pytest.mark.parametrize('query', ['', 'q=stock&type=all&min_condition=VG&max_price=100', 'q=stock&sort=near&genre=Rock'])
 def test_ac47_the_number_of_queries_does_not_grow_with_the_catalog(client, session, query, monkeypatch):  # #260
     from tests.test_search_api import stocked_catalog

@@ -294,6 +294,8 @@ def genres(response: Response, session: Annotated[Session, Depends(get_session)]
     styles = defaultdict(Counter)
     for genre, style, count in genre_counts(session, now, AlbumGenre.style.is_not(None)):
         styles[genre][style] += count
-    return {'genres': [{'name': g, 'albums': n,
+    first_year = session.scalar(select(func.min(Album.year)).where(visible(Album, now), Album.year >= 1900))
+    return {'first_year': first_year,  # where Search's From and To lists start
+            'genres': [{'name': g, 'albums': n,
                         'styles': [s for s, _ in sorted(styles[g].items(), key=lambda kv: (-kv[1], kv[0]))[:STYLES_PER_GENRE]]}
                        for g, n in sorted(totals, key=lambda row: (-row[1], row[0]))]}

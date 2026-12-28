@@ -7,7 +7,7 @@ from app.config import Settings, settings
 from app.main import app
 from app.origin_secret import OriginSecretMiddleware
 
-SEARCH = "/api/search"  # q shorter than 2 chars: 200 with empty results, no data needed
+SEARCH = "/api/search?q=R"  # q shorter than 2 chars: 200 with empty results, no data needed
 
 
 @pytest.fixture

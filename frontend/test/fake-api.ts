@@ -71,7 +71,6 @@ const ROUTES: [RegExp, unknown][] = [
   [/\/api\/me\/import\/discogs$/, { configured: true, connected: true, username: 'crate_digger',
     job: { id: 1, status: 'done', added: 12, wishlisted: 3, skipped: 1, looking_up: 0, not_found: 0, error: null } }],
   [/\/api\/search\?/, { albums: [album], artists: [] }],
-  [/\/api\/browse\?/, { albums: [album], artists: [] }],
   [/\/api\/artists\/\d+/, { ...artist, bio: 'British-American rock band formed in London in 1967.', origin: 'London', image_url: null,
     genres: ['Rock'], discogs_url: 'https://www.discogs.com/artist/1', discography: { Studio: [album], Live: [], Compilations: [] } }],
   [/\/api\/albums\/\d+\/online$/, { album_id: 1, album_title: 'Rumours', artist_name: 'Fleetwood Mac',

@@ -21,7 +21,7 @@ system tests (#95) and the test-data seed (#96).
 | E2E (mocked API) | Playwright, 390 px + 1440 px; Chromium in `e2e`, WebKit + Firefox in `e2e-browsers` (#72) | `frontend/e2e/` | UI flows with the API faked by `page.route`, plus axe accessibility checks; `e2e/a11y.spec.ts` sweeps every screen (axe, 44 px targets, keyboard walkthroughs, #74) | `e2e` |
 | Visual | Playwright screenshots in the Playwright Linux image | `frontend/visual/` (#73) | Key screens in light and dark at 390 and 1440 px match committed baselines (AC-14); `npm run visual:docker` compares, `npm run visual:update` accepts a deliberate change | `visual` |
 | System | Playwright, real API + seeded MySQL | `frontend/e2e-system/` (#95) | The whole stack together, nothing mocked | `system` (#95) |
-| Acceptance | all of the above | the table below | AC-01 to AC-47, each at the level SPEC.md names | all |
+| Acceptance | all of the above | the table below | AC-01 to AC-51, each at the level SPEC.md names | all |
 
 **What a feature owes:** pytest for every API rule; a Vitest test for each piece of UI behavior;
 a Playwright test at 390 px and 1440 px for each core flow; the AC id in each of those tests.
@@ -42,6 +42,10 @@ the feature issue that will add them.
 | AC-45 | Nearby opens the last album opened on this device | Unit + E2E | `NearbyTab.test.tsx`, `e2e/nearby-tab.spec.ts` | done |
 | AC-46 | No album yet, or it's gone: record shops near you | API + Unit + E2E | `test_nearby_shops_api.py`, `NearbyTab.test.tsx`, `e2e/nearby-tab.spec.ts` | done |
 | AC-47 | One search API: words, every filter and the sort, in any combination | API | `test_search_filters_api.py` | done |
+| AC-48 | One Search page: filters hidden until asked for, a panel or a sheet, nothing moves | Unit + E2E | `SearchPage.test.tsx`, `e2e/search.spec.ts` | done |
+| AC-49 | Hidden filters stay on, are counted, and come off alone or all at once; year lists | Unit + E2E | `search.test.ts`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts` | done |
+| AC-50 | Artists above albums; one next step when nothing is found | Unit + E2E | `SearchPage.test.tsx`, `e2e/search.spec.ts` | done |
+| AC-51 | Old Genre, Year, results and Artists links open the new page | Unit + E2E | `search.test.ts`, `SearchPage.test.tsx`, `e2e/search.spec.ts` | done |
 | AC-05 | 8-day-old unverified listing warns | Unit | `test_freshness.py`, `test_nearby_stock_api.py` | done |
 | AC-06 | 2 missing reports in 24 h: flagged, sorts last | Unit + API | `test_freshness.py`, `test_nearby_stock_api.py` | done |
 | AC-07 | Second report the same day: 429 + message | API | `test_reports_api.py`, `ReportPage.test.tsx`, `e2e/reports.spec.ts` | done |
@@ -94,7 +98,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 | Collection rule 6: adding a copy, or switching one to another pressing, takes the album off the wishlist unless the wish is for another pressing | `test_collection_api.py` (add and edit), `test_handoff_api.py`, `test_discogs_import.py`, `CollectionPage.test.tsx`, `RecordPage.test.tsx`, `e2e-system/collection.spec.ts` (add, and the owner's edit steps) |
 | Discogs import rule 1: disconnect at any time, including during an import, which stops it | `test_discogs_import.py`, `ImportPage.test.tsx` |
 | Search rule 1: "Browse <genre or style> →" from the search box | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts` |
-| Search rules 2 and 5: Genre and Year tabs, one or more genres or styles (suggested as you type), decade and year | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts`; #179 Genre and Year tabs, several genres, suggestions: `test_search_api.py` (several genres, year alone, limits), `SearchPage.test.tsx`, `e2e/search.spec.ts` (four tabs at 344 px), `e2e-system/search.spec.ts` |
+| Search rule 3: one or more genres or styles (suggested as you type), and years | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts`; #179 Genre and Year tabs, several genres, suggestions: `test_search_api.py` (several genres, year alone, limits), `SearchPage.test.tsx`, `e2e/search.spec.ts` (four tabs at 344 px), `e2e-system/search.spec.ts` |
 | Navigation rules 1–4: icons and labels, bottom bar vs sidebar by window size, collapsible sidebar remembered, one-row header from 600 px; #239 logo, expand button and account menu in the sidebar; #250 no Sign in button on the sign-in screens, and Wishlist or Collection current there | `MainNav.test.tsx`, `Account.test.tsx`, `e2e/navigation.spec.ts` |
 | Store profiles rules 1–4 (#53): shop page, stock summary, hours, new arrivals, wishlist matches, follow | `test_stores_api.py`, `StorePage.test.tsx`, `e2e/stores.spec.ts`, `e2e/a11y.spec.ts` (/stores/1 signed in and out), `e2e-system/stores.spec.ts` |
 | Alerts and notifications rules 1–6 (#51): Alert me, inbox, unread count, You › Notifications | `test_alerts_api.py`, `AlertsInbox.test.tsx`, `YouPage.test.tsx`, `e2e/alerts.spec.ts`, `e2e/a11y.spec.ts` (/inbox, alert, notifications), `e2e-system/alerts.spec.ts` |

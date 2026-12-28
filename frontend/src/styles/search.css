@@ -1,30 +1,57 @@
-/* Search: Main/Genre/Years/DeskTopSearch and Night Session tokens. */
-.search-page { max-width: 1360px; padding: 28px 32px 48px; margin: auto; display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 28px; align-items: start; }
-.search-controls { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.search-title { margin: 0; }
-/* Desktop: the heading sits over the results, level with the tabs (DesktopSearch.dc.html, #180).
-   Browse uses the same spots, its genre steps spanning the row below, so switching tabs
-   never moves the title or the tabs. */
-@media (min-width: 900px) {
-  .search-page { grid-template-areas: 'controls title' 'controls results'; grid-template-rows: auto 1fr; row-gap: 18px; }
-  .search-page--picker { grid-template-areas: 'controls title' 'steps steps' 'results results'; grid-template-rows: auto auto 1fr; }
-  .search-title { grid-area: title; }
-  .search-controls { grid-area: controls; }
-  .search-results { grid-area: results; }
-  .browse-steps { grid-area: steps; max-width: 760px; }
-}
-/* The tabs fill the bar, labels centered (Main.dc.html, DesktopSearch.dc.html); each grows
-   from its label's width, so "Genre & year" stays on one line in the narrow desktop column. */
-.search-types { display: flex; gap: 4px; padding: 4px; background: var(--color-surface-sunken); border-radius: 12px; }
-.search-types a { flex: 1 1 auto; white-space: nowrap; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 8px 10px; font-size: 13px; font-weight: 700; border-radius: 9px; color: var(--color-text); text-decoration: none; }
-.search-types a[aria-current='page'] { background: var(--color-inverse-bg); color: var(--color-inverse-text); }
-.search-location { font-size: 13px; }
+/* Search (SPEC.md › Search): one page with filters you can show or hide (#276). */
+.search-page { box-sizing: border-box; width: 100%; max-width: 1360px; padding: 28px 32px 48px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.search-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 4px 24px; }
+.search-title { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.search-location { flex: none; margin: 0; font-size: 13px; }
 .search-location a { display: inline-flex; min-height: 44px; align-items: center; }
-.search-filters { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; border: 0; padding: 0; }
-.search-filters label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; border-radius: 10px; cursor: pointer; font-size: 14px; }
-.search-filters label:hover { background: var(--color-surface); }
-.search-filters input { accent-color: var(--color-text); width: 20px; height: 20px; }
+.search-bar { display: flex; align-items: center; gap: 4px 16px; min-height: 52px; }
+.search-toggle { flex: none; min-height: 44px; padding: 0 18px; border: 1.5px solid var(--color-text); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 700; cursor: pointer; }
+.search-count { flex: 1 1 auto; margin: 0; }
+.search-body--filters { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 28px; align-items: start; }
 .search-results { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+/* The last results stay in place, dimmed, until the new ones arrive. */
+.search-results--waiting > * { opacity: 0.6; }
+.search-heading { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.search-artists { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.search-artist span { flex: none; color: var(--color-link); font-weight: 700; font-size: 13px; }
+
+/* Filters: a panel beside the results on desktop, a sheet from the bottom on phones. */
+.filter-panel { box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.filter-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.filter-group h2, .filter-group h3 { margin: 0; font-size: 14px; font-weight: 700; }
+.filter-group h3 { margin-bottom: 10px; }
+.filter-group p { margin: 0; }
+.filter-group .text-button { align-self: flex-start; }
+.filter-pills, .filter-chips, .filter-suggestions { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.filter-pills button, .filter-chips li > button:not(.text-button), .filter-suggestions button { min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.filter-pills button[aria-pressed='true'] { border-color: var(--color-inverse-bg); background: var(--color-inverse-bg); color: var(--color-inverse-text); }
+.filter-pills button:disabled { opacity: 0.6; cursor: not-allowed; }
+.filter-suggestions button { border-style: dashed; }
+.filter-suggestions { margin-top: 10px; }
+.filter-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.filter-pair label, .filter-add label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--color-text-muted); }
+.filter-pair select, .filter-add input { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 10px; border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 16px; }
+.filter-add input { margin-top: 4px; }
+.filter-ticks { display: flex; flex-direction: column; }
+.filter-ticks label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
+.filter-ticks input { width: 20px; height: 20px; margin: 0; accent-color: var(--color-text); }
+
+.filter-sheet { box-sizing: border-box; width: 100%; max-width: 100%; max-height: min(90dvh, 100%); margin: auto 0 0; padding: 0; border: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-surface); color: var(--color-text); }
+.filter-sheet::backdrop { background: var(--color-backdrop); }
+.filter-sheet__body { display: flex; flex-direction: column; max-height: 90dvh; }
+.filter-sheet__header { display: flex; align-items: center; gap: 20px; padding: 14px 20px 6px; }
+.filter-sheet__header h1 { flex: 1; margin: 0; font-size: var(--display-sm); }
+.filter-sheet__groups { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding: 8px 20px 16px; }
+.filter-sheet__footer { padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border); }
+.filter-sheet .filter-ticks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+@media (max-width: 899px) {
+  .search-page { padding: 20px; gap: 14px; }
+  .search-top { flex-direction: column; align-items: flex-start; }
+  .search-bar { flex-wrap: wrap; min-height: 0; }
+  .search-count { flex-basis: 100%; }
+}
+/* Search results */
 .search-list { display: flex; flex-direction: column; gap: 10px; }
 .search-album { display: flex; gap: 12px; align-items: center; min-width: 0; padding: 10px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); text-decoration: none; color: var(--color-text); }
 .search-cover { display: block; flex: none; width: 64px; aspect-ratio: 1; background: var(--color-brass); border-radius: 6px; overflow: hidden; position: relative; }
@@ -35,32 +62,13 @@
 .search-album__info > .muted { font-size: 13px; }
 .search-album__info > strong { overflow-wrap: anywhere; }
 .search-stock { font-size: 12px; font-weight: 600; color: var(--color-ok); }
-.search-artist { display: flex; flex-direction: column; gap: 4px; min-height: 64px; padding: 14px; border: 1px solid var(--color-border); background: var(--color-surface); border-radius: 14px; color: var(--color-text); text-decoration: none; }
-.search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 18px; }
+.search-artist { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 16px; border: 1px solid var(--color-border); background: var(--color-surface); border-radius: 14px; color: var(--color-text); text-decoration: none; }
+.search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 18px; }
 .search-album--grid { display: flex; flex-direction: column; align-items: stretch; padding: 0; border: 0; background: transparent; }
 .search-album--grid .search-cover { width: 100%; }
-.browse-steps { display: flex; flex-direction: column; gap: 20px; }
-.genre-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.browse-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.browse-pills button { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: 999px; background: transparent; color: var(--color-text); cursor: pointer; }
-.browse-pills button[aria-pressed='true'] { background: var(--color-inverse-bg); color: var(--color-inverse-text); }
-@media (max-width: 899px) {
-  .search-page { display: flex; flex-direction: column; padding: 20px; gap: 20px; }
-  .search-controls, .search-results, .browse-steps { width: 100%; }
-  /* Phone: one row of chips that scrolls sideways instead of wrapping to three rows (#180). */
-  .search-filters { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; margin: 0 -20px; padding: 0 20px 2px; scrollbar-width: none; }
-  .search-filters label { flex: none; white-space: nowrap; padding: 0 14px 0 10px; border: 1px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); font-size: 13px; }
-  .search-controls { gap: 12px; }
-  .search-title { margin-bottom: -8px; }  /* 12 px to the tabs, as when it sat in the controls */
-  .search-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 .search-result { min-width: 0; }
 .search-attribution { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; font-size: 12px; }
 .search-pagination { display: flex; gap: 10px; }
-.search-results > .segmented { flex: 0 0 auto; }
-.genre-picker button { display: flex; align-items: center; min-height: 60px; padding: 10px; border: 2px solid var(--color-border); border-radius: 12px; color: var(--color-text); background: var(--color-surface); font-weight: 700; font-size: 13px; text-align: left; cursor: pointer; }
-.genre-picker button[aria-pressed='true'] { border-color: var(--color-accent); }
-.browse-cta { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 12px 16px; border-radius: 14px; background: var(--color-accent); color: var(--color-on-accent); text-decoration: none; font-weight: 700; }
 /* Wishlist heart on each album row (mockup Main.dc.html), outside the row's link. */
 .search-result { position: relative; }
 .search-result > .heart-button { position: absolute; top: 8px; right: 8px; }
@@ -70,20 +78,3 @@
 .search-genres { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .search-genres a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-border-strong); border-radius: 999px; color: var(--color-text); font-weight: 700; text-decoration: none; }
 .search-genres a:hover { border-color: var(--color-accent); }
-/* Desktop Browse: genres fill the wider steps column, four across at 760 px (#180). */
-@media (min-width: 900px) { .genre-picker { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } }
-/* Genre tab (#179): picked genres as removable chips, "Add a genre" with live suggestions. */
-.browse-chips, .browse-suggestions { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.browse-chips button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px;
-  background: var(--color-inverse-bg); color: var(--color-inverse-text); font: inherit; font-weight: 700; cursor: pointer; }
-.browse-suggestions button { min-height: 44px; padding: 0 14px; border: 1px dashed var(--color-border-strong); border-radius: 999px;
-  background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
-.browse-suggestions button:hover { border-style: solid; border-color: var(--color-accent); }
-.browse-add input { width: 100%; max-width: 420px; min-height: 48px; margin-top: 10px; padding: 0 14px; border: 1.5px solid var(--color-border-strong);
-  border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 16px; }
-.browse-add input:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
-.browse-steps > section > p.muted { margin: 8px 0 0; }
-.browse-back { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.browse-back a { display: inline-flex; align-items: center; min-height: 44px; }
-/* Four tabs fit a 344 px phone: tighter padding below 400 px. */
-@media (max-width: 399px) { .search-types a { padding: 8px 6px; } }

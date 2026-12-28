@@ -42,7 +42,7 @@ export function BrandMark() {
 export function MainNav() {
   // Browse by genre and year is part of search, so "Search" stays highlighted there too.
   const { pathname, search } = useLocation();
-  const searching = /^\/(search|genres|years|browse)(\/|$)/.test(pathname);
+  const searching = /^\/search(\/|$)/.test(pathname);
   const nearby = /^\/(nearby|albums\/\d+\/stores)\/?$/.test(pathname);  // any album's nearby stock (#258)
   // Signed out, Wishlist and Collection open Sign in: keep showing where you were going (#250).
   const goingTo = isAuthScreen(pathname) ? new URLSearchParams(search).get('return_to') ?? '' : '';

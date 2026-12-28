@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { SearchPage } from './pages/SearchPage';
+import { MovedSearch, SearchPage } from './pages/SearchPage';
 import { ArtistPage } from './pages/ArtistPage';
 import { AlbumPage } from './pages/AlbumPage';
 import { NearbyStockPage } from './pages/NearbyStockPage';
@@ -48,8 +48,8 @@ export function Placeholder({ title }: { title: string }) {
   return <main id="content" className="page shell-page"><h1 className="display">{title}</h1>
     <p className="muted">This part of Binhopper is coming soon.</p>
     <nav aria-label="Explore Binhopper" className="explore-links">
-      <Link to="/search">Search records</Link><Link to="/genres">Browse genres</Link>
-      <Link to="/years">Browse years</Link><Link to="/albums/1">Sample album</Link><Link to="/artists/1">Sample artist</Link>
+      <Link to="/search">Search records</Link><Link to="/search" state={{ filters: true }}>Browse genres and years</Link>
+      <Link to="/albums/1">Sample album</Link><Link to="/artists/1">Sample artist</Link>
       <Link to="/nearby">Find nearby stock</Link><Link to="/import">Import from Discogs</Link>
       <Link to="/collection/1">Your copy</Link><Link to="/records/1">Locate, hold or buy</Link>
       <Link to="/onboarding">Get started</Link><Link to="/stock/1/report">Report stock</Link>
@@ -94,7 +94,8 @@ function SearchEntry() {
   const [query, setQuery] = useState(params.get('q') ?? '');
   useEffect(() => { setQuery(params.get('q') ?? ''); }, [params]);
   return <form className="header-search" role="search" onSubmit={(event) => {
-    event.preventDefault(); navigate(`/search?q=${encodeURIComponent(query)}`);
+    event.preventDefault();
+    if (location.pathname !== '/search') navigate(`/search?q=${encodeURIComponent(query)}`);  // on Search, typing already searched
   }}><label htmlFor="global-search" className="sr-only">Search records</label>
     <input id="global-search" type="search" value={query} placeholder="Artist, album, label…"
       onChange={(event) => {
@@ -130,10 +131,10 @@ export function AppShell() {
     <Routes>
       <Route path="/" element={<Navigate to="/search" replace />} />
       <Route path="/search" element={<SearchPage />} />
-      <Route path="/genres" element={<SearchPage />} />
-      <Route path="/genres/:genre/years" element={<SearchPage />} />
-      <Route path="/years" element={<SearchPage />} />
-      <Route path="/browse" element={<SearchPage />} />
+      <Route path="/genres" element={<MovedSearch filters />} />
+      <Route path="/genres/:genre/years" element={<MovedSearch />} />
+      <Route path="/years" element={<MovedSearch filters />} />
+      <Route path="/browse" element={<MovedSearch />} />
       <Route path="/artists/:id" element={<ArtistPage />} />
       <Route path="/albums/:id" element={<AlbumPage />} />
       <Route path="/albums/:id/stores" element={<StockRoute />} />

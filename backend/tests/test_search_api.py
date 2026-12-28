@@ -70,7 +70,7 @@ def add_genres(session, *rows):
     session.commit()
 
 
-def test_genres_list_every_genre_with_its_styles(client, session):  # Search rule 5
+def test_genres_list_every_genre_with_its_styles(client, session):  # Search rule 3
     load(session)
     add_genres(session, ('Loveless', 'Rock', ['Shoegaze', 'Noise']), ('Souvlaki', 'Rock', ['Shoegaze']),
                ('Kind of Blue', 'Jazz', ['Modal']), ('Brass album', 'Brass & Military', []))
@@ -96,13 +96,13 @@ def test_search_suggests_matching_genres_and_styles(client, session):  # Search 
     assert client.get('/api/search', params={'q': 'shoe', 'type': 'artists'}).json()['genres'] == []
 
 
-def test_browse_by_style(client, session):  # Search rule 5
+def test_browse_by_style(client, session):  # Search rule 3
     load(session)
     add_genres(session, ('Loveless', 'Rock', ['Shoegaze']))
     assert [a['title'] for a in client.get('/api/browse?genre=Shoegaze').json()['albums']] == ['Loveless']
 
 
-def test_browse_several_genres_or_a_year_alone(client, session):  # Search rule 5 (#179)
+def test_browse_several_genres_or_a_year_alone(client, session):  # Search rule 3 (#179)
     load(session)
     add_genres(session, ('Loveless', 'Rock', ['Shoegaze']))
     both = client.get('/api/browse', params=[('genre', 'Shoegaze'), ('genre', 'Jazz')]).json()['albums']

@@ -195,7 +195,7 @@ def albums(session, now, center, radius, filters: Filters, q=None, sort="popular
         statement = statement.where(or_(Album.title.ilike(pattern, escape='\\'),
                                          Artist.name.ilike(pattern, escape='\\'), label_match))
     if filters.genre:
-        # Any of the picked genres or styles (Search rule 5): "Punk + Metal" shows both.
+        # Any of the picked genres or styles (Search rule 3): "Punk + Metal" shows both.
         names = [g.lower() for g in filters.genre]
         statement = statement.where(exists(select(AlbumGenre.id).where(AlbumGenre.album_id == Album.id,
                    or_(func.lower(AlbumGenre.genre).in_(names), func.lower(AlbumGenre.style).in_(names)))))
@@ -276,7 +276,7 @@ def browse(session: Annotated[Session, Depends(get_session)], now: Annotated[dat
            filters: Annotated[Filters, Depends(read_filters)], sort: Literal['popular', 'near'] = 'popular',
            zip: Annotated[str, Query(pattern=r'^\d{5}$')] = '10011', radius: int = 25,
            limit: Annotated[int, Query(ge=1, le=100)] = 50, offset: Annotated[int, Query(ge=0, le=10000)] = 0):
-    """Albums in any of the picked genres or styles, in the picked years, or both (Search rule 5)."""
+    """Albums in any of the picked genres or styles, in the picked years, or both (Search rule 3)."""
     if not filters.genre and filters.year_from is None and filters.year_to is None:
         raise HTTPException(422, 'Pick a genre or a year')
     center = origin(session, zip, radius)
@@ -286,7 +286,7 @@ def browse(session: Annotated[Session, Depends(get_session)], now: Annotated[dat
 @router.get('/genres', dependencies=[per_ip(SEARCH)])
 def genres(response: Response, session: Annotated[Session, Depends(get_session)],
            now: Annotated[datetime, Depends(get_now)]):
-    """Every genre in the catalog, most albums first, each with its most common styles (Search rule 5)."""
+    """Every genre in the catalog, most albums first, each with its most common styles (Search rule 3)."""
     albums = func.count(func.distinct(AlbumGenre.album_id))
     totals = session.execute(select(AlbumGenre.genre, albums).join(Album, Album.id == AlbumGenre.album_id)
                              .where(visible(Album, now)).group_by(AlbumGenre.genre)).all()

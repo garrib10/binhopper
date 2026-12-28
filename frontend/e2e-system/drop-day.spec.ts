@@ -8,7 +8,7 @@ test('AC-60 to AC-63 a saved list survives a reload and shapes the route', async
   await page.getByRole('link', { name: 'Plan your day' }).click();
   await expect(page.locator('.drop-summary')).toHaveText(/ to go · 0 on your list · 3 shops near you$/);
   const saved = page.waitForResponse((r) => /\/api\/me\/drop-day\/picks\/\d+$/.test(r.url()));
-  await page.getByRole('button', { name: 'Demos & Detours on my list' }).click();
+  await page.getByRole('button', { name: 'Add Demos & Detours' }).click();
   expect((await saved).status()).toBe(204);
   await page.reload();
   await expect(page.locator('.drop-summary')).toHaveText(/1 on your list/);

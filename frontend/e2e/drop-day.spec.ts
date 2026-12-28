@@ -24,7 +24,7 @@ test('AC-60 to AC-63 from Search to a list and a route for the day', async ({ pa
   await page.getByLabel('Find a release').fill('porch');
   await expect(page.locator('.drop-release')).toHaveCount(1);
   const saved = page.waitForResponse((r) => r.url().endsWith('/picks/6'));
-  await page.getByRole('button', { name: 'Porch Songs on my list' }).click();
+  await page.getByRole('button', { name: 'Add Porch Songs' }).click();
   await saved;
   await expect(summary(page)).toHaveText(/3 on your list/);
   await page.reload();

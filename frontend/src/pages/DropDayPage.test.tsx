@@ -96,11 +96,11 @@ describe('Record Store Day (#57)', () => {
   it('AC-62 adds and removes at once, and saves it', async () => {
     const saved: string[] = [];
     api({ pick: (method, id) => { saved.push(`${method} ${id}`); return gone(); } }); open();
-    const garden = await screen.findByRole('button', { name: 'Night Garden on my list' });
+    const garden = await screen.findByRole('button', { name: 'On list: Night Garden' });
     expect(garden).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(garden);
     expect(garden).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(screen.getByRole('button', { name: 'Porch Songs on my list' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add Porch Songs' }));
     expect(screen.getByRole('button', { name: 'My list (2)' })).toBeVisible();
     await waitFor(() => expect(saved).toEqual(['DELETE 1', 'POST 6']));
   });
@@ -109,7 +109,7 @@ describe('Record Store Day (#57)', () => {
     const saved: string[] = [];
     let finish = () => {};
     api({ pick: (method) => { saved.push(method); return saved.length === 1 ? new Promise((r) => { finish = () => r(gone()); }) : gone(); } }); open();
-    const button = await screen.findByRole('button', { name: 'Porch Songs on my list' });
+    const button = await screen.findByRole('button', { name: 'Add Porch Songs' });
     await userEvent.click(button); await userEvent.click(button);
     await waitFor(() => expect(saved).toEqual(['POST']));
     expect(button).toHaveAttribute('aria-pressed', 'false');
@@ -121,7 +121,7 @@ describe('Record Store Day (#57)', () => {
   it.each([[500, "Couldn't update your list. Try again."], [404, "Porch Songs isn't on the release list any more."]])(
     'AC-62 a failed save (%i) puts it back and says so', async (status, message) => {
       api({ pick: () => Response.json({ detail: 'x' }, { status }) }); open();
-      const button = await screen.findByRole('button', { name: 'Porch Songs on my list' });
+      const button = await screen.findByRole('button', { name: 'Add Porch Songs' });
       await userEvent.click(button);
       expect(await screen.findByRole('alert')).toHaveTextContent(message);
       expect(button).toHaveAttribute('aria-pressed', 'false');

@@ -152,7 +152,7 @@ function ReleaseRow({ release, on, signedIn, onToggle }: { release: DropReleaseV
   return <li className="drop-release">
     <span className="drop-disc" aria-hidden="true" />
     <div><strong>{release.title}</strong><span>{release.artist}</span>{about(release) && <span className="muted">{about(release)}</span>}</div>
-    {signedIn ? <button type="button" className="drop-toggle" aria-pressed={on} aria-label={`${release.title} on my list`} onClick={onToggle}>{on ? 'On list' : '+ Add'}</button>
+    {signedIn ? <button type="button" className="drop-toggle" aria-pressed={on} aria-label={on ? `On list: ${release.title}` : `Add ${release.title}`} onClick={onToggle}>{on ? 'On list' : '+ Add'}</button>
       : <Link className="drop-toggle" to={signIn('/record-store-day')} aria-label={`Sign in to add ${release.title} to your list`}>+ Add</Link>}
   </li>;
 }

@@ -78,7 +78,7 @@ describe('Barcode scan (#50)', () => {
     renderPage();
     await userEvent.type(screen.getByLabelText('Barcode'), '000000000000{Enter}');
     expect(await screen.findByRole('heading', { name: 'No match for that barcode' })).toBeVisible();
-    expect(screen.getByText("Discogs doesn't have it either.")).toBeVisible();
+    expect(screen.getByText("Discogs has no official vinyl for it either.")).toBeVisible();
   });
 
   it("AC-44 when Discogs couldn't be asked, it says so, and Try again asks again", async () => {

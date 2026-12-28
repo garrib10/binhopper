@@ -3397,7 +3397,7 @@
     },
     "/api/barcode/{code}": {
       "get": {
-        "description": "Rule 2: the pressings with this barcode (UPC or its EAN form), up to 10. When the catalog\nhas none, a signed-in scan asks Discogs and saves what it returns (rule 5).",
+        "description": "Rule 2: the official pressings with this barcode (UPC or its EAN form), up to 10. When the catalog\nhas none, a signed-in scan asks Discogs and saves what it returns (rule 5).",
         "operationId": "lookup_api_barcode__code__get",
         "parameters": [
           {

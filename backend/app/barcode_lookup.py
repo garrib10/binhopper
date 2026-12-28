@@ -27,10 +27,18 @@ MISS_LASTS = timedelta(hours=24)
 MAX_RELEASES = 10
 CALL_TIMEOUT = 4.0  # seconds, each request
 BUDGET = 8.0  # seconds, all of them
+UNOFFICIAL = "Unofficial Release"  # Discogs' name for a bootleg or counterfeit
 
 
 class Unavailable(Exception):
     """Discogs couldn't be asked, or didn't answer properly. Never remembered as a miss."""
+
+
+def official_vinyl(result: dict) -> bool:
+    """Scans leave out bootlegs: they copy the real record's barcode (rule 2)."""
+    names = [*(result.get("format") or []),
+             *(d for f in result.get("formats") or [] for d in f.get("descriptions") or [])]
+    return "Vinyl" in names and UNOFFICIAL not in names
 
 
 def miss_key(digits: str) -> str:
@@ -72,7 +80,7 @@ def lookup(queue: RequestQueue, digits: str, now: datetime,
 def _lookup(queue, digits, now, deadline, clock) -> list[int]:
     db = queue.session
     results = queue.search_barcode(miss_key(digits))["results"]
-    releases = [r for r in results if "Vinyl" in (r.get("format") or [])][:MAX_RELEASES]
+    releases = [r for r in results if official_vinyl(r)][:MAX_RELEASES]
     if not releases:
         return []
     ids, problem = [], None

@@ -69,6 +69,7 @@ test('AC-62 signed out, adding goes to sign-in', async ({ page }) => {
 
 for (const theme of ['light', 'dark'] as const) {
   test(`AC-61 every state passes axe and fits the page, long names too (${theme})`, async ({ page }) => {
+    test.setTimeout(120_000);  // 9 pages, each with an axe scan
     await page.emulateMedia({ colorScheme: theme });
     await fakeApi(page);
     await page.route('**/api/drop-day', (r) => r.fulfill({ json: { drop_day: dropDay() } }));

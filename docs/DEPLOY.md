@@ -592,24 +592,57 @@ and never prefetch or bulk-download tiles; see the
 The built app **has no production default tile service**: without both variables
 below it shows a map-unavailable message and keeps the usable shop list.
 
-Configure separately for Vercel Production and Preview → staging, then rebuild:
+**Provider: Geoapify, Free plan** (#259; the owner holds the account). Terms checked 2026-12-28:
 
-- `VITE_MAP_TILE_URL`: the provider's HTTPS **XYZ raster** template with `{z}/{x}/{y}`.
-- `VITE_MAP_ATTRIBUTION`: the provider's full required credit. Text and HTTPS
-  links are supported; other markup and attributes are discarded.
+| | |
+| --- | --- |
+| Limit | [3,000 credits a day](https://www.geoapify.com/pricing/), shared by all free projects in the account. A tile is [0.25 credit](https://www.geoapify.com/pricing-details/), so up to 12,000 tiles a day |
+| Cost and use | No credit card; commercial use allowed |
+| Over the limit | Geoapify's pages differ: "soft" limits with a request to upgrade, or refused requests (HTTP 429). If tiles are refused, the shop list still works |
+| Credit | Geoapify, OpenMapTiles and OpenStreetMap, [all linked](https://apidocs.geoapify.com/docs/maps/map-tiles/) |
 
-Provider choices, checked 2026-10-25 (confirm current terms before activating):
+Set both in Vercel for Production and for Preview → `staging`, **before** the build that should show the map:
 
-| Provider | Free tier and limit | Fit |
-| --- | --- | --- |
-| [Geoapify](https://www.geoapify.com/pricing/) | 3,000 credits/day, up to 5 requests/second; [raster tiles cost 0.25 credit/request](https://apidocs.geoapify.com/docs/maps), hence up to 12,000 tiles/day if no other APIs consume credits | Recommended starting option; provide both Geoapify and OSM attribution, including the required followed Geoapify link. |
-| [Stadia Maps](https://stadiamaps.com/pricing) | 200,000 credits/month; Free excludes commercial use and has no overage. Credits are shared with other APIs; tile styles/sizes can have different costs. | Alternative for eligible personal/noncommercial deployments; commercial use needs a paid plan (Starter currently $20/month). |
+- `VITE_MAP_TILE_URL`: `https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=<key>`
+- `VITE_MAP_ATTRIBUTION`, exactly:
 
-Use the selected provider's dashboard-generated raster URL and attribution;
-do not paste a vector style JSON URL into Leaflet. A Geoapify-style attribution
-is `Powered by <a href="https://www.geoapify.com/">Geoapify</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>`.
-Restrict any browser-public tile credential to the app's exact domains and tile
-scope in the provider dashboard; frontend build values are public. Never place
+  ```html
+  Powered by <a href="https://www.geoapify.com/">Geoapify</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+  ```
+
+  Only text and HTTPS links are kept, so an `http://` link would lose its link.
+
+Restrict the key in [Geoapify › My projects](https://myprojects.geoapify.com/) › the project › **API keys** ›
+**Allowed HTTP referrers**. Entries are regular expressions. "Allowed origins" doesn't fit: browsers don't
+send an `Origin` header for map images.
+
+```
+^https://binhopper\.vercel\.app(/.*)?$
+^https://binhopper-git-staging-garrib11\.vercel\.app(/.*)?$
+```
+
+Then check that the key works for the app and nowhere else. Paste this, then paste the key and press Enter
+(it isn't shown or saved):
+
+```bash
+read -rs KEY
+check() { curl -s -o /dev/null -w "%{http_code} $1 (want $2)\n" -e "$1" \
+  "https://maps.geoapify.com/v1/tile/osm-bright/16/$((12000 + RANDOM % 4000))/$((24000 + RANDOM % 1500)).png?apiKey=$KEY"; }
+check https://example.com/ "401 or 403"
+check https://binhopper.vercel.app/ 200
+check https://binhopper-git-staging-garrib11.vercel.app/ 200
+unset KEY
+```
+
+It asks for random, out-of-the-way tiles on purpose. Geoapify serves tiles it has already cached to anyone,
+even without a key (seen 2026-12-28), so a popular tile answers 200 whatever the restriction is.
+
+Changing provider means changing both variables, this section and the Privacy Policy
+(`PrivacyPage.tsx` › Who helps run Binhopper). [Stadia Maps](https://stadiamaps.com/pricing) was the
+alternative; its free plan excludes commercial use (checked 2026-10-25). Use a raster XYZ URL, not a
+vector style JSON URL.
+
+The key is public (it's in every tile's address), so the restriction is what protects it. Never place
 DISCOGS_TOKEN or another private service credential in a VITE_ variable.
 Set quota alerts and keep a hard usage cap if available. Panning and zooming use
 more tiles, so tile quota is not the same as map views. A provider outage leaves

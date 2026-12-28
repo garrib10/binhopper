@@ -176,3 +176,32 @@ for (const width of [344, 360, 375, 393, 412]) {
     }
   });
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`#259 the map credits Geoapify, OpenMapTiles and OpenStreetMap, readable in ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    const credit = page.locator('.stock-map .leaflet-control-attribution');
+    for (const [name, href] of [['Geoapify', 'https://www.geoapify.com/'], ['© OpenMapTiles', 'https://openmaptiles.org/'],
+      ['© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright']]) {
+      await expect(credit.getByRole('link', { name })).toHaveAttribute('href', href);
+      await expect(credit.getByRole('link', { name })).toBeVisible();
+    }
+    // The longer credit wraps on a phone: it must stay inside the map and leave most of it clear.
+    const map = (await page.locator('.stock-map').boundingBox())!;
+    const box = (await credit.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(map.x);
+    expect(box.height).toBeLessThan(map.height / 4);
+    expect((await new AxeBuilder({ page }).include('.stock-map').analyze()).violations).toEqual([]);
+    await page.locator('.stock-map').screenshot({ path: test.info().outputPath(`credit-${theme}.png`) });
+  });
+}
+
+test('#259 when tiles are refused, the pins, credit and shop list still work', async ({ page }) => {
+  let refused = 0;
+  await page.route('https://tiles.binhopper.test/**', (route) => { refused += 1; return route.fulfill({ status: 429, body: '' }); });
+  await page.reload();
+  await expect(page.locator('.shop-marker')).toHaveCount(2);
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  await expect(page.getByRole('heading', { name: '2 stores have it' })).toBeVisible();
+  await expect(page.locator('.leaflet-control-attribution')).toContainText('Geoapify');
+});

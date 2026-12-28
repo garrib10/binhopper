@@ -94,6 +94,7 @@ export interface HoldView {
   price_now: number | null;
   wishlist_item_id: number | null;
   copy_id: number | null;
+  extensions_left: number;
 }
 
 export interface ImportChoice {

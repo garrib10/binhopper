@@ -116,8 +116,8 @@ function HoldCard({ hold, onChange }: { hold: HoldView; onChange: (hold: HoldVie
       : <div className="hold-card__actions">
         <a className="button button--secondary" href={`https://www.google.com/maps/dir/?api=1&destination=${hold.store.lat},${hold.store.lng}`}>Directions</a>
         {phone && <a className="button button--secondary" href={`tel:${phone}`}>Call</a>}
-        <button type="button" className="button button--secondary" disabled={busy}
-          onClick={() => act(async () => onChange(await extendHold(hold.id)))}>Extend a day</button>
+        {hold.extensions_left > 0 && <button type="button" className="button button--secondary" disabled={busy}
+          onClick={() => act(async () => onChange(await extendHold(hold.id)))}>Extend a day ({hold.extensions_left} left)</button>}
         <button type="button" className="button button--secondary hold-card__cancel" onClick={() => setConfirmCancel(true)}>Cancel</button>
       </div>}
     <button type="button" className="button button--inverse button--block" disabled={busy}

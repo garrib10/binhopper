@@ -1,6 +1,7 @@
 """Local catalog search/browse only: never calls Discogs from a request."""
 from datetime import datetime, timedelta
 from collections import Counter, defaultdict
+from dataclasses import dataclass, field
 from typing import Annotated, Literal
 from urllib.parse import urlencode, urlsplit
 
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db import get_session
 from app.geo import bounding_box, haversine_mi, within_radius
+from app.grades import GRADES
 from app.models import Album, AlbumGenre, Artist, Pressing, StockListing, Store, WishlistItem, ZipCode
 from app.inventory import visible_inventory
 from app.rate_limit import SEARCH, per_ip
@@ -38,14 +40,76 @@ def origin(session, zip, radius):
     return row
 
 
-def listing_terms(lp, new, used, under_30, now):
+MAX_GENRES = 10
+MAX_PRICES = (20, 30, 50, 100)
+
+
+@dataclass
+class Filters:
+    """Everything Search can be narrowed by (Search rule 3). Shared by /search and /browse."""
+    genre: list[str] = field(default_factory=list)
+    year_from: int | None = None
+    year_to: int | None = None
+    lp: bool = False
+    new: bool = False
+    used: bool = False
+    under_30: bool = False
+    max_price: int | None = None
+    min_condition: str | None = None
+    in_stock_nearby: bool = False
+
+    @property
+    def by_copy(self) -> bool:
+        """Only albums with a copy that matches, so stock has to be checked."""
+        return bool(self.new or self.used or self.under_30 or self.max_price or self.min_condition)
+
+    @property
+    def any(self) -> bool:
+        return bool(self.genre or self.year_from or self.year_to or self.lp or self.in_stock_nearby or self.by_copy)
+
+
+def read_filters(now: Annotated[datetime, Depends(get_now)],
+                 genre: Annotated[list[str] | None, Query()] = None,
+                 year_from: int | None = None, year_to: int | None = None,
+                 decade: Annotated[int | None, Query(ge=1900, le=2100)] = None,
+                 year: Annotated[int | None, Query(ge=1900, le=2109)] = None,
+                 lp: bool = False, new: bool = False, used: bool = False, under_30: bool = False,
+                 max_price: int | None = None, min_condition: Literal['VG', 'VG+', 'NM'] | None = None,
+                 in_stock_nearby: bool = False) -> Filters:
+    """Check the filters in the URL. `decade`, `year` and `under_30` are the older spellings, kept for old links."""
+    genre = list(dict.fromkeys(g.strip() for g in genre or [] if g.strip()))
+    if len(genre) > MAX_GENRES or any(len(g) > 60 for g in genre):
+        raise HTTPException(422, f'Pick up to {MAX_GENRES} genres')
+    if decade is not None and (decade % 10 or (year is not None and not decade <= year < decade + 10)):
+        raise HTTPException(422, 'Choose a decade boundary and a year inside that decade')
+    newest = now.year + 1
+    if any(y is not None and not 1900 <= y <= newest for y in (year_from, year_to)):
+        raise HTTPException(422, f'Pick years from 1900 to {newest}')
+    if year_from is not None and year_to is not None and year_from > year_to:
+        raise HTTPException(422, "The From year can't be after the To year")
+    if year_from is None and year_to is None:
+        if year is not None:
+            year_from = year_to = year
+        elif decade is not None:
+            year_from, year_to = decade, decade + 9
+    if max_price is not None and max_price not in MAX_PRICES:
+        raise HTTPException(422, 'Pick a highest price of $20, $30, $50 or $100')
+    return Filters(genre, year_from, year_to, lp, new, used, under_30, max_price, min_condition, in_stock_nearby)
+
+
+def listing_terms(filters: Filters, now):
+    """What a copy must match: one copy has to pass every filter, not one copy each."""
     terms = [StockListing.quantity > 0, Store.active.is_(True), visible(Pressing, now), visible_inventory(now)]
-    if lp:
+    if filters.lp:
         terms.append(Pressing.format.ilike("%LP%"))
-    if new != used:
-        terms.append(StockListing.condition == "New" if new else StockListing.condition != "New")
-    if under_30:
+    if filters.new != filters.used:
+        terms.append(StockListing.condition == "New" if filters.new else StockListing.condition != "New")
+    if filters.min_condition:  # used copies only: a new copy always passes
+        terms.append(StockListing.condition.in_(["New", *GRADES[GRADES.index(filters.min_condition):]]))
+    if filters.under_30:
         terms.append(StockListing.price < 30)
+    if filters.max_price:
+        terms.append(StockListing.price <= filters.max_price)
     return terms
 
 
@@ -99,7 +163,7 @@ def genre_counts(session, now, *where):
 
 def genre_matches(session, now, q, limit=3):
     """Genres and styles named like the search, for "Browse Shoegaze →" (SPEC › Search rule 1)."""
-    pattern = '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+    pattern = like(q)
     rows = genre_counts(session, now, or_(AlbumGenre.genre.ilike(pattern, escape='\\'),
                                           AlbumGenre.style.ilike(pattern, escape='\\')))
     totals, parents = Counter(), defaultdict(Counter)
@@ -115,31 +179,34 @@ def genre_matches(session, now, q, limit=3):
     return [{'name': name, 'genre': parents[name].most_common(1)[0][0]} for name in ranked[:limit]]
 
 
-def albums(session, now, center, radius, q=None, genre=None, decade=None, year=None,
-           lp=False, new=False, used=False, under_30=False, in_stock_nearby=False,
-           sort="popular", limit=50, offset=0):
-    terms = listing_terms(lp, new, used, under_30, now)
+def like(q):
+    """A "contains" pattern where % and _ in the search are plain characters."""
+    return '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+
+
+def albums(session, now, center, radius, filters: Filters, q=None, sort="popular", limit=50, offset=0):
+    terms = listing_terms(filters, now)
     # Ids first, then the page's albums: sorting whole rows (tracklists and all) is what's slow (#260).
     statement = select(Album.id).join(Artist).where(visible(Album, now), visible(Artist, now))
     if q:
-        pattern = '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+        pattern = like(q)
         label_match = exists(select(Pressing.id).where(Pressing.album_id == Album.id,
                     visible(Pressing, now), Pressing.label.ilike(pattern, escape='\\')))
         statement = statement.where(or_(Album.title.ilike(pattern, escape='\\'),
                                          Artist.name.ilike(pattern, escape='\\'), label_match))
-    if genre:
+    if filters.genre:
         # Any of the picked genres or styles (Search rule 5): "Punk + Metal" shows both.
-        names = [g.lower() for g in ([genre] if isinstance(genre, str) else genre)]
+        names = [g.lower() for g in filters.genre]
         statement = statement.where(exists(select(AlbumGenre.id).where(AlbumGenre.album_id == Album.id,
                    or_(func.lower(AlbumGenre.genre).in_(names), func.lower(AlbumGenre.style).in_(names)))))
-    if decade is not None:
-        statement = statement.where(Album.year.between(decade, decade + 9))
-    if year is not None:
-        statement = statement.where(Album.year == year)
-    if lp:
+    if filters.year_from is not None:
+        statement = statement.where(Album.year >= filters.year_from)
+    if filters.year_to is not None:
+        statement = statement.where(Album.year <= filters.year_to)
+    if filters.lp:
         statement = statement.where(exists(select(Pressing.id).where(Pressing.album_id == Album.id,
                                     visible(Pressing, now), Pressing.format.ilike('%LP%'))))
-    if in_stock_nearby or sort == 'near':
+    if filters.in_stock_nearby or sort == 'near':
         # Nearby store counts for every album at once, so ranking and paging happen in the
         # database instead of one album at a time (#260).
         nearby = stores_within(session, center, radius)
@@ -149,7 +216,7 @@ def albums(session, now, center, radius, q=None, genre=None, decade=None, year=N
                    .select_from(StockListing).join(Pressing).join(Store)
                    .where(StockListing.store_id.in_(nearby), *terms).group_by(Pressing.album_id).subquery())
         statement = statement.join(stocked, stocked.c.album_id == Album.id)
-    elif new or used or under_30:
+    elif filters.by_copy:
         statement = statement.where(exists(
             select(StockListing.id).join(Pressing).join(Store).where(Pressing.album_id == Album.id, *terms)))
     if sort == 'near':
@@ -171,52 +238,49 @@ def by_code_point(session, column):
     return collate(column, 'utf8mb4_0900_bin') if session.get_bind().dialect.name == 'mysql' else column
 
 
-MAX_BROWSE_GENRES = 10
+ARTIST_MATCHES = 6
+
+
+def artist_matches(session, now, q, limit, offset=0):
+    rows = session.scalars(select(Artist).where(visible(Artist, now), Artist.name.ilike(like(q), escape='\\'))
+                           .order_by(Artist.name, Artist.id).limit(limit).offset(offset)).all()
+    return [{'id': a.id, 'name': a.name,
+             'image_url': fresh_image(a.image_url, getattr(a, 'image_fetched_at', None), now)} for a in rows]
 
 
 @router.get('/search', dependencies=[per_ip(SEARCH)])
 def search(session: Annotated[Session, Depends(get_session)], now: Annotated[datetime, Depends(get_now)],
-           q: Annotated[str, Query(max_length=200)] = '', type: Literal['albums', 'artists'] = 'albums',
+           filters: Annotated[Filters, Depends(read_filters)],
+           q: Annotated[str, Query(max_length=200)] = '', type: Literal['albums', 'artists', 'all'] = 'albums',
+           sort: Literal['popular', 'near'] = 'popular',
            zip: Annotated[str, Query(pattern=r'^\d{5}$')] = '10011', radius: int = 25,
-           lp: bool = False, new: bool = False, used: bool = False, under_30: bool = False,
-           in_stock_nearby: bool = False, limit: Annotated[int, Query(ge=1, le=100)] = 50,
-           offset: Annotated[int, Query(ge=0, le=10000)] = 0):
-    if len(q.strip()) < 2:
+           limit: Annotated[int, Query(ge=1, le=100)] = 50, offset: Annotated[int, Query(ge=0, le=10000)] = 0):
+    """One search for words, filters or both (Search rules 1 and 3). With neither, popular records in
+    stock nearby. `type=all` adds the first few matching artists to the albums."""
+    q = q.strip()
+    if len(q) == 1 or (not q and type == 'artists'):
         return {'albums': [], 'artists': [], 'genres': []}
     center = origin(session, zip, radius)
     if type == 'artists':
-        pattern = '%' + q.strip().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
-        rows = session.scalars(select(Artist).where(visible(Artist, now), Artist.name.ilike(pattern, escape='\\'))
-                               .order_by(Artist.name, Artist.id).limit(limit).offset(offset)).all()
-        return {'albums': [], 'genres': [], 'artists': [{'id': a.id, 'name': a.name,
-            'image_url': fresh_image(a.image_url, getattr(a, 'image_fetched_at', None), now)} for a in rows]}
-    return {'artists': [], 'genres': genre_matches(session, now, q.strip()) if offset == 0 else [],
-            'albums': albums(session, now, center, radius, q=q.strip(), lp=lp, new=new, used=used,
-                             under_30=under_30, in_stock_nearby=in_stock_nearby, limit=limit, offset=offset)}
+        return {'albums': [], 'genres': [], 'artists': artist_matches(session, now, q, limit, offset)}
+    if not q and not filters.any:
+        filters.in_stock_nearby = True
+    first = q and offset == 0
+    return {'artists': artist_matches(session, now, q, ARTIST_MATCHES) if first and type == 'all' else [],
+            'genres': genre_matches(session, now, q) if first else [],
+            'albums': albums(session, now, center, radius, filters, q=q, sort=sort, limit=limit, offset=offset)}
 
 
 @router.get('/browse', dependencies=[per_ip(SEARCH)])
 def browse(session: Annotated[Session, Depends(get_session)], now: Annotated[datetime, Depends(get_now)],
-           genre: Annotated[list[str] | None, Query()] = None,
-           decade: Annotated[int | None, Query(ge=1900, le=2100)] = None,
-           year: Annotated[int | None, Query(ge=1900, le=2109)] = None,
-           sort: Literal['popular', 'near'] = 'popular',
+           filters: Annotated[Filters, Depends(read_filters)], sort: Literal['popular', 'near'] = 'popular',
            zip: Annotated[str, Query(pattern=r'^\d{5}$')] = '10011', radius: int = 25,
-           lp: bool = False, new: bool = False, used: bool = False, under_30: bool = False,
-           in_stock_nearby: bool = False, limit: Annotated[int, Query(ge=1, le=100)] = 50,
-           offset: Annotated[int, Query(ge=0, le=10000)] = 0):
-    """Albums in any of the picked genres or styles, in a decade or year, or both (Search rule 5)."""
-    genre = list(dict.fromkeys(g.strip() for g in genre or [] if g.strip()))
-    if len(genre) > MAX_BROWSE_GENRES or any(len(g) > 60 for g in genre):
-        raise HTTPException(422, f'Pick up to {MAX_BROWSE_GENRES} genres')
-    if not genre and decade is None and year is None:
+           limit: Annotated[int, Query(ge=1, le=100)] = 50, offset: Annotated[int, Query(ge=0, le=10000)] = 0):
+    """Albums in any of the picked genres or styles, in the picked years, or both (Search rule 5)."""
+    if not filters.genre and filters.year_from is None and filters.year_to is None:
         raise HTTPException(422, 'Pick a genre or a year')
-    if decade is not None and (decade % 10 or (year is not None and not decade <= year < decade + 10)):
-        raise HTTPException(422, 'Choose a decade boundary and a year inside that decade')
     center = origin(session, zip, radius)
-    return {'artists': [], 'albums': albums(session, now, center, radius, genre=genre,
-             decade=decade, year=year, sort=sort, lp=lp, new=new, used=used, under_30=under_30,
-             in_stock_nearby=in_stock_nearby, limit=limit, offset=offset)}
+    return {'artists': [], 'albums': albums(session, now, center, radius, filters, sort=sort, limit=limit, offset=offset)}
 
 
 @router.get('/genres', dependencies=[per_ip(SEARCH)])

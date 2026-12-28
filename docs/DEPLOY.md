@@ -351,13 +351,6 @@ spell can time out: run it again a minute later.
    put its URL in the worker's `HEARTBEAT_URL`, and send a test alert
    ([section 5](#5-better-stack-monitoring-84)).
 
-**Housekeeping**
-
-6. **Playwright 1.66+, on or after 2026-12-24.** Bump `@playwright/test` and set the same version on
-   the visual image in `.github/workflows/ci.yml` and `frontend/scripts/visual-docker.sh`. Remove the
-   `1.65.x` ignore in `.github/dependabot.yml` (#208). Then run `npm run visual:update` and
-   `npm run e2e:all`, and close Dependabot's #210.
-
 ## Origin secret: only the Vercel proxy reaches the API
 
 Since #122, the API rejects `/api` requests (403 `{"detail":"Forbidden"}`) that don't carry the

@@ -303,6 +303,18 @@ function AccountTab({ settings, onExportFirst }: { settings: AccountSettings; on
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  async function leave() {
+    if (leaving) return;
+    setLeaving(true);
+    setError(null);
+    try {
+      await signOut(() => navigate('/search'));
+    } catch {
+      setError("Couldn't sign out. Try again.");
+      setLeaving(false);
+    }
+  }
   const methods = settings.sign_in_methods.map((m) => (m === 'google' ? 'Google' : 'Email and password')).join(' · ') || '—';
   return <>
     <Section title="Sign-in">
@@ -312,10 +324,7 @@ function AccountTab({ settings, onExportFirst }: { settings: AccountSettings; on
       </dl>
       <Link className="you-row you-row--link" to="/forgot-password"><span><strong>Password</strong>
         <span className="muted">{settings.sign_in_methods.includes('password') ? 'Reset it by email' : 'You sign in with Google'}</span></span></Link>
-      <button type="button" className="button button--secondary" onClick={() => {
-        navigate('/search');
-        signOut().catch(() => setError("Couldn't sign out. Try again."));
-      }}>Sign out</button>
+      <button type="button" className="button button--secondary" aria-disabled={leaving} onClick={leave}>Sign out</button>
     </Section>
     <Section title="Policies">
       <Link className="you-row you-row--link" to="/privacy"><span><strong>Privacy Policy</strong>

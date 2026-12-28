@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { getMe, signOut as postSignOut, type Account } from './auth';
 import { forgetLists } from './listCache';
@@ -12,7 +12,8 @@ type AuthState =
 interface AuthValue {
   state: AuthState;
   setAccount: (account: Account | null) => void;
-  signOut: () => Promise<void>;
+  /** `leave` moves to a public page once the server has signed you out; if it fails, nothing changes. */
+  signOut: (leave: () => void) => Promise<void>;
 }
 
 // Outside <AuthProvider> (component tests of other screens) everyone is signed out.
@@ -34,12 +35,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!account) { forgetLists(); forgetPageData(); }  // signed out or deleted: nothing left behind in this tab
     setState(account ? { status: 'signed-in', account } : { status: 'signed-out' });
   }, []);
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (leave: () => void) => {
     await postSignOut();
-    forgetLists();
-    forgetPageData();
-    setState({ status: 'signed-out' });
-  }, []);
+    leave();
+    // Same transition as the navigation, so a signed-in page doesn't bounce to Sign in.
+    startTransition(() => setAccount(null));
+  }, [setAccount]);
   const value = useMemo(() => ({ state, setAccount, signOut }), [state, setAccount, signOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

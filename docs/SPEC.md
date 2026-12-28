@@ -230,7 +230,7 @@ Shops aren't in the app, so a hold is the collector's own record of what a shop 
 3. Profile: avatar (an uploaded photo, or initials without one; Profile photo rules), username, favorite genres, connected accounts (Discogs in v1; Spotify and Apple Music listen links need no account).
 4. Settings: home ZIP, default radius, current-location toggle (off by default), appearance (Light, Dark, Match system; default Match system). Appearance is chosen only here, not in the header; signed-out visitors follow their device.
 5. Privacy: profile, collection and wishlist each set to Everyone or Only me (default Only me); a Friends option comes with the social features (Later). Export collection (CSV) and download all data.
-6. Account: email, sign-in method, password (reset by email), sign out, delete account with confirmation. Help pages, terms and privacy policy links arrive with the policies before launch.
+6. Account: email, sign-in method, password (reset by email), sign out, delete account with confirmation. Signing out goes to Search once the server confirms it; if it fails, you stay on the page, signed in, and it says so (Messages). Help pages, terms and privacy policy links arrive with the policies before launch.
 
 ### Profile photo (v1.1)
 

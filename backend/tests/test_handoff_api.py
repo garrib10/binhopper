@@ -37,6 +37,15 @@ def test_the_hand_off_page_shows_the_copy_and_how_to_reach_the_shop(client, list
         "(212) 555-0101", "https://spincycle.example", None)
 
 
+def test_AC_05_the_hand_off_page_knows_when_the_stock_is_old(client, listing, session):
+    assert client.get(f"/api/listings/{listing.id}").json()["freshness"] == "current"
+    listing.last_synced_at = NOW - timedelta(days=8)
+    session.commit()
+    body = client.get(f"/api/listings/{listing.id}").json()
+    assert (body["freshness"], body["missing_reports"]) == ("out_of_date", 0)
+    assert body["last_updated_at"] == (NOW - timedelta(days=8)).isoformat()
+
+
 def test_a_discogs_listing_links_to_its_discogs_page(client, listing, session):
     listing.source, listing.discogs_listing_id, listing.last_synced_at = "discogs", 987, NOW
     session.commit()

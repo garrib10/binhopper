@@ -13,8 +13,8 @@ export function age(iso: string | null | undefined, now = Date.now()): string | 
   return `${Math.floor(hours / 24)} days ago`;
 }
 
-/** The freshness line on each card (SPEC › Nearby stock rules 5 and 6). */
-function freshnessLine(store: NearbyStore, now: number): string {
+/** The freshness line on each card and on the record page (SPEC › Nearby stock rules 5 and 6). */
+export function freshnessLine(store: Pick<NearbyStore, 'freshness' | 'missing_reports'> & { last_updated_at?: string | null }, now = Date.now()): string {
   const when = age(store.last_updated_at, now);
   switch (store.freshness) {
     case 'verified': return `Verified on the shelf${when ? ` ${when}` : ''}`;
@@ -28,6 +28,12 @@ function freshnessLine(store: NearbyStore, now: number): string {
 }
 
 const price = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+/** "$26.00", or "$26.00?" when the stock is old enough that the price may have changed. */
+export function StockPrice({ value, stale }: { value: number; stale: boolean }) {
+  return <>{price.format(value)}{stale && <>
+    <span aria-hidden="true">?</span><span className="sr-only"> (price may have changed)</span></>}</>;
+}
 
 interface Props {
   store: NearbyStore;
@@ -74,8 +80,7 @@ export function StoreCard({ store, index, now = Date.now() }: Props) {
           {store.source === 'discogs' && store.discogs_url &&
             <a href={store.discogs_url}>Data provided by Discogs.</a>}
         </div>
-        <span className="store-card__price">{price.format(store.price)}{stale && <>
-          <span aria-hidden="true">?</span><span className="sr-only"> (price may have changed)</span></>}</span>
+        <span className="store-card__price"><StockPrice value={store.price} stale={stale} /></span>
       </div>
       <ShopActions name={store.store_name} phone={store.phone} lat={store.lat} lng={store.lng}
         callLabel={store.freshness === 'out_of_date' ? 'Call to confirm' : 'Call shop'} />

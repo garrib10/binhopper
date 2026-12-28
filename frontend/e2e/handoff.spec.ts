@@ -45,3 +45,18 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Got Rumours?' })).toHaveCount(0);
   });
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`AC-05 the record page warns about old stock, like Nearby does (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.route('**/api/auth/me', (route) => route.fulfill({ status: 401, json: {} }));
+    await page.route('**/api/listings/3', (route) => route.fulfill({ json: { ...record, freshness: 'out_of_date', missing_reports: 0,
+      last_updated_at: new Date(Date.now() - 9 * 86_400_000).toISOString().slice(0, 19) } }));
+    await page.goto('/records/3');
+    await expect(page.getByText(/May be out of date: stock last updated 9 days ago/)).toBeVisible();
+    const call = page.getByRole('link', { name: 'Call to confirm' });
+    expect((await call.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}

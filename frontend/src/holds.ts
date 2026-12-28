@@ -36,13 +36,14 @@ export async function pickedUp(id: number, anotherCopy = false): Promise<{ hold:
 
 const utc = (iso: string) => Date.parse(iso.endsWith('Z') ? iso : `${iso}Z`);
 
-/** "Fri 6 pm", "Fri 6:30 pm" in the collector's own time zone (Holds.dc.html). */
+/** "Fri, Dec 18, 6 pm" in the collector's own time zone. With the date, because a hold can last
+    two weeks and past ones stay listed. */
 export function heldUntil(iso: string): string {
   const d = new Date(utc(iso));
-  const day = new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(d);
+  const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).format(d);
   const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined })
     .format(d).replace(' AM', ' am').replace(' PM', ' pm');
-  return `${day} ${time}`;
+  return `${day}, ${time}`;
 }
 
 /** "1 day 4 hr left", "3 hr left", "Under an hour left". */

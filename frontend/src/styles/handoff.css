@@ -9,7 +9,9 @@
 .record-steps li[data-done='true'] { border-color: var(--color-text); color: var(--color-text); }
 .record-steps li[aria-current='step'] { border-color: var(--color-accent); color: var(--color-text); font-weight: 800; }
 .record-shop { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); border: 1px solid var(--color-border); }
+.record-shop--stale { border: 2px solid var(--color-brass); }
 .record-shop p { margin: 0; }
+.record-shop .record-shop__freshness { margin-top: 6px; font-size: var(--text-sm); font-weight: 600; color: var(--color-text-subtle); }
 .record-shop__row { display: flex; justify-content: space-between; gap: var(--space-3); }
 .record-shop__name { margin: 0; font-size: var(--text-lg); }
 .record-shop__price { font-family: var(--font-display); font-weight: 800; font-stretch: 85%; font-size: 28px; }

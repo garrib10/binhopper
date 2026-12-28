@@ -90,7 +90,7 @@ describe('Account menu in the sidebar (#239)', () => {
   });
 
   it.each(['/sign-in?return_to=%2Fwishlist', '/create-account', '/check-email', '/verify', '/forgot-password', '/reset-password'])(
-    '#250 signed out, no Sign in button on %s; the sidebar keeps its divider', async (path) => {
+    '#250 signed out, no Sign in button on %s; the sidebar keeps its space', async (path) => {
       vi.stubGlobal('fetch', vi.fn(async () => Response.json({}, { status: 401 })));
       const { container } = render(<MemoryRouter initialEntries={[path]}><AuthProvider><SidebarAccount /><ProfileLink /></AuthProvider></MemoryRouter>);
       const nothing = () => {

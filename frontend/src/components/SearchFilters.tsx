@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { fetchCatalog, CONDITIONS, decadeYears, MAX_GENRES, pickedYears, PRICES, TICKS, type Catalog, type Genre } from '../search';
 import { usePageData } from '../pageData';
 
@@ -56,9 +56,9 @@ function YearFilter({ from, to, firstYear, thisYear, onPick }: {
   const start = Math.min(firstYear, from ?? thisYear, to ?? thisYear);
   const years = Array.from({ length: thisYear - start + 1 }, (_, i) => thisYear - i);
   const pick = (a: number | null, b: number | null) => a !== null && b !== null && a > b ? onPick(b, a) : onPick(a, b);
-  const list = (id: string, label: string, value: number | null, set: (year: number | null) => void) => <label htmlFor={id}>{label}
+  const list = (id: string, label: string, value: number | null, set: (year: number | null) => void) => <div><label htmlFor={id}>{label}</label>
     <select id={id} value={value ?? ''} onChange={(e) => set(e.target.value ? Number(e.target.value) : null)}>
-      <option value="">Any</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></label>;
+      <option value="">Any</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></div>;
   return <section role="group" aria-labelledby="filter-years" className="filter-group"><h2 id="filter-years">Years</h2>
     <div className="filter-pair">{list('year-from', 'From', from, (y) => pick(y, to))}{list('year-to', 'To', to, (y) => pick(from, y))}</div>
     <div className="filter-pills">{DECADES.map((decade) => {
@@ -93,10 +93,10 @@ export function SearchFilters({ params, thisYear, change }: {
       <div className="filter-ticks">{TICKS.map(([name, label]) => <label key={name}><input type="checkbox" checked={params.has(name)}
         onChange={(e) => set(name, e.target.checked ? 'true' : null)} />{label}</label>)}</div>
       <div className="filter-pair">
-        <label htmlFor="max-price">Highest price<select id="max-price" value={params.get('max_price') ?? ''} onChange={(e) => set('max_price', e.target.value)}>
-          <option value="">Any</option>{PRICES.map((p) => <option key={p} value={p}>${p}</option>)}</select></label>
-        <label htmlFor="min-condition">Used condition<select id="min-condition" value={params.get('min_condition') ?? ''} onChange={(e) => set('min_condition', e.target.value)}>
-          <option value="">Any</option>{CONDITIONS.map((c) => <option key={c} value={c}>{c} or better</option>)}</select></label>
+        <div><label htmlFor="max-price">Highest price</label><select id="max-price" value={params.get('max_price') ?? ''} onChange={(e) => set('max_price', e.target.value)}>
+          <option value="">Any</option>{PRICES.map((p) => <option key={p} value={p}>${p}</option>)}</select></div>
+        <div><label htmlFor="min-condition">Used condition</label><select id="min-condition" value={params.get('min_condition') ?? ''} onChange={(e) => set('min_condition', e.target.value)}>
+          <option value="">Any</option>{CONDITIONS.map((c) => <option key={c} value={c}>{c} or better</option>)}</select></div>
       </div>
     </section>
   </>;
@@ -104,16 +104,16 @@ export function SearchFilters({ params, thisYear, change }: {
 
 /** On phones the filters open in a sheet from the bottom: a real modal dialog, so focus stays inside,
  *  Escape closes it, and focus goes back to the button that opened it. */
-export function FilterSheet({ id, onClose, clear, children, footer }: {
-  id: string; onClose: () => void; clear: ReactNode; children: ReactNode; footer: ReactNode;
+export function FilterSheet({ id, opener, onClose, clear, children, footer }: {
+  id: string; opener: RefObject<HTMLElement | null>; onClose: () => void; clear: ReactNode; children: ReactNode; footer: ReactNode;
 }) {
   const sheet = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = sheet.current!;
-    const opener = document.activeElement as HTMLElement | null;
+    const back = opener.current;  // not document.activeElement: Safari doesn't focus a tapped button
     if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
-    return () => { if (dialog.open && dialog.close) dialog.close(); opener?.focus(); };
-  }, []);
+    return () => { if (dialog.open && dialog.close) dialog.close(); back?.focus(); };
+  }, [opener]);
   // A tap on the dimmed page lands on the dialog itself, not on anything in it.
   return <dialog ref={sheet} id={id} className="filter-sheet" aria-labelledby="filter-sheet-title"
     onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === sheet.current) onClose(); }}>

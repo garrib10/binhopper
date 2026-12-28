@@ -4,7 +4,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`AC-12 search, words and filters use the real API in ${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     const calls: string[] = [];
-    page.on('request', (req) => { if (req.url().includes('/api/search?')) calls.push(req.url()); });
+    page.on('request', (req) => { if (/\/api\/search\?.*\bq=/.test(req.url())) calls.push(req.url()); });  // typed searches; the opening view has no words
     await page.goto('/search');
     await page.getByLabel('Search records', { exact: true }).fill('R');
     await page.waitForTimeout(400);

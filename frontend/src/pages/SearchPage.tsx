@@ -110,7 +110,7 @@ export function SearchPage() {
     setError('');
     if (!ready) { lastWords.current = words; setShown(null); setBusy(false); return; }
     const controller = new AbortController();
-    // Seen before in this tab: show it at once. Otherwise the last results stay, dimmed, until the new ones come.
+    // Seen before in this tab: show it at once. Otherwise the last results stay until the new ones come.
     const seen = peek<SearchResult>(`search:${request}`);
     if (seen) setShown({ request, result: seen });
     setBusy(true);
@@ -171,7 +171,7 @@ export function SearchPage() {
       {wide && <li>{clearAll}</li>}</ul>}
     <div className={`search-body${open && wide ? ' search-body--filters' : ''}`}>
       {open && wide && <aside id={panelId} className="filter-panel" aria-label="Filters">{filters}</aside>}
-      {open && !wide && <FilterSheet id={panelId} onClose={() => setOpen(false)} clear={clearAll}
+      {open && !wide && <FilterSheet id={panelId} opener={toggle} onClose={() => setOpen(false)} clear={clearAll}
         footer={<button type="button" className="button button--primary button--block" onClick={() => setOpen(false)}>
           {!result || !current ? 'Show albums' : `Show ${result.albums.length === PAGE ? `${PAGE}+ albums` : some(result.albums.length, 'album')}`}</button>}>
         <section role="group" aria-labelledby="filter-sort" className="filter-group"><h2 id="filter-sort">Sort by</h2>{sort}</section>{filters}</FilterSheet>}

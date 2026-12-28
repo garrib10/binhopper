@@ -153,7 +153,7 @@ test('AC-50, Search rule 1: artists above albums; genres and styles from the sea
 
 test('AC-51 old Genre, Year, results and Artists links open the new page with the same picks, and Back works', async ({ page }) => {
   await search(page);
-  await page.goto('/wishlist');
+  await page.goto('/privacy');  // a page that needs no sign-in: WebKit skips the fake API after Back
   for (const [old, now, open] of [
     ['/genres', /\/search$/, true], ['/years?decade=1970', /\/search\?year_from=1970&year_to=1979$/, true],
     ['/browse?genre=Rock&decade=1970&year=1977', /\/search\?genre=Rock&year_from=1977&year_to=1977$/, false],
@@ -164,7 +164,7 @@ test('AC-51 old Genre, Year, results and Artists links open the new page with th
     await expect(page, old).toHaveURL(now);
     await expect(page.getByRole('group', { name: 'Genre' }), old).toHaveCount(open ? 1 : 0);
     await page.goBack();
-    await expect(page, `Back from ${old}`).toHaveURL(/\/wishlist$/);
+    await expect(page, `Back from ${old}`).toHaveURL(/\/privacy$/);
   }
 });
 

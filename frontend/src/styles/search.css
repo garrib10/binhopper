@@ -9,8 +9,8 @@
 .search-count { flex: 1 1 auto; margin: 0; }
 .search-body--filters { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 28px; align-items: start; }
 .search-results { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
-/* The last results stay in place, dimmed, until the new ones arrive. */
-.search-results--waiting > * { opacity: 0.6; }
+/* The last results stay in place until the new ones arrive: covers fade, text keeps its contrast. */
+.search-results--waiting .search-cover { opacity: 0.6; }
 .search-heading { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
 .search-artists { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .search-artist span { flex: none; color: var(--color-link); font-weight: 700; font-size: 13px; }
@@ -29,9 +29,8 @@
 .filter-suggestions button { border-style: dashed; }
 .filter-suggestions { margin-top: 10px; }
 .filter-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.filter-pair label, .filter-add label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--color-text-muted); }
-.filter-pair select, .filter-add input { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 10px; border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 16px; }
-.filter-add input { margin-top: 4px; }
+.filter-pair label, .filter-add label { display: block; margin-bottom: 4px; font-size: 13px; color: var(--color-text-muted); }
+.filter-pair select, .filter-add input { box-sizing: border-box; width: 100%; height: 48px; padding: 0 10px; border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 16px; }
 .filter-ticks { display: flex; flex-direction: column; }
 .filter-ticks label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
 .filter-ticks input { width: 20px; height: 20px; margin: 0; accent-color: var(--color-text); }
@@ -40,6 +39,7 @@
 .filter-sheet::backdrop { background: var(--color-backdrop); }
 .filter-sheet__body { display: flex; flex-direction: column; max-height: 90dvh; }
 .filter-sheet__header { display: flex; align-items: center; gap: 20px; padding: 14px 20px 6px; }
+.filter-sheet__header .text-button { min-width: 44px; }
 .filter-sheet__header h1 { flex: 1; margin: 0; font-size: var(--display-sm); }
 .filter-sheet__groups { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding: 8px 20px 16px; }
 .filter-sheet__footer { padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border); }

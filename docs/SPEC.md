@@ -110,7 +110,7 @@ One page: a search box, with filters you can show or hide (#256, #276; layouts i
    - **Show only:** In stock nearby (the user's current ZIP and radius), LP, New, Used.
    - **Highest price:** $20, $30, $50 or $100. **Used condition:** VG, VG+ or NM "or better".
 4. **Hiding the filters keeps them on.** The button counts them ("Show filters (5)"), and each one shows above the results with a button to take it off. **Clear all (n)** takes off every filter, genres and years too, and keeps the words and the sort.
-5. **Results** sort by Most popular or In stock near me. Matching artists show above the albums. Each album shows title, artist, year, format and a stock line ("3 stores within 25 mi · from $26" or "Nearest copy is 38 mi away"). While new results load, the last ones stay in place, dimmed.
+5. **Results** sort by Most popular or In stock near me. Matching artists show above the albums. Each album shows title, artist, year, format and a stock line ("3 stores within 25 mi · from $26" or "Nearest copy is 38 mi away"). While new results load, the last ones stay in place with faded covers.
 6. **Nothing found** gives one next step: "Clear all filters" when any are on, otherwise check the spelling and "Browse by genre", which opens the filters.
 7. **One search API** (#275). `GET /search` takes words, filters and a sort in any combination:
    - **Years:** From and To, both optional and both included, with no longest range. They run from 1900 to next year; From can't be after To.

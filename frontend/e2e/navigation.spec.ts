@@ -197,7 +197,7 @@ for (const [layout, size] of [['bottom bar', { width: 390, height: 844 }], ['sid
     await fakeApi(page, { signedIn: false });
     await page.setViewportSize(size);
     const signIn = page.locator('.sidebar__sign-in, .profile-link').filter({ hasText: 'Sign in' });
-    // The frame around the page: the header's height, the section links and the sidebar's divider.
+    // The frame around the page: the header's height, the section links and the sidebar's account space.
     const frame = () => page.locator('.app-header, .main-nav a, .sidebar__account').evaluateAll((all) => JSON.stringify(all.map((el) => {
       const { x, y, height } = el.getBoundingClientRect(); return [x, y, height].map(Math.round);
     })));
@@ -211,6 +211,7 @@ for (const [layout, size] of [['bottom bar', { width: 390, height: 844 }], ['sid
       await expect(page.locator('h1')).toBeVisible();
       await expect(signIn).toHaveCount(0);
       expect(await frame(), path).toBe(before);
+      if (layout !== 'bottom bar') await expect(page.locator('.sidebar__account'), 'no leftover line').toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
     }
   });
 }
@@ -225,4 +226,22 @@ test('#250 signed out, Wishlist and Collection open Sign in with that section cu
     await expect(nav.locator('[aria-current]')).toHaveText([name]);
   }
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('Navigation rule 5: a new page opens at the top, and Back returns to where you were', async ({ page }) => {
+  await fakeApi(page);
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 420 });  // short, so every page scrolls
+  const y = () => page.evaluate(() => Math.round(window.scrollY));
+  await page.goto('/collection');
+  const record = page.locator('a[href^="/collection/"]:not([href*="add"])').first();
+  await expect(record).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(y).toBe(200);
+  await record.evaluate((a: HTMLElement) => a.click());  // no scrolling into view first
+  await expect(page).toHaveURL(/\/collection\/\d+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+  expect(await y()).toBe(0);
+  await page.goBack();
+  await expect(record).toBeAttached();
+  await expect.poll(y).toBe(200);
 });

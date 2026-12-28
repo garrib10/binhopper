@@ -30,6 +30,8 @@ describe('Privacy Policy and Terms of Use (#85)', () => {
   it('names the map provider and what it sees (#259)', () => {
     signedOutAt('/privacy');
     expect(screen.getByText(/loads the map pictures from Geoapify, so it sees your\s+internet address and the area of the map/)).toBeVisible();
+    expect(screen.getByText(/the holds you note \(the record, shop, price, condition and\s+dates\), your alert settings, the shops you follow, and the messages in your inbox/)).toBeVisible();
+    expect(screen.getByText(/holds, alerts, followed shops, inbox and sign-ins are deleted at once/)).toBeVisible();
   });
 
   it('shows the terms signed out: 18+, Connecticut law, stock is a guide', () => {

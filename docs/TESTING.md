@@ -59,7 +59,7 @@ the feature issue that will add them.
 | AC-62 | My list: saved, private, put back on failure, exported, deleted | API + Unit + E2E | `test_drop_day_api.py`, `DropDayPage.test.tsx`, `e2e/drop-day.spec.ts`, `e2e-system/drop-day.spec.ts` | done |
 | AC-63 | Drop-day route: at most four, picks first, then closest | API + Unit + E2E | `test_drop_day_api.py`, `DropDayPage.test.tsx`, `e2e/drop-day.spec.ts`, `e2e-system/drop-day.spec.ts` | done |
 | AC-64 | Loading the yearly files, again and with mistakes | API | `test_load_drop_day.py` | done |
-| AC-05 | 8-day-old unverified listing warns | Unit | `test_freshness.py`, `test_nearby_stock_api.py` | done |
+| AC-05 | 8-day-old unverified listing warns, on Nearby and on its hold-or-buy page | Unit + E2E | `test_freshness.py`, `test_nearby_stock_api.py`, `test_handoff_api.py`, `RecordPage.test.tsx`, `e2e/handoff.spec.ts` | done |
 | AC-06 | 2 missing reports in 24 h: flagged, sorts last | Unit + API | `test_freshness.py`, `test_nearby_stock_api.py` | done |
 | AC-07 | Second report the same day: 429 + message | API | `test_reports_api.py`, `ReportPage.test.tsx`, `e2e/reports.spec.ts` | done |
 | AC-08 | Heart twice adds then removes, survives reload | E2E | `e2e/wishlist.spec.ts`, `e2e-system/wishlist.spec.ts`, `WishlistPage.test.tsx`, `test_wishlist_api.py` | done |
@@ -90,7 +90,7 @@ the feature issue that will add them.
 | AC-33 | A barcode finds its pressings, owned and wanted | API + E2E | `test_scan_api.py`, `test_catalog_import.py`, `ScanPage.test.tsx`, `e2e/scan.spec.ts`, `e2e-system/scan.spec.ts` | done |
 | AC-34 | No match offers text search; bad lengths refused | API + E2E | `test_scan_api.py`, `ScanPage.test.tsx`, `e2e/scan.spec.ts`, `e2e-system/scan.spec.ts` | done |
 | AC-42 | A barcode only Discogs has is saved and found; signed out, sign in and come back to it | API + Unit + E2E | `test_scan_api.py`, `ScanPage.test.tsx`, `e2e/scan.spec.ts` | done |
-| AC-43 | Discogs has none either: says so, not asked again for 24 h | API + Unit | `test_scan_api.py`, `ScanPage.test.tsx` | done |
+| AC-43 | Discogs has no official vinyl either (none, or only bootlegs): says so, not asked again for 24 h | API + Unit | `test_scan_api.py`, `ScanPage.test.tsx` | done |
 | AC-44 | Discogs slow, failing or out of calls: quick answer, Try again, not remembered | API + Unit + E2E | `test_scan_api.py`, `ScanPage.test.tsx`, `e2e/scan.spec.ts` | done |
 | AC-35 | Upload, position and save a profile photo; it shows on You and in the header | API + Unit + E2E | `test_photo_api.py`, `photo.test.ts`, `ProfilePhoto.test.tsx`, `e2e/photo.spec.ts`, `e2e-system/photo.spec.ts` | done |
 | AC-36 | Wrong type, too big, empty, broken, tiny or huge pictures and bad crops are refused; the old photo stays | API + Unit + E2E | `test_photo_api.py`, `photo.test.ts`, `ProfilePhoto.test.tsx`, `e2e/photo.spec.ts`, `e2e-system/photo.spec.ts` | done |
@@ -112,7 +112,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 | Discogs import rule 1: disconnect at any time, including during an import, which stops it | `test_discogs_import.py`, `ImportPage.test.tsx` |
 | Search rule 1: "Browse <genre or style> →" from the search box | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts` |
 | Search rule 3: one or more genres or styles (suggested as you type), and years | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts`; #179 Genre and Year tabs, several genres, suggestions: `test_search_api.py` (several genres, year alone, limits), `SearchPage.test.tsx`, `e2e/search.spec.ts` (four tabs at 344 px), `e2e-system/search.spec.ts` |
-| Navigation rules 1–4: icons and labels, bottom bar vs sidebar by window size, collapsible sidebar remembered, one-row header from 600 px; #239 logo, expand button and account menu in the sidebar; #250 no Sign in button on the sign-in screens, and Wishlist or Collection current there | `MainNav.test.tsx`, `Account.test.tsx`, `e2e/navigation.spec.ts` |
+| Navigation rules 1–5: icons and labels, bottom bar vs sidebar by window size, collapsible sidebar remembered, one-row header from 600 px; #239 logo, expand button and account menu in the sidebar; #250 no Sign in button on the sign-in screens, and Wishlist or Collection current there; new pages open at the top, Back keeps your place | `MainNav.test.tsx`, `Account.test.tsx`, `ScrollToTop.test.tsx`, `e2e/navigation.spec.ts` |
 | Store profiles rules 1–4 (#53): shop page, stock summary, hours, new arrivals, wishlist matches, follow | `test_stores_api.py`, `StorePage.test.tsx`, `e2e/stores.spec.ts`, `e2e/a11y.spec.ts` (/stores/1 signed in and out), `e2e-system/stores.spec.ts` |
 | Alerts and notifications rules 1–6 (#51): Alert me, inbox, unread count, You › Notifications | `test_alerts_api.py`, `AlertsInbox.test.tsx`, `YouPage.test.tsx`, `e2e/alerts.spec.ts`, `e2e/a11y.spec.ts` (/inbox, alert, notifications), `e2e-system/alerts.spec.ts` |
 | Holds rules 1–8 (#52): I asked them to hold it, Holds, Hold expired, reminders | `test_holds_api.py`, `Holds.test.tsx`, `e2e/holds.spec.ts`, `e2e/a11y.spec.ts` (/holds, /holds/1, /holds/2), `e2e-system/holds.spec.ts` |

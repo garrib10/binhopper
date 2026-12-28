@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app import barcode_lookup
@@ -83,7 +83,7 @@ def lookup(code: Annotated[str, Path(max_length=40)], db: Annotated[Session, Dep
            now: Annotated[datetime, Depends(get_now)],
            user: Annotated[User | None, Depends(optional_user)],
            queue: Annotated[RequestQueue | None, Depends(get_scan_queue)]) -> ScanResult:
-    """Rule 2: the pressings with this barcode (UPC or its EAN form), up to 10. When the catalog
+    """Rule 2: the official pressings with this barcode (UPC or its EAN form), up to 10. When the catalog
     has none, a signed-in scan asks Discogs and saves what it returns (rule 5)."""
     digits = barcode_digits(code) or ""
     if not 8 <= len(digits) <= 14:
@@ -91,7 +91,8 @@ def lookup(code: Annotated[str, Path(max_length=40)], db: Annotated[Session, Dep
 
     def in_catalog(condition):
         return db.scalars(select(Pressing).join(Pressing.album).where(
-            condition, visible(Pressing, now), visible(Album, now))
+            condition, visible(Pressing, now), visible(Album, now),
+            or_(Pressing.variant_note.is_(None), Pressing.variant_note.not_like(f"%{barcode_lookup.UNOFFICIAL}%")))
             .options(joinedload(Pressing.album).joinedload(Album.artist)).order_by(Pressing.id).limit(10)).all()
 
     pressings, discogs = in_catalog(Pressing.barcode_digits.in_(candidates(digits))), None

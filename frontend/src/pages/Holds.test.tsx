@@ -55,12 +55,14 @@ function renderAt(path: string) {
 }
 
 describe('Holds times', () => {
-  it('reads like the mockup: "Fri 6 pm" and "1 day 4 hr left"', () => {
+  it('says which day, with the date, and how long is left', () => {
     const now = Date.parse('2026-12-17T12:00:00Z');
     expect(timeLeft('2026-12-18T16:00:00', now)).toBe('1 day 4 hr left');
     expect(timeLeft('2026-12-17T15:30:00', now)).toBe('3 hr left');
     expect(timeLeft('2026-12-17T12:20:00', now)).toBe('Under an hour left');
-    expect(heldUntil('2026-12-18T23:00:00')).toMatch(/^[A-Z][a-z]{2} \d{1,2}(:\d{2})? (am|pm)$/);
+    const local = (iso: string) => new Date(iso).toISOString();  // the collector's own time zone
+    expect(heldUntil(local('2026-12-18T18:00'))).toBe('Fri, Dec 18, 6 pm');
+    expect(heldUntil(local('2027-01-01T18:30'))).toBe('Fri, Jan 1, 6:30 pm');
   });
 });
 

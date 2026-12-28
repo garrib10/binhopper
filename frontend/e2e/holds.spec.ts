@@ -74,7 +74,9 @@ test('AC-31 picked up: the copy goes into the collection', async ({ page }) => {
       pressing: { id: 12, note: '180g reissue', label: null, format: 'LP' }, media_grade: null, sleeve_grade: null, price_paid: 26,
       bought_at: 'Spin Cycle Records', notes: null, added_at: '2026-12-15T12:00:00', removed_from_wishlist: true, album_on_wishlist: false } } }));
   await page.goto('/holds');
-  await page.getByRole('button', { name: 'I picked it up' }).click();
+  const pickedUp = page.getByRole('button', { name: 'I picked it up' });
+  await expect(pickedUp, 'a solid button, not plain text').toHaveCSS('background-color', 'rgb(27, 24, 20)');
+  await pickedUp.click();
   await expect(page.getByText(/Picked up · added to your collection and off your wishlist/)).toBeVisible();
   await page.getByRole('link', { name: 'Add its condition' }).click();
   await expect(page).toHaveURL(/\/collection\/5$/);

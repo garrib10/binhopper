@@ -14,12 +14,12 @@ const record: HandoffListing = { listing_id: 3,
   price: 26, condition: 'New', quantity: 2, freshness: 'current', discogs_url: 'https://www.discogs.com/sell/item/987' };
 const account = { id: 1, username: 'collector-1', email: 'a@example.com', email_verified: true, sign_in_methods: ['password'] };
 
-function api(signedIn: boolean, gotIt?: (body: { another_copy: boolean }) => { status: number; body: unknown }) {
+function api(signedIn: boolean, gotIt?: (body: { another_copy: boolean }) => { status: number; body: unknown }, shown = record) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     if (url === '/api/auth/me') return new Response(JSON.stringify(signedIn ? account : {}), { status: signedIn ? 200 : 401 });
     if (url === '/api/me/wishlist/albums') return new Response(JSON.stringify({ album_ids: [1] }));
-    if (url === '/api/listings/3') return new Response(JSON.stringify(record));
+    if (url === '/api/listings/3') return new Response(JSON.stringify(shown));
     if (url === '/api/me/collection/from-listing' && gotIt) {
       const reply = gotIt(JSON.parse(String(init?.body)));
       return new Response(JSON.stringify(reply.body), { status: reply.status });
@@ -47,6 +47,28 @@ describe('Locate, hold or buy', () => {
     expect(screen.getByRole('link', { name: 'Shop website' })).toHaveAttribute('href', 'https://spin.example');
     expect(screen.getByRole('link', { name: 'Buy on Discogs' })).toHaveAttribute('href', 'https://www.discogs.com/sell/item/987');
     expect(screen.queryByRole('heading', { name: 'Got Rumours?' })).toBeNull();
+  });
+
+  it('AC-05 old stock carries the same warning as on Nearby', async () => {
+    const old = new Date(Date.now() - 9 * 86_400_000).toISOString().replace('Z', '');
+    api(true, undefined, { ...record, freshness: 'out_of_date', last_updated_at: old });
+    renderPage();
+    expect(await screen.findByText(/May be out of date: stock last updated 9 days ago/)).toBeVisible();
+    expect(screen.getByText('(price may have changed)')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Call to confirm' })).toHaveAttribute('href', 'tel:2125550101');
+  });
+
+  it('AC-05 current stock has no warning', async () => {
+    api(true);
+    renderPage();
+    expect(await screen.findByText('Current stock')).toBeVisible();
+    expect(screen.queryByText(/out of date|may have changed/)).toBeNull();
+  });
+
+  it('AC-06 a copy reported missing says so', async () => {
+    api(true, undefined, { ...record, freshness: 'reported_missing', missing_reports: 2 });
+    renderPage();
+    expect(await screen.findByText("Reported missing today: 2 people didn't find it")).toBeVisible();
   });
 
   it('AC-10 after a hand-off, "Got it?" adds it to the collection and off the wishlist', async () => {

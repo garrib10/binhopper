@@ -6,7 +6,7 @@
 .route-layout { display: grid; gap: var(--space-4); min-width: 0; }
 .route-choice .segmented__option { min-width: 0; }
 .route-choice--placeholder { height: 52px; border-radius: var(--radius-lg); background: var(--color-surface-sunken); }
-.stock-map .route-line { stroke: var(--color-accent); stroke-width: 4; stroke-dasharray: 2 10; stroke-linecap: round; fill: none; }
+.stock-map .route-line { stroke: var(--color-map-line); stroke-width: 4; stroke-dasharray: 2 10; stroke-linecap: round; fill: none; }
 .route-stops-panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .route-stops, .route-finds, .route-left-out ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .route-stops { gap: 10px; }

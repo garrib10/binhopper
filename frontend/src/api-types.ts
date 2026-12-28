@@ -111,6 +111,20 @@ export interface ListingReport {
   reported_price?: number | null;
 }
 
+export interface NearbyShop {
+  store_id: number;
+  name: string;
+  area: string | null;
+  distance_mi: number;
+}
+
+export interface NearbyShops {
+  zip: string;
+  radius_mi: number;
+  total: number;
+  shops: NearbyShop[];
+}
+
 export interface NearbyStockResponse {
   album_id: number;
   zip: string;

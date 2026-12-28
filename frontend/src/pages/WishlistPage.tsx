@@ -34,7 +34,7 @@ export function WishlistPage() {
       <h1 className="display">Wishlist</h1>
       {count !== null && <span className="muted">{count} {count === 1 ? 'record' : 'records'}</span>}
     </header>
-    <p className="muted">Stock within {location.radius} mi of {location.zip} · <Link to="/albums/1/stores">Change location</Link></p>
+    <p className="muted">Stock within {location.radius} mi of {location.zip} · <Link to="/nearby">Change location</Link></p>
     {saved && <FlashNotice key={saved} tone="ok">{saved}.</FlashNotice>}
     {handoffs.length > 0 && <div className="wishlist-got-it">{handoffs.map((h) =>
       <GotItPrompt key={h.listingId} handoff={h} onAdded={reload} onDone={() => setHandoffs(pendingHandoffs())} />)}</div>}

@@ -43,6 +43,7 @@ export function MainNav() {
   // Browse by genre and year is part of search, so "Search" stays highlighted there too.
   const { pathname, search } = useLocation();
   const searching = /^\/(search|genres|years|browse)(\/|$)/.test(pathname);
+  const nearby = /^\/(nearby|albums\/\d+\/stores)\/?$/.test(pathname);  // any album's nearby stock (#258)
   // Signed out, Wishlist and Collection open Sign in: keep showing where you were going (#250).
   const goingTo = isAuthScreen(pathname) ? new URLSearchParams(search).get('return_to') ?? '' : '';
   const toWishlist = /^\/wishlist([/?]|$)/.test(goingTo);
@@ -52,7 +53,7 @@ export function MainNav() {
     <Link to="/search" data-label="Search" aria-current={searching ? 'page' : undefined}>{item('search', 'Search')}</Link>
     {toWishlist ? <Link to="/wishlist" data-label="Wishlist" aria-current="page">{item('wishlist', 'Wishlist')}</Link>
       : <NavLink to="/wishlist" data-label="Wishlist">{item('wishlist', 'Wishlist')}</NavLink>}
-    <NavLink to="/albums/1/stores" data-label="Nearby">{item('nearby', 'Nearby')}</NavLink>
+    <Link to="/nearby" data-label="Nearby" aria-current={nearby ? 'page' : undefined}>{item('nearby', 'Nearby')}</Link>
     {toCollection ? <Link to="/collection" data-label="Collection" aria-current="page">{item('collection', 'Collection')}</Link>
       : <NavLink to="/collection" end data-label="Collection">{item('collection', 'Collection')}</NavLink>}
   </nav>;

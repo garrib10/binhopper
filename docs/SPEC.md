@@ -61,7 +61,7 @@ Each v1 feature below lists the rules the build must follow; numbered rules map 
 
 Mockup: `design/mockups/Navigation.dc.html` (#174).
 
-1. **Main sections:** Search, Wishlist, Nearby and Collection. Each shows an icon and its label, has a target of at least 44 px, and the current section has `aria-current` and shows in the link color (orange; brass in dark) and bold, with no fill, the same in the bottom bar and the sidebar. Search stays current while browsing genres and years.
+1. **Main sections:** Search, Wishlist, Nearby and Collection. Each shows an icon and its label, has a target of at least 44 px, and the current section has `aria-current` and shows in the link color (orange; brass in dark) and bold, with no fill, the same in the bottom bar and the sidebar. Search stays current while browsing genres and years, and Nearby on any album's nearby stock.
 2. **Bottom bar:** shown only when the window is under 900 px wide *and* at least 480 px tall.
 3. **Sidebar:** shown everywhere else, on the left (#239). BINHOPPER and the collapse button are on top, the main sections below, and the account at the bottom.
    - From 1200 px it shows icons and labels. It can be collapsed to icons only, and the choice is remembered per browser. Collapsed, the record mark turns into "Expand sidebar" on hover or keyboard focus; on touch screens it always shows as the expand button.
@@ -146,6 +146,9 @@ Mockup: none; the notice style the pages already use (#248).
 7. No stores in radius → show the nearest copy's distance and offer the next radius up and online sellers. Alerts are set from the wishlist (Alerts and notifications rule 1).
 8. Below the store list: "Can't make it? Buy online" with search links for Discogs marketplace, eBay, Amazon and Urban Outfitters. Include the official artist store only when its verified HTTPS URL is configured. No scraped prices or availability claims.
 9. Below the stock list, above "Can't make it? Buy online": "Other record shops nearby — no online inventory. Call to check." It lists active shops within the radius that have no Discogs seller account and no listing for this album, sorted by distance, each with name, distance, area, phone (tap to call) and Directions. They never show a price or stock claim, never count toward "N stores have it" or search stock lines, and aren't pinned on the map. When a user reports the album there as on the shelf, the shop moves into the stock list as a user-reported listing under the freshness rules (rule 5).
+10. **The Nearby tab** (#258) opens nearby stock for the last album opened on this device: its album page or its nearby stock. Searching without opening an album doesn't count.
+   - With no album yet, or when that album is no longer in Binhopper, it shows **Record shops near you**: a "Find a record near you" search, ZIP and radius, and up to 50 active shops in the radius, closest first, each opening its shop page.
+   - The album is remembered in the browser only, never sent to the server, and forgotten on sign-out or account deletion.
 
 ### Locate, hold, buy
 
@@ -323,6 +326,7 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | GET | /albums/{id}/online | Online seller links |
 | GET, POST | /stock/{listingId}, /stock/{listingId}/reports | Report screen data; "On the shelf" / "missing" / price report |
 | GET, POST | /stores/{storeId}/sighting, /stores/{storeId}/sightings | "I saw it here" at a shop with no online inventory |
+| GET | /stores?zip=&radius= | Record shops near a ZIP, closest first, up to 50 |
 | GET | /stores/{storeId}?zip= | Store profile: hours, stock summary, new arrivals, wishlist matches, following |
 | POST, DELETE | /me/follows/{storeId} | Follow or unfollow a shop |
 | POST | /me/wishlist/{itemId}/alert | Alert me: on/off, max price, distance, minimum condition |
@@ -370,6 +374,8 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-02 | Nearby stock | Given a store at exactly 25.0 mi, when radius is 25, then it is included | Unit |
 | AC-03 | Nearby stock | Given no stores within 10 mi, when radius is 10, then the empty state shows the nearest copy's distance and a "Try 25 mi" action | E2E |
 | AC-04 | Nearby stock | Given an invalid ZIP (e.g. 4 digits or unknown), when submitted, then an inline error shows and no request is sent | Unit + E2E |
+| AC-45 | Nearby stock | Given an album was opened on this device, when Nearby is tapped, then it opens nearby stock for that album by its real name, and Nearby shows as current; a search alone doesn't change it | Unit + E2E |
+| AC-46 | Nearby stock | Given no album was opened yet, or it no longer exists, when Nearby is tapped, then active shops within the ZIP's radius show, closest first, each opening its shop page | API + Unit + E2E |
 | AC-05 | Freshness | Given a listing last synced 8 days ago and never verified, when shown, then it carries the "May be out of date" warning | Unit |
 | AC-06 | Freshness | Given 2 "missing" reports in 24 h, when the list loads, then that listing shows "Reported missing" and sorts last | Unit + API |
 | AC-07 | Stock reports | Given a user already reported a listing today, when they report again, then the API returns 429 and the UI says they already reported | API |

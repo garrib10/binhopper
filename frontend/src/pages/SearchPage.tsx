@@ -159,7 +159,7 @@ export function SearchPage() {
       <Link aria-current={!browse && type === 'artists' ? 'page' : undefined} to={`/search?${new URLSearchParams({ ...Object.fromEntries(browse ? [] : params), type: 'artists' })}`}>Artists</Link>
       <Link aria-current={genreTab ? 'page' : undefined} to={`/genres${carried ? `?${carried}` : ''}`}>Genre</Link>
       <Link aria-current={yearTab ? 'page' : undefined} to={`/years${carried ? `?${carried}` : ''}`}>Year</Link></nav>
-    <p className="muted search-location">{saved.radius} mi of {saved.zip} · <Link to="/albums/1/stores">Change location</Link></p>
+    <p className="muted search-location">{saved.radius} mi of {saved.zip} · <Link to="/nearby">Change location</Link></p>
     {!picker && (browse || type === 'albums') && <fieldset className="search-filters"><legend className="sr-only">Filter records</legend>{FILTERS.map(([name, label]) => <label key={name}><input type="checkbox" checked={params.get(name) === 'true'} onChange={(e) => change(name, e.target.checked ? 'true' : null)} />{label}</label>)}</fieldset>}
     {mode === 'browse' && <div className="browse-back"><Link to={`/genres?${carried}`}>{picked.length ? 'Change genres' : 'Add a genre'}</Link><Link to={`/years?${carried}`}>{decade ? 'Change year' : 'Add a year'}</Link></div>}
   </aside>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { forgetLastAlbum } from './lastAlbum';
 
 /** Data for the next page, fetched as soon as someone shows they're going there (hover, focus,
  *  the touch before a tap) or in the background, so the page draws complete the moment it
@@ -26,8 +27,10 @@ export function share(key: string, data: unknown) {
   entries.set(key, data);
 }
 
-/** Changed or signed out: drop entries whose key starts with `prefix` (all of them by default). */
+/** Changed: drop entries whose key starts with `prefix`. Signed out: drop all of them, and the
+ *  album this device remembers for Nearby. */
 export function forgetPageData(prefix = '') {
+  if (!prefix) forgetLastAlbum();
   for (const key of [...entries.keys()]) if (key.startsWith(prefix)) entries.delete(key);
 }
 

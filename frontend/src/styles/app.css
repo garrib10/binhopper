@@ -862,3 +862,11 @@ a.text-button { display: inline-flex; align-items: center; text-decoration: none
 /* B1: on a preview or per-deployment address, point to the real one. */
 .address-banner { margin: 0; padding: 4px 20px; background: var(--color-warn-bg); color: var(--color-warn-text); font-size: var(--text-sm); text-align: center; }
 .address-banner a { display: inline-flex; align-items: center; min-height: var(--touch-target); color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* Nearby before any album has been opened (#258) */
+.nearby-shops { max-width: 760px; }
+.nearby-shops__search { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
+.nearby-shops__search label { font-weight: 700; font-size: var(--text-sm); }
+.nearby-shops__row { display: flex; gap: var(--space-2); }
+.nearby-shops__row input { flex: 1; min-width: 0; min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; }
+.nearby-shop a { display: flex; flex-direction: column; gap: 2px; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); text-decoration: none; }

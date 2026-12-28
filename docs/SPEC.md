@@ -73,6 +73,7 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
    - Under 600 px the search bar has its own row.
    - From 600 px they share one row.
    - The search bar shows on every page (owner to confirm; the alternative is the Search section only).
+5. **Where a page opens:** a new page opens at the top, so its title and any message are in view. Back and Forward return to where you were. Changing something on the same page (a filter, a sort, a tab of You) doesn't move it.
 
 ### Messages
 

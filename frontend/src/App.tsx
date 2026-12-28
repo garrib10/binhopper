@@ -43,6 +43,7 @@ import { InboxPage } from './pages/InboxPage';
 import { ScanPage } from './pages/ScanPage';
 import { AddressBanner } from './components/AddressBanner';
 import { ProfileLink } from './components/Account';
+import { ScrollToTop } from './components/ScrollToTop';
 import { BrandMark, MainNav, Sidebar, useSidebar } from './components/MainNav';
 
 export function App() { return <BrowserRouter><AuthProvider><WishlistProvider><AppShell /></WishlistProvider></AuthProvider></BrowserRouter>; }
@@ -127,6 +128,7 @@ export function AppShell() {
     {phone && <ProfileLink />}
   </div></header>;
   return <ThemeContext.Provider value={{ theme, setTheme }}>
+    <ScrollToTop />
     <a className="skip-link" href="#content">Skip to content</a>
     <div className={`shell-layout shell-layout--${layout}`}>
     {phone ? [header, <MainNav key="nav" />] : [<Sidebar key="sidebar" layout={layout} onToggle={setSidebarExpanded} />, header]}

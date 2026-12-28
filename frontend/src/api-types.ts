@@ -29,6 +29,18 @@ export interface CopyChange {
   pressing_id: number;
 }
 
+export interface CrateRoute {
+  zip: string;
+  radius_mi: number;
+  start_lat: number;
+  start_lng: number;
+  wishlist_count: number;
+  fewest: RoutePlan | null;
+  most: RoutePlan | null;
+  missing: string[];
+  nearest: RouteNearest | null;
+}
+
 export interface Credentials {
   email: string;
   password: string;
@@ -213,6 +225,50 @@ export interface PickedUp {
 export interface ResetBody {
   token: string;
   password: string;
+}
+
+export interface RouteFind {
+  item_id: number;
+  album_id: number;
+  title: string;
+  artist: string;
+  listing_id: number;
+  price: number;
+  condition: string;
+  out_of_date: boolean;
+  discogs_url: string | null;
+}
+
+export interface RouteLeftOut {
+  item_id: number;
+  title: string;
+  reason: "elsewhere" | "missing" | "out_of_stock";
+  store_name?: string | null;
+  distance_mi?: number | null;
+}
+
+export interface RouteNearest {
+  title: string;
+  store_name: string;
+  distance_mi: number;
+  radius_mi: number | null;
+}
+
+export interface RoutePlan {
+  total_mi: number;
+  stops: RouteStop[];
+  left_out: RouteLeftOut[];
+}
+
+export interface RouteStop {
+  store_id: number;
+  name: string;
+  phone: string | null;
+  lat: number;
+  lng: number;
+  leg_mi: number;
+  hours_week: string[][][] | null;
+  finds: RouteFind[];
 }
 
 export interface ScanAlbum {

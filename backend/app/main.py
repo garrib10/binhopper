@@ -16,6 +16,7 @@ from app.monitoring import setup_logging
 from app.origin_secret import OriginSecretMiddleware
 from app.routers import stock
 from app.routers.auth import router as auth_router
+from app.routers.route import router as route_router
 from app.routers.wishlist import router as wishlist_router
 from app.routers.collection import router as collection_router
 from app.routers.reports import router as reports_router
@@ -68,6 +69,7 @@ app.add_middleware(OriginSecretMiddleware)
 app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.forwarded_allow_ips)
 
 app.include_router(auth_router)
+app.include_router(route_router)
 app.include_router(wishlist_router)
 app.include_router(collection_router)
 app.include_router(reports_router)

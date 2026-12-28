@@ -35,6 +35,19 @@ function renderSignedIn(ui: React.ReactNode) {
 }
 
 describe('Wishlist page', () => {
+  it('AC-52 offers a route only when a record is in stock nearby, and counts records, not shops (#56)', async () => {
+    let items = [rumours, blue];
+    api({ 'GET /api/auth/me': () => account, 'GET /api/me/wishlist': () => ({ items }), 'GET /api/me/wishlist/albums': () => ({ album_ids: [1, 2] }) });
+    const first = renderSignedIn(<WishlistPage />);
+    expect(await screen.findByRole('heading', { name: '1 record is in stock near you' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Plan a route' })).toHaveAttribute('href', '/wishlist/route');
+    first.unmount();
+    items = [blue];
+    renderSignedIn(<WishlistPage />);
+    await screen.findByText('1 record');
+    expect(screen.queryByRole('link', { name: 'Plan a route' })).toBeNull();
+  });
+
   it('shows in-stock and out-of-stock records the way the mockup does', async () => {
     api({ 'GET /api/auth/me': () => account, 'GET /api/me/wishlist': () => ({ items: [rumours, blue] }),
       'GET /api/me/wishlist/albums': () => ({ album_ids: [1, 2] }) });

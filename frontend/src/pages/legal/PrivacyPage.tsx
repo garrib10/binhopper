@@ -24,7 +24,8 @@ export function PrivacyPage() {
       <li><strong>Your settings:</strong> home ZIP code, search radius, appearance, favorite genres, and who can see your
         profile, collection and wishlist.</li>
       <li><strong>Your records:</strong> your wishlist (including any price cap or condition you set) and your collection,
-        including the pressing, condition, price paid, where you bought it and your notes.</li>
+        including the pressing, condition, price paid, where you bought it and your notes, and the releases you pick for
+        Record Store Day.</li>
       <li><strong>Stock reports</strong> you send about a shop's listing ("still there", "gone", a new price).</li>
       <li><strong>Discogs, if you connect it:</strong> your Discogs username, the access tokens Discogs gives us (encrypted),
         and which releases are in the collection and wantlist you choose to import. Your condition grades and notes on

@@ -551,7 +551,9 @@ run load_shops ../data/shops/connecticut.csv              # verified shops only
 run import_discogs_dump --sample                         # the 30-release CC0 sample; or --path for the monthly dumps
 ```
 
-Never run `seed_sample` or `seed_test_data` against production. At the soft launch (2026-12-14) this
+Record Store Day is loaded once a year the same way: [DROP_DAY.md](DROP_DAY.md).
+
+Never run `seed_sample`, `seed_drop_day` or `seed_test_data` against production. At the soft launch (2026-12-14) this
 loaded 33,791 ZIPs, 25 shops and the 30-release sample catalog, with no stock until the worker runs.
 Remove the TCP proxy afterwards.
 

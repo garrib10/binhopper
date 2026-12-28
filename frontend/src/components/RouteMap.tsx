@@ -5,7 +5,7 @@ import type { RouteStop } from '../route';
 import { mapTiles, safeAttribution } from './StockMap';
 
 /** The route on a map: the start, then the stops, numbered and joined by a dashed line. */
-export function RouteMap({ start, stops, zip }: { start: [number, number]; stops: RouteStop[]; zip: string }) {
+export function RouteMap({ start, stops, zip }: { start: [number, number]; stops: Pick<RouteStop, 'lat' | 'lng' | 'name'>[]; zip: string }) {
   const container = useRef<HTMLDivElement>(null);
   const { tileUrl, attribution, configured } = mapTiles();
   const [lat, lng] = start;

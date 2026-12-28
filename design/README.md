@@ -55,7 +55,8 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | Store.dc.html | Store profile + new arrivals | Store profiles (#53) | v1.1 |
 | route/*.dc.html | **Crate-digging route**: desktop, phone and empty states (#56) | Crate-digging route | v1.2 |
 | Route.dc.html | Crate-digging route; replaced by route/ | Crate-digging route | v1.2 |
-| RSD.dc.html | Record Store Day | | v1.2 |
+| rsd/*.dc.html | **Record Store Day**: Search card, releases, shops, my list, desktop (#57) | Record Store Day | v1.2 |
+| RSD.dc.html | Record Store Day; replaced by rsd/ | Record Store Day | v1.2 |
 | Sell.dc.html | Sell or trade | | Later |
 | Profile.dc.html | Shareable profile + gift list | | Later |
 | DarkMain.dc.html | Search, dark mode | | v1 |

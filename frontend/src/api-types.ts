@@ -54,6 +54,75 @@ export interface Credentials {
   password: string;
 }
 
+export interface DropDayAnswer {
+  drop_day: DropDayView | null;
+}
+
+export interface DropDayView {
+  name: string;
+  day: string;
+  releases: number;
+}
+
+export interface DropNearest {
+  name: string;
+  distance_mi: number;
+  radius_mi: number | null;
+}
+
+export interface DropPlan {
+  drop_day: DropDayView | null;
+  zip: string;
+  radius_mi: number;
+  releases: DropReleaseView[];
+  picks: number[];
+  shops: DropShopView[];
+  nearest: DropNearest | null;
+}
+
+export interface DropReleaseView {
+  id: number;
+  artist: string;
+  title: string;
+  format: string | null;
+  details: string | null;
+}
+
+export interface DropRoute {
+  drop_day: DropDayView | null;
+  zip: string;
+  radius_mi: number;
+  start_lat: number;
+  start_lng: number;
+  total_mi: number;
+  stops: DropStop[];
+  unplaced: string[];
+  nearest: DropNearest | null;
+}
+
+export interface DropShopView {
+  store_id: number;
+  name: string;
+  phone: string | null;
+  lat: number;
+  lng: number;
+  distance_mi: number;
+  doors: string | null;
+  expects: number[] | null;
+}
+
+export interface DropStop {
+  store_id: number;
+  name: string;
+  phone: string | null;
+  lat: number;
+  lng: number;
+  leg_mi: number;
+  doors: string | null;
+  stock_shared: boolean;
+  picks: string[];
+}
+
 export interface EmailBody {
   email: string;
 }

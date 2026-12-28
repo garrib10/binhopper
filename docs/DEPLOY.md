@@ -208,7 +208,7 @@ Deploy retains frontend build/backend import checks, then:
 
 1. Waits up to 10 minutes for the exact promoted SHA at `API_URL/api/health`.
 2. Requires the same SHA at `APP_URL/api/health`, through the Vercel proxy.
-3. Requires HTTP 200 from `APP_URL/api/search`, a protected endpoint, through the proxy. A 403
+3. Requires HTTP 200 from `APP_URL/api/search?q=R`, a protected endpoint, through the proxy. A 403
    fails right away with "set the same ORIGIN_SECRET on Vercel and Railway"; `/api/health` is
    exempt from that check, so it can't catch a mismatch.
 4. Requires `APP_URL` to return HTTP 200.
@@ -369,8 +369,8 @@ dev and tests, nothing is checked.
    checks it is harmless.
 3. **Then Railway:** add `ORIGIN_SECRET` with the same value to that environment's `api`
    service, and apply. From then on, direct calls get 403.
-4. Check: `curl -i <API_URL>/api/search` returns **403**, `curl -i <API_URL>/api/health`
-   returns **200**, and the next Deploy run passes its proxied `/api/search` step.
+4. Check: `curl -i <API_URL>/api/search?q=R` returns **403**, `curl -i <API_URL>/api/health`
+   returns **200**, and the next Deploy run passes its proxied `/api/search?q=R` step.
 
 Doing step 3 before step 2 makes every `/api` request through the app return 403 until Vercel
 redeploys. The Deploy check reports exactly that.

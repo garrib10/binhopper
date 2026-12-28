@@ -113,8 +113,15 @@ Mockup: none; the notice style the pages already use (#248).
    - **Year:** pick a decade, then optionally a year.
    - Genre and Year work alone or together, and switching tabs keeps what was picked.
    - Results show albums in *any* of the picked genres or styles, within the decade or year if one was picked. They sort by Most popular or In stock near me.
-   - The API takes at most 10 genres and needs at least one genre or a decade or year.
+   - The API takes at most 10 genres and needs at least one genre or a year.
 6. No results → suggest checking spelling and offer browse by genre.
+7. **One search API** (#275). `GET /search` takes words, filters and a sort in any combination, for the one-page Search (#276):
+   - **Years:** From and To, both optional and both included, with no longest range. They run from 1900 to next year; From can't be after To.
+   - **Highest price:** $20, $30, $50 or $100. A copy at exactly that price counts.
+   - **Used condition:** VG, VG+ or NM "or better", in the Goldmine order. New copies still count unless only Used is picked.
+   - One copy has to pass every copy filter (LP, New, Used, price, condition); different copies of an album don't add up.
+   - No words and no filters → popular records in stock within the ZIP's radius.
+   - Older links keep their meaning: a decade is its ten years, a year is that year alone, and "Under $30" is below $30.
 
 ### Artist page
 
@@ -318,7 +325,7 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | GET | /auth/google/start, /auth/google/callback | Google sign-in |
 | GET | /auth/me | Current user or 401 |
 | GET | /zips/nearest?lat=&lng= | Nearest ZIP for "Use my location" (nothing stored) |
-| GET | /search?q=&type=albums\|artists | Search catalog |
+| GET | /search?q=&type=albums\|artists\|all&genre=&year_from=&year_to=&max_price=&min_condition=&sort= | Search the catalog by words, filters or both (Search rule 7) |
 | GET | /browse?genre=&decade=&year=&sort= | Genre + year results |
 | GET | /artists/{id} | Artist page with discography |
 | GET | /albums/{id} | Album page, tracklist, pressings |
@@ -376,6 +383,7 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-04 | Nearby stock | Given an invalid ZIP (e.g. 4 digits or unknown), when submitted, then an inline error shows and no request is sent | Unit + E2E |
 | AC-45 | Nearby stock | Given an album was opened on this device, when Nearby is tapped, then it opens nearby stock for that album by its real name, and Nearby shows as current; a search alone doesn't change it | Unit + E2E |
 | AC-46 | Nearby stock | Given no album was opened yet, or it no longer exists, when Nearby is tapped, then active shops within the ZIP's radius show, closest first, each opening its shop page | API + Unit + E2E |
+| AC-47 | Search | Given words, filters (genre, years, stock nearby, LP, New, Used, highest price, used condition) or both, when the search API is asked, then only albums matching all of them return, in the picked order; with neither, popular records in stock nearby return | API |
 | AC-05 | Freshness | Given a listing last synced 8 days ago and never verified, when shown, then it carries the "May be out of date" warning | Unit |
 | AC-06 | Freshness | Given 2 "missing" reports in 24 h, when the list loads, then that listing shows "Reported missing" and sorts last | Unit + API |
 | AC-07 | Stock reports | Given a user already reported a listing today, when they report again, then the API returns 429 and the UI says they already reported | API |

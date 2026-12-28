@@ -226,6 +226,7 @@ export interface ScanPressing {
 export interface ScanResult {
   code: string;
   matches: ScanMatch[];
+  discogs?: "none" | "unavailable" | "sign_in" | null;
 }
 
 export interface SettingsChange {

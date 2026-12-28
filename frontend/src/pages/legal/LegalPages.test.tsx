@@ -22,6 +22,11 @@ describe('Privacy Policy and Terms of Use (#85)', () => {
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Terms of Use' })).toHaveAttribute('href', '/terms');
   });
 
+  it('says scanned barcodes can go to Discogs, with nothing about the person (#247)', () => {
+    signedOutAt('/privacy');
+    expect(screen.getByText(/asks Discogs for that barcode, without anything about you/)).toBeVisible();
+  });
+
   it('shows the terms signed out: 18+, Connecticut law, stock is a guide', () => {
     signedOutAt('/terms');
     expect(screen.getByRole('heading', { level: 1, name: 'Terms of Use' })).toBeVisible();

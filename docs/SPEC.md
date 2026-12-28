@@ -212,10 +212,16 @@ Shops aren't in the app, so a hold is the collector's own record of what a shop 
    - **The picture never leaves the device;** only the barcode's digits are looked up.
    - **When the camera can't be used,** the page says why and keeps typing available: permission refused ("Allow it in your browser's settings"), the reader didn't load within 20 seconds ("Check your connection and try again"), or no camera at all ("This browser can't use a camera here").
    - **Typing the numbers under the bars** is always offered as a second way. Signed out works too.
-2. **Matching:** the barcode's digits (8 to 14) against the pressings' barcodes from the Discogs data, compared as digits only, with a 12-digit UPC and its 13-digit EAN form ("0" + UPC) counted as the same. Up to 10 pressings, and catalog rows past their six-hour freshness never match.
+2. **Matching:** the barcode's digits (8 to 14) against the pressings' barcodes from the Discogs data, compared as digits only, with a 12-digit UPC and its 13-digit EAN form ("0" + UPC) counted as the same. Up to 10 pressings, and catalog rows past their six-hour freshness never match. When none match, rule 5 asks Discogs.
 3. **Match found:** cover, title (to the album page), artist, pressing and label. Signed in: if you own that pressing, "You already own this pressing" with your copy's grades, "View my copy" and "Add as 2nd copy"; otherwise "Not in your collection" (and "· on your wishlist" when it is), "Compare prices" (Nearby stock) and "Add to collection", which opens the add form with this pressing chosen. "Scan another" starts over.
-4. **No match** (mockup `ScanNoMatch.dc.html`): "No match for that barcode", why (older pressings often have none), what to try (the catalog number, the artist or title), "Search by text", "Scan another" and "Add it by hand".
-5. Not yet: **cover photo** matching from the mockup. Recognizing a cover needs an image-matching service, which is a separate decision.
+4. **No match** (mockup `ScanNoMatch.dc.html`): "No match for that barcode", why (older pressings often have none), what to try (the catalog number, the artist or title), "Search by text", "Scan another" and "Add it by hand". When Discogs was asked (rule 5), it also says what came of it: "Discogs doesn't have it either.", or "Couldn't check Discogs right now. Try again, or search by text." with "Try again".
+5. **Asking Discogs** (#247): when the catalog has no pressing for the barcode, the API searches Discogs for it. Only the barcode's digits are sent.
+   - **What it saves:** up to 10 vinyl releases become albums and pressings, by the same rules as the monthly import. They are API data, so they go stale after six hours and the worker refreshes them. The scan then shows Match found as usual.
+   - **Signed in only.** Signed out, a miss offers "Sign in to look it up on Discogs", which comes back to the scan with the barcode. Each account can ask 30 times an hour.
+   - **Never makes you wait:** a few seconds at most, and it doesn't wait for Discogs' rate limit.
+   - **A miss is remembered for 24 hours,** without who scanned it. Only a real empty answer counts: after a timeout, an outage or a rate limit, the next scan asks again.
+   - Without `DISCOGS_TOKEN` on the API, scans check the catalog only.
+6. Not yet: **cover photo** matching from the mockup. Recognizing a cover needs an image-matching service, which is a separate decision.
 
 ### Account settings ("You")
 
@@ -239,7 +245,7 @@ Mockups: `You.dc.html` (Photo row) and `DesktopYou.dc.html` (avatar with "Upload
 
 ## Data model
 
-Twenty-two tables cover v1 and v1.1 so far in MySQL 8: the fourteen below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
+Twenty-three tables cover v1 and v1.1 so far in MySQL 8: the fourteen below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
 
 | Table | Key fields | Relates to |
 | --- | --- | --- |
@@ -247,6 +253,7 @@ Twenty-two tables cover v1 and v1.1 so far in MySQL 8: the fourteen below, the a
 | profile\_photos | user\_id, image (512 px WebP, no metadata), content\_type, updated\_at, version | users (1:1) |
 | user\_settings | user\_id, use\_current\_location, privacy\_profile, privacy\_collection, privacy\_wishlist, favorite\_genres (JSON), notify\_frequency, notify\_stock, notify\_price, notify\_stores, notify\_holds | users (1:1) |
 | artists | id, discogs\_artist\_id, name, bio, image\_url | albums |
+| barcode\_misses | code, checked\_at (Discogs had nothing; kept 24 hours) | — |
 | albums (Discogs "master") | id, discogs\_master\_id, artist\_id, title, year, cover\_url, tracklist (JSON with side positions) | artists, pressings |
 | pressings (Discogs "release") | id, discogs\_release\_id, album\_id, label, catalog\_no, barcode, barcode\_digits, format, variant\_note, exclusive\_to | albums, stock\_listings |
 | stores | shop\_key (unique), osm\_id (nullable, unique), active, verified\_at, id, name, address, lat, lng, phone, website, hours, discogs\_seller\_name, source | stock\_listings, stock\_reports |
@@ -280,7 +287,7 @@ Launch data comes from Discogs (catalog and shop inventory), a places API (shop 
 
 - Shop inventories from Discogs sync about every 4 hours, staggered in the separate worker. All pages must succeed before replacing a snapshot; missing listings get quantity 0. Only for-sale vinyl with known release IDs and USD prices is shown (v1 prices are USD). Unknown releases wait for a CC0 import. Discogs-sourced inventory is hidden at six hours since sync, regardless of user verification; expired prices, quantities and condition are scrubbed by the worker. Manual and user-reported stock keep the 7-day rule.
 - A global request queue keeps total Discogs calls under 60 per minute.
-- Catalog data comes from the monthly CC0 data dumps; API lookups fill gaps and are refreshed or replaced within 6 hours.
+- Catalog data comes from the monthly CC0 data dumps; API lookups (the worker's, and a barcode scan's, Barcode scan rule 5) fill gaps and are refreshed or replaced within 6 hours.
 - Freshness labels on listings use `last_verified_at` (user report) first, then `last_synced_at`.
 
 ## Tech architecture
@@ -393,6 +400,9 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-32 | Holds | A reminder the day before a hold ends and a notice when it has ended arrive once each, at once even with a digest, never for a hold of a day or less, and never when Holds notifications are off | API + E2E |
 | AC-33 | Barcode scan | Given a barcode read by the camera or typed, written with spaces or dashes, as UPC or EAN, then its pressings show, with whether you own that pressing (and its grades) or have it on your wishlist, and Add to collection opens with that pressing chosen | API + E2E |
 | AC-34 | Barcode scan | Given a barcode no pressing has, then "No match for that barcode" offers text search; fewer than 8 or more than 14 digits is refused before any lookup | API + E2E |
+| AC-42 | Barcode scan | Given a barcode only Discogs has, when a signed-in user scans or types it, then its vinyl pressings are saved to the catalog and shown as Match found, and can be added; signed out, "Sign in to look it up on Discogs" comes back to the same barcode | API + Unit + E2E |
+| AC-43 | Barcode scan | Given a barcode Discogs has no vinyl for, then "No match" says Discogs doesn't have it either, and Discogs isn't asked about it again for 24 hours | API + Unit |
+| AC-44 | Barcode scan | Given Discogs is slow, failing or out of calls, then the scan answers within seconds with "Couldn't check Discogs right now" and Try again, and the failure isn't remembered as a miss | API + Unit + E2E |
 | AC-35 | Profile photo | Given a JPEG, PNG or WebP photo, when it is chosen, positioned in the circle and saved, then the kept square shows on You and on the account button (header or sidebar), also after a reload; changing it shows the new one at once | API + Unit + E2E |
 | AC-36 | Profile photo | Given another file type, a file over 10 MB, an empty, broken, tiny (under 64 px) or over-50-megapixel picture, or crop numbers outside 0–1, then it is refused with the reason and any existing photo is unchanged | API + Unit + E2E |
 | AC-37 | Profile photo | Given a photo carrying EXIF location and camera details, when it is saved, then the stored photo has no EXIF, XMP or other metadata | API |

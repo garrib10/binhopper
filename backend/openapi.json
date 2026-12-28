@@ -1270,6 +1270,22 @@
             "title": "Code",
             "type": "string"
           },
+          "discogs": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "unavailable",
+                  "sign_in"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discogs"
+          },
           "matches": {
             "items": {
               "$ref": "#/components/schemas/ScanMatch"
@@ -2523,7 +2539,7 @@
     },
     "/api/barcode/{code}": {
       "get": {
-        "description": "Rule 2: the pressings with this barcode (UPC or its EAN form), up to 10.",
+        "description": "Rule 2: the pressings with this barcode (UPC or its EAN form), up to 10. When the catalog\nhas none, a signed-in scan asks Discogs and saves what it returns (rule 5).",
         "operationId": "lookup_api_barcode__code__get",
         "parameters": [
           {

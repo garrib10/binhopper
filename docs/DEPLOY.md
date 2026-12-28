@@ -644,6 +644,11 @@ domain. Set its `DATABASE_URL` to that environment's MySQL reference, plus
 first, then the worker. The MySQL advisory lease prevents overlapping workers and
 all catalog/inventory calls share durable rolling quota reservations.
 
+**Barcode scans (#247)** ask Discogs from the **API** service, so they need the same
+`DISCOGS_TOKEN` and `DISCOGS_USER_AGENT` there too. Without the token, scans check the catalog
+only. They share the worker's 60 calls a minute. Records a scan adds are hidden after six
+hours unless the worker is running to refresh them; scanning again brings them back.
+
 **Discogs import (#44).** Users connect their own Discogs accounts, so the app needs a
 Discogs **application** (separate from `DISCOGS_TOKEN`, the app's own personal token):
 

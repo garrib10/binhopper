@@ -5,7 +5,7 @@ test('AC-14 shell navigation preserves system theme, history and direct routes',
   await page.goto('/search?genre=Rock');
   await expect(page.getByRole('heading', { name: 'Rock', exact: true, level: 1 })).toBeVisible();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(30, 11, 15)');
-  await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/search\?genre=Rock$/);

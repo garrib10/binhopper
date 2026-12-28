@@ -58,7 +58,7 @@ test('AC-15 deleting the account asks first, then signs you out', async ({ page 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Delete forever' }).click();
   await expect(page).toHaveURL(/\/search$/);
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
   expect(state.deleted).toBe(true);
 });
 
@@ -98,6 +98,6 @@ test('#268 signing out from You › Account: a failure says so and stays; succes
   fail = false;
   await signOut.click();
   await expect(page).toHaveURL(/\/search$/);
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
   expect(visited).not.toContain('/sign-in');
 });

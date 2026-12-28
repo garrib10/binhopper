@@ -25,7 +25,7 @@ test('AC-13 AC-15 a new account is private; deleting it removes the data and the
   await page.getByRole('tab', { name: 'Account' }).click();
   await page.getByRole('button', { name: 'Delete account…' }).click();
   await page.getByRole('button', { name: 'Delete forever' }).click();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(email);

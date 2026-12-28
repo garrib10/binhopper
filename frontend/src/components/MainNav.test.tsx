@@ -50,6 +50,11 @@ describe('Main navigation (#174)', () => {
     expect(marked).toEqual(current ? [current] : []);
   });
 
+  it.each(['/record-store-day', '/record-store-day/route', '/search'])('#57 Search is the current section on %s', (path) => {
+    render(<MemoryRouter initialEntries={[path]}><MainNav /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('collapses and expands the sidebar, and remembers the choice', async () => {
     windowSize(1440);
     const { unmount } = render(<Shell />);

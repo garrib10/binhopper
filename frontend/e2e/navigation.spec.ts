@@ -133,6 +133,7 @@ test('#239 signing out from the sidebar: a failure says so, then it works', asyn
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page.getByRole('alert')).toHaveText("Couldn't sign out. Try again.");
   await expect(accountControl(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/wishlist$/);  // #268: still where you were
   fail = false;
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();

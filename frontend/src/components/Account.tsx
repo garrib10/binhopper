@@ -85,8 +85,7 @@ function AccountMenu({ username, photo }: { username: string; photo: number | nu
     setBusy(true);
     setError(null);
     try {
-      navigate('/search');  // first, so a signed-in page doesn't bounce to Sign in
-      await signOut();
+      await signOut(() => navigate('/search'));
     } catch {
       setError("Couldn't sign out. Try again.");
       setBusy(false);

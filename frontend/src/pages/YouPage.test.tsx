@@ -51,6 +51,25 @@ describe('You', () => {
     expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Settings');
   });
 
+  it("#268 when signing out fails, it says so and stays here, signed in; trying again works", async () => {
+    let tries = 0;
+    api();
+    const answer = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      if (String(input) !== '/api/auth/sign-out') return answer(input, init);
+      tries += 1;
+      if (tries === 1) throw new TypeError('offline');
+      return new Response(null, { status: 204 });
+    });
+    renderAt('/you/account');
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't sign out. Try again.");
+    expect(screen.queryByText('Search page')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByText('Search page')).toBeVisible();
+    expect(tries).toBe(2);
+  });
+
   it('AC-28 Notifications: how often and which kinds, saved as you change them (#51)', async () => {
     const fetch = api();
     renderAt('/you/notifications');

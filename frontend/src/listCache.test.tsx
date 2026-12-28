@@ -67,7 +67,7 @@ describe('useCachedList', () => {
       const { state: auth, signOut } = useAuth();
       const owner = auth.status === 'signed-in' ? auth.account.id : null;
       const { state } = useCachedList(owner, 'wishlist', async () => ['Rumours']);
-      return <><p>{auth.status} {state.kind}</p><button onClick={() => signOut()}>Sign out</button></>;
+      return <><p>{auth.status} {state.kind}</p><button onClick={() => signOut(() => {})}>Sign out</button></>;
     }
     const view = render(<AuthProvider><Page /></AuthProvider>);
     expect(await screen.findByText('signed-in loaded')).toBeVisible();

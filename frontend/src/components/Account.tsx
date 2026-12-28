@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { fetchSettings } from '../account';
+import { isAuthScreen } from '../auth';
 import { useAuth } from '../AuthContext';
 import { loadsOnIntent } from '../pageData';
 import { photoUrl } from '../photo';
@@ -8,14 +9,13 @@ import { Avatar } from './Avatar';
 
 const youPage = loadsOnIntent('settings', () => fetchSettings());
 
-/** Sign in, then come back here (not to another sign-in screen). */
+/** Sign in, then come back here. Null on the sign-in screens, which have their own button (#250). */
 function useSignInPath() {
   const { pathname, search } = useLocation();
-  const authScreen = /^\/(sign-in|create-account|check-email|verify|forgot-password|reset-password)/.test(pathname);
-  return authScreen ? '/sign-in' : `/sign-in?return_to=${encodeURIComponent(pathname + search)}`;
+  return isAuthScreen(pathname) ? null : `/sign-in?return_to=${encodeURIComponent(pathname + search)}`;
 }
 
-/** The phone header's account button. Signed out: "Sign in". Signed in: "You". */
+/** The phone header's account button. Signed out: "Sign in", or nothing on the sign-in screens. Signed in: "You". */
 export function ProfileLink() {
   const { state } = useAuth();
   const signIn = useSignInPath();
@@ -23,20 +23,23 @@ export function ProfileLink() {
   const [failed, setFailed] = useState<number | null>(null);
   const photo = state.status === 'signed-in' ? state.account.photo ?? null : null;
   const showPhoto = photo !== null && failed !== photo;
+  if (state.status !== 'signed-in' && !signIn) return null;
   if (state.status === 'loading') return <span className="profile-link profile-link--pending" aria-hidden="true" />;
-  if (state.status === 'signed-out') return <Link className="profile-link profile-link--text" to={signIn}>Sign in</Link>;
+  if (state.status === 'signed-out') return <Link className="profile-link profile-link--text" to={signIn!}>Sign in</Link>;
   return <NavLink className={`profile-link${showPhoto ? ' profile-link--photo' : ''}`} to="/you"
     aria-label="You: account and settings" {...youPage}>
     {showPhoto && photo !== null ? <img src={photoUrl(photo)} alt="" onError={() => setFailed(photo)} /> : 'You'}</NavLink>;
 }
 
-/** The bottom of the desktop sidebar (#239): who is signed in, with a menu. Signed out: "Sign in". */
+/** The bottom of the desktop sidebar (#239): who is signed in, with a menu. Signed out: "Sign in",
+    or an empty space of the same height on the sign-in screens, so nothing jumps (#250). */
 export function SidebarAccount() {
   const { state } = useAuth();
   const signIn = useSignInPath();
+  if (state.status !== 'signed-in' && !signIn) return <div className="sidebar__account sidebar__account--empty" aria-hidden="true" />;
   if (state.status === 'loading') return <div className="sidebar__account" aria-hidden="true"><span className="avatar avatar--small profile-link--pending" /></div>;
   if (state.status === 'signed-out') return <div className="sidebar__account">
-    <Link className="sidebar__item sidebar__sign-in" to={signIn} data-label="Sign in">
+    <Link className="sidebar__item sidebar__sign-in" to={signIn!} data-label="Sign in">
       <svg className="main-nav__icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>
       <span className="sidebar__label">Sign in</span></Link></div>;

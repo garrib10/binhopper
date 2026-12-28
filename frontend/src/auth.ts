@@ -59,6 +59,11 @@ export const resetPassword = (token: string, password: string) =>
 
 export const MIN_PASSWORD = 10;
 
+/** Sign in, Create account and the emailed-link pages: no second "Sign in" button there (#250). */
+export function isAuthScreen(pathname: string): boolean {
+  return /^\/(sign-in|create-account|check-email|verify|forgot-password|reset-password)(\/|$)/.test(pathname);
+}
+
 /** Only paths on this site, so "back to where you were" can't send anyone elsewhere. */
 export function safeReturnTo(value: string | null): string {
   if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/search';

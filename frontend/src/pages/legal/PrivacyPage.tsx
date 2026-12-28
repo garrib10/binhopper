@@ -62,7 +62,8 @@ export function PrivacyPage() {
       <li><strong>Resend</strong> sends our emails, so it receives your email address.</li>
       <li><strong>Google</strong> handles "Continue with Google" if you use it, and serves the app's fonts.</li>
       <li><strong>Discogs</strong> provides the record catalog and cover images (your browser loads covers from Discogs),
-        looks up scanned barcodes our catalog doesn't have, and handles connecting your Discogs account if you choose to.</li>
+        looks up scanned barcodes our catalog doesn't have, suggests what a record you own might sell for (we send only
+        the record's Discogs number, nothing about you), and handles connecting your Discogs account if you choose to.</li>
       <li><strong>Better Stack</strong> receives the server's warning and error messages so we can fix problems. Request
         logs and visitors' internet addresses aren't sent.</li>
     </ul>

@@ -185,7 +185,11 @@ Mockups: `design/mockups/route/` (#56). Signed in only.
 2. Each copy records pressing, media grade and sleeve grade (M, NM, VG+, VG, G+, G, P), price paid, where bought, notes. Only the pressing is required; the rest can be added or changed anytime, and copies without a condition show an "Add condition" nudge in the grid and list.
 3. Adding a pressing you already own warns "You already own this pressing" and offers "Add as 2nd copy."
 4. Views: grid or list; sort by recently added, artist A–Z, genre, year.
-5. Estimated value waits for marketplace price data (v1.2). Until then the collection shows records, artists, wishlist and duplicate counts. The collection belongs to a signed-in account.
+5. The collection belongs to a signed-in account and shows records, artists, wishlist and duplicate counts, plus what it's worth to you (v1.2, #55):
+   - **Estimated value** (mockup `Owned.dc.html`) is on each copy's own page: Discogs' suggested price, in US dollars, for that pressing in the copy's saved media condition, with what you paid. It's asked for when the page opens, never saved, and asked again before it's six hours old. "Data provided by Discogs." links to the release. Only the release's number is sent to Discogs.
+   - **When there's no estimate** the card says why: no media condition yet ("Add the media condition below and save to see an estimate."), Discogs has none for that pressing in that condition, or it couldn't be asked ("Couldn't get an estimate right now." with "Try again"). An answer that isn't a price in US dollars counts as couldn't be asked. The page never waits for Discogs' rate limit, and each account can ask 60 times an hour. Without `DISCOGS_TOKEN` on the API, the card isn't shown.
+   - **You paid** on Collection adds up the prices written on your copies and says how many have one ("You paid $312.50 for 12 of 20 records."). There's no total estimated value: that would mean keeping Discogs' prices, or asking about every record on each visit.
+   - Only the copy's owner ever sees either one, whatever the collection's privacy setting.
 6. Adding a copy, by any route, or changing a copy to another pressing, takes the album off the wishlist when the wish is for any pressing or for that pressing. A wish for a different specific pressing stays, so a user can keep hunting for a particular version.
 
 ### Discogs import
@@ -356,6 +360,7 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | GET | /barcode/{code} | Pressings with this barcode, with what you own and want of them |
 | GET | /me/wishlist/route?zip=&radius= | Crate-digging route: both routes, what's left out, or the nearest copy |
 | GET, POST, PATCH, DELETE | /me/wishlist | Read, add, change, remove wishlist items (GET /me/wishlist/albums: hearted album ids) |
+| GET | /me/collection/{id}/value | Discogs' price suggestion for one of your copies; never saved |
 | GET, POST, PATCH, DELETE | /me/collection | Manage collection copies (POST answers 409 for an owned pressing unless `another_copy`; GET /me/collection/owned?album_id= for the album page) |
 | GET, POST | /me/import/discogs | Import status; start a Discogs import (run by the worker) |
 | GET | /discogs/connect, /discogs/callback | Connect a Discogs account (OAuth) |
@@ -405,6 +410,9 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-54 | Crate-digging route | Given copies that are sold, expired, reported missing today, at a closed-down shop, or don't fit the wish's pressing, price or condition, then none is on the route; old stock is marked | API |
 | AC-55 | Crate-digging route | Given an empty wishlist, or nothing in range, then the page says so and offers Search, or the smallest radius that reaches the nearest copy | API + Unit + E2E |
 | AC-56 | Crate-digging route | Given the server fails, the ZIP is unknown, answers arrive late or out of order, or you're signed out, then the page says what to do next and never shows a route for a different ZIP, radius or wishlist | Unit + E2E |
+| AC-57 | Collection value | Given a copy with a media condition, when its owner opens it, then it shows Discogs' suggested price in US dollars for that pressing in that condition, credited and linked; it's never saved, never older than six hours, and anyone else gets 404 | API + Unit + E2E |
+| AC-58 | Collection value | Given no media condition, no suggestion, a slow or failing Discogs, an answer that isn't a price in US dollars, or no token, then no amount is shown, the page says why (or leaves the card out) and the rest of it works | API + Unit + E2E |
+| AC-59 | Collection value | Given copies with a price paid, then Collection shows their total and how many copies it covers, counting only your own, and shows nothing when none has a price | API + Unit + E2E |
 | AC-05 | Freshness | Given a listing last synced 8 days ago and never verified, when shown, then it carries the "May be out of date" warning | Unit |
 | AC-06 | Freshness | Given 2 "missing" reports in 24 h, when the list loads, then that listing shows "Reported missing" and sorts last | Unit + API |
 | AC-07 | Stock reports | Given a user already reported a listing today, when they report again, then the API returns 429 and the UI says they already reported | API |

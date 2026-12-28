@@ -53,6 +53,13 @@ own schedule, which the API copy is not.
 6. **Ask Discogs:** email Discogs API support to confirm the 6-hour rule applies to shop inventory
    shown inside a third-party app, and whether a longer window is possible.
 
+**Price suggestions (#55, 2026-12-28).** What a copy might sell for comes from Discogs' price
+suggestions, which are restricted "Marketplace Data" like shop inventory. So Binhopper shows one only
+to the copy's owner, asks for it when the page opens, never saves or logs it, asks again before it's
+six hours old, credits and links Discogs beside it, and doesn't charge for it. Ads, affiliate links or
+a paid tier would need another look at the terms, and possibly Discogs' written permission, first.
+This is our reading of the terms, not legal advice.
+
 ## 2. Places provider: Google Places vs alternatives
 
 | | Google Places API (New) | Foursquare Places API | OpenStreetMap (Overpass/extract) | Foursquare Open Source Places |

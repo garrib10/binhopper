@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api';
 import { fetchCopy, removeCopy, updateCopy, type CopyDetail } from '../collection';
 import { Cover } from '../components/AlbumTile';
+import { CopyValueCard } from '../components/CopyValueCard';
 import { CopyForm } from '../components/CopyForm';
 import { FlashNotice } from '../components/FlashNotice';
 import { describeLoadError, LoadError, type LoadProblem } from '../components/LoadError';
@@ -35,6 +36,7 @@ export function OwnedPage() {
         <p><Link to={`/albums/${copy.album.id}`}>{copy.album.artist.name}</Link></p>
         <p className="tag tag--ok">In your collection{copy.copy_number > 1 ? ` · copy ${copy.copy_number}` : ''}</p></div>
     </header>
+    {copy.estimates && <CopyValueCard copy={copy} />}
     <CopyForm pressings={copy.pressings} initialPressing={copy.pressing.id} initial={copy} submitLabel="Save my copy" busy={busy} onEdit={() => setError(null)}
       onSubmit={async (pressingId, details) => {
         setBusy(true); setError(null);

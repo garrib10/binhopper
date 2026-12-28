@@ -21,7 +21,7 @@ system tests (#95) and the test-data seed (#96).
 | E2E (mocked API) | Playwright, 390 px + 1440 px; Chromium in `e2e`, WebKit + Firefox in `e2e-browsers` (#72) | `frontend/e2e/` | UI flows with the API faked by `page.route`, plus axe accessibility checks; `e2e/a11y.spec.ts` sweeps every screen (axe, 44 px targets, keyboard walkthroughs, #74) | `e2e` |
 | Visual | Playwright screenshots in the Playwright Linux image | `frontend/visual/` (#73) | Key screens in light and dark at 390 and 1440 px match committed baselines (AC-14); `npm run visual:docker` compares, `npm run visual:update` accepts a deliberate change | `visual` |
 | System | Playwright, real API + seeded MySQL | `frontend/e2e-system/` (#95) | The whole stack together, nothing mocked | `system` (#95) |
-| Acceptance | all of the above | the table below | AC-01 to AC-56, each at the level SPEC.md names | all |
+| Acceptance | all of the above | the table below | AC-01 to AC-59, each at the level SPEC.md names | all |
 
 **What a feature owes:** pytest for every API rule; a Vitest test for each piece of UI behavior;
 a Playwright test at 390 px and 1440 px for each core flow; the AC id in each of those tests.
@@ -51,6 +51,9 @@ the feature issue that will add them.
 | AC-54 | Only copies worth the trip | API | `test_route_api.py` | done |
 | AC-55 | Empty wishlist, or nothing in range | API + Unit + E2E | `test_route_api.py`, `RoutePage.test.tsx`, `e2e/route.spec.ts`, `e2e-system/route.spec.ts` | done |
 | AC-56 | Errors, unknown ZIP, late answers, signed out | Unit + E2E | `RoutePage.test.tsx`, `e2e/route.spec.ts` | done |
+| AC-57 | Estimated value: right pressing and condition, owner only, never kept | API + Unit + E2E | `test_copy_value.py`, `CopyValueCard.test.tsx`, `e2e/value.spec.ts` | done |
+| AC-58 | No estimate: says why, never a wrong amount | API + Unit + E2E | `test_copy_value.py`, `CopyValueCard.test.tsx`, `e2e/value.spec.ts` | done |
+| AC-59 | "You paid" total | API + Unit + E2E | `test_copy_value.py`, `CollectionPage.test.tsx`, `e2e/value.spec.ts`, `e2e-system/collection.spec.ts` | done |
 | AC-05 | 8-day-old unverified listing warns | Unit | `test_freshness.py`, `test_nearby_stock_api.py` | done |
 | AC-06 | 2 missing reports in 24 h: flagged, sorts last | Unit + API | `test_freshness.py`, `test_nearby_stock_api.py` | done |
 | AC-07 | Second report the same day: 429 + message | API | `test_reports_api.py`, `ReportPage.test.tsx`, `e2e/reports.spec.ts` | done |

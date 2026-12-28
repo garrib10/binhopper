@@ -29,6 +29,14 @@ export interface CopyChange {
   pressing_id: number;
 }
 
+export interface CopyValue {
+  status: "ok" | "no_condition" | "none" | "unavailable" | "off";
+  amount?: number | null;
+  media_grade?: string | null;
+  pressing_note?: string | null;
+  discogs_url?: string | null;
+}
+
 export interface CrateRoute {
   zip: string;
   radius_mi: number;

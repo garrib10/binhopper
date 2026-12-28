@@ -605,6 +605,8 @@ a {
 .collection-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: var(--space-2); margin: 0; }
 .collection-stats div { padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface); border: 1px solid var(--color-border); }
 .collection-stats dt { font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
+.collection-paid { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.collection-paid strong { color: var(--color-text); }
 .collection-stats dd { margin: 2px 0 0; font-family: var(--font-display); font-weight: 800; font-stretch: 85%; font-size: 26px; }
 .collection-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* Phones: sort labels stay on one line ("Artist A–Z" never splits); the row scrolls if it must (#180). */
@@ -626,6 +628,15 @@ a {
 .copy-header { display: flex; gap: var(--space-4); align-items: center; }
 .copy-header p { margin: 4px 0 0; }
 .copy-header__cover { flex: none; width: 96px; }
+/* Estimated value (#55, Owned.dc.html). The least height is the finished card's, so nothing moves when the price arrives. */
+.copy-value { display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); min-height: 172px; box-sizing: border-box; padding: 14px 16px; border-radius: 16px;
+  background: var(--color-inverse-bg); color: var(--color-inverse-text); }
+@media (min-width: 600px) { .copy-value { min-height: 150px; } }
+.copy-value h2 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.copy-value p { margin: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.copy-value .copy-value__amount { font-family: var(--font-display); font-weight: 800; font-stretch: 85%; font-size: 30px; line-height: 1.1; }
+.copy-value a, .copy-value button { align-self: flex-start; display: inline-flex; align-items: center; min-height: var(--touch-target); padding: 0; border: 0;
+  background: none; color: inherit; font: inherit; font-size: var(--text-sm); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .copy-form { display: flex; flex-direction: column; gap: var(--space-5); }
 .copy-form__group { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .copy-form__group legend { margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 700; }

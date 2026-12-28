@@ -1,7 +1,7 @@
 """Collection (SPEC.md › Collection; #41). Signed-in only, and only ever the user's own copies:
 someone else's copy id answers 404, the same as one that doesn't exist (AC-13)."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -9,9 +9,14 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app import copy_value
+from app.config import settings
 from app.db import delete_where, get_session
+from app.discogs import RequestQueue
 from app.grades import GRADES
 from app.models import Album, AlbumGenre, CollectionItem, Pressing, User, WishlistItem
+from app.rate_limit import Limit
+from app.routers.scan import get_scan_queue
 from app.routers.search import fresh_image
 from app.routers.stock import get_now
 from app.sessions import current_user
@@ -21,6 +26,12 @@ router = APIRouter(prefix="/api/me/collection", tags=["collection"])
 DB = Annotated[Session, Depends(get_session)]
 Me = Annotated[User, Depends(current_user)]
 Now = Annotated[datetime, Depends(get_now)]
+
+# Discogs without waiting for quota, or None when this server has no token: the same as a scan's.
+Discogs = Annotated[RequestQueue | None, Depends(get_scan_queue)]
+
+# Everyone shares about 60 Discogs calls a minute, so one account can't use them all.
+ESTIMATES = Limit("discogs-value", 60, timedelta(hours=1))
 
 DUPLICATE = "You already own this pressing"
 
@@ -139,6 +150,7 @@ def list_collection(user: Me, db: DB, now: Now,
     else:
         items.sort(key=keys[sort])
     rows = [{**view(i, numbers[i.id], now), "genre": genres.get(album(i).id)} for i in items]
+    paid = [i.price_paid for i in items if i.price_paid is not None]
     return {
         "sort": sort,
         "items": rows,
@@ -148,6 +160,8 @@ def list_collection(user: Me, db: DB, now: Now,
             "duplicates": sum(1 for n in numbers.values() if n > 1),
             "wishlist": db.scalar(select(func.count(WishlistItem.album_id.distinct()))
                                   .where(WishlistItem.user_id == user.id)) or 0,
+            # Rule 5: what the owner wrote down, and how many copies have a price at all.
+            "paid_total": float(sum(paid)), "paid_copies": len(paid),
         },
     }
 
@@ -168,9 +182,46 @@ def get_copy(copy_id: int, user: Me, db: DB, now: Now):
     album = db.scalar(select(Album).where(Album.id == item.pressing.album_id)
                       .options(selectinload(Album.pressings)))
     return {**view(item, number, now),
+            "estimates": bool(settings.discogs_token),  # rule 5: whether this server can ask for one
             "pressings": [{"id": p.id, "note": p.variant_note or p.label or p.format,
                            "detail": " · ".join(x for x in (p.label, p.format) if x)}
                           for p in sorted(album.pressings, key=lambda p: p.id)]}
+
+
+class CopyValue(BaseModel):
+    """`none`: Discogs has no estimate for this pressing in this condition. `unavailable`: it
+    couldn't be asked just now. `off`: this server has no Discogs token."""
+    status: Literal["ok", "no_condition", "none", "unavailable", "off"]
+    amount: float | None = None  # US dollars
+    media_grade: str | None = None
+    pressing_note: str | None = None
+    discogs_url: str | None = None
+
+
+@router.get("/{copy_id}/value", response_model=CopyValue)
+def copy_worth(copy_id: int, user: Me, db: DB, now: Now, queue: Discogs, response: Response) -> CopyValue:
+    """Rule 5: Discogs' price suggestion for this copy's pressing and media condition, asked each
+    time and never saved. Only the release's number is sent."""
+    response.headers["Cache-Control"] = "no-store"
+    item = own_copy(db, user, copy_id)
+    grade, release_id = item.media_grade, item.pressing.discogs_release_id
+    note = item.pressing.variant_note or item.pressing.label or item.pressing.format
+    if queue is None:
+        return CopyValue(status="off")
+    if grade not in copy_value.CONDITIONS:
+        return CopyValue(status="no_condition")
+    if release_id is None or release_id < 1:  # added by hand: Discogs doesn't know it
+        return CopyValue(status="none", media_grade=grade)
+    if ESTIMATES.hit(db, str(user.id), now):
+        return CopyValue(status="unavailable", media_grade=grade)
+    try:
+        amount = copy_value.estimate(queue, release_id, grade)
+    except copy_value.Unavailable:
+        return CopyValue(status="unavailable", media_grade=grade)
+    if amount is None:
+        return CopyValue(status="none", media_grade=grade)
+    return CopyValue(status="ok", amount=amount, media_grade=grade, pressing_note=note,
+                     discogs_url=f"https://www.discogs.com/release/{release_id}")
 
 
 @router.post("", status_code=201)

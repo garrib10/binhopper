@@ -21,12 +21,23 @@ export interface Copy extends CopyDetails {
   genre?: string | null;
 }
 
-export interface CopyDetail extends Copy { pressings: { id: number; note: string; detail: string }[] }
+/** `estimates`: this server can ask Discogs what a copy might sell for (rule 5). */
+export interface CopyDetail extends Copy { pressings: { id: number; note: string; detail: string }[]; estimates?: boolean }
+
+export interface CopyValue {
+  status: 'ok' | 'no_condition' | 'none' | 'unavailable' | 'off';
+  amount: number | null;  // US dollars
+  media_grade: Grade | null;
+  pressing_note: string | null;
+  discogs_url: string | null;
+}
 
 export type CollectionSort = 'recent' | 'artist' | 'genre' | 'year';
 export interface CollectionResponse {
   items: Copy[];
-  stats: { records: number; artists: number; duplicates: number; wishlist: number };
+  stats: { records: number; artists: number; duplicates: number; wishlist: number;
+    /** What you wrote under "Paid", and how many copies have a price (rule 5). */
+    paid_total?: number; paid_copies?: number };
 }
 
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -41,6 +52,8 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 export const fetchCollection = (sort: CollectionSort, signal?: AbortSignal) =>
   getJson<CollectionResponse>(`/me/collection?sort=${sort}`, signal);
 export const fetchCopy = (id: number, signal?: AbortSignal) => getJson<CopyDetail>(`/me/collection/${id}`, signal);
+/** Asked each time and never remembered: Discogs' prices may not be kept (rule 5). */
+export const fetchCopyValue = (id: number, signal?: AbortSignal) => getJson<CopyValue>(`/me/collection/${id}/value`, signal);
 export const fetchOwned = (albumId: number, signal?: AbortSignal) =>
   getJson<{ copies: Record<string, number> }>(`/me/collection/owned?album_id=${albumId}`, signal);
 /** Saving a copy under a different pressing can satisfy a wish too (rule 6); `album_on_wishlist`

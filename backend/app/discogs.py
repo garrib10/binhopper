@@ -1,4 +1,5 @@
-"""One durable, quota-aware request queue, shared by app.worker and barcode scans (#247)."""
+"""One durable, quota-aware request queue, shared by app.worker, barcode scans (#247) and
+copy value estimates (#55)."""
 from datetime import timedelta
 import time
 from urllib.parse import quote
@@ -58,6 +59,11 @@ class RequestQueue:
         if kind not in {"artists", "masters", "releases"} or not isinstance(identifier, int) or identifier < 1:
             raise ValueError("Only positive catalog IDs are allowed")
         return self.request(f"/{kind}/{identifier}")
+
+    def price_suggestions(self, release_id):
+        if not isinstance(release_id, int) or release_id < 1:
+            raise ValueError("Only positive release IDs are allowed")
+        return self.request(f"/marketplace/price_suggestions/{release_id}")
 
     def inventory(self, seller, page):
         if not seller or len(seller) > 120 or page < 1:

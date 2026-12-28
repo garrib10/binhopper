@@ -156,8 +156,10 @@ def test_260_stock_sort_ranks_every_match_by_exact_radius_before_paging(client, 
 
 
 @pytest.mark.parametrize('query', ['sort=near', 'in_stock_nearby=true', 'sort=popular'])
-def test_260_the_number_of_queries_does_not_grow_with_the_catalog(client, session, query):  # #260
+def test_260_the_number_of_queries_does_not_grow_with_the_catalog(client, session, query, monkeypatch):  # #260
     from sqlalchemy import event
+    # The rate limiter sweeps old rows on a random 2% of requests: one more query, unrelated to search.
+    monkeypatch.setattr('app.rate_limit.SWEEP_CHANCE', 0)
 
     def queries():
         seen = []

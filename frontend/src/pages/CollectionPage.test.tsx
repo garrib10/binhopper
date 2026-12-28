@@ -71,6 +71,26 @@ describe('Collection page', () => {
   });
 });
 
+describe('You paid (#55)', () => {
+  const stats = { records: 20, artists: 3, duplicates: 0, wishlist: 0 };
+  it.each([
+    [{ paid_total: 1312.5, paid_copies: 12 }, 'You paid $1,312.50 for 12 of 20 records. Only you can see this.'],
+    [{ paid_total: 400, paid_copies: 20 }, 'You paid $400.00 for all 20 records. Only you can see this.'],
+    [{ records: 1, paid_total: 0, paid_copies: 1 }, 'You paid $0.00 for your record. Only you can see this.'],
+  ])('AC-59 adds up what you wrote down and says how much of the collection it covers', async (paid, text) => {
+    api({ 'GET /api/me/collection': () => ({ body: { items: [copy], stats: { ...stats, ...paid } } }) });
+    renderAt('/collection');
+    expect(await screen.findByText((_, el) => el?.className === 'collection-paid' && el.textContent === text)).toBeVisible();
+  });
+
+  it.each([{ paid_total: 0, paid_copies: 0 }, {}])('AC-59 says nothing when no copy has a price', async (paid) => {
+    api({ 'GET /api/me/collection': () => ({ body: { items: [copy], stats: { ...stats, ...paid } } }) });
+    renderAt('/collection');
+    await screen.findByText('Records');
+    expect(screen.queryByText(/You paid/)).not.toBeInTheDocument();
+  });
+});
+
 describe('Adding a copy', () => {
   it('AC-09 warns about an owned pressing and "Add as 2nd copy" creates copy 2', async () => {
     const posts: unknown[] = [];

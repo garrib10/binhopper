@@ -12,6 +12,7 @@ import { loadsOnIntent } from '../pageData';
 const opensCopy = (id: number) => loadsOnIntent(`copy:${id}`, () => fetchCopy(id));
 
 const SORTS: [CollectionSort, string][] = [['recent', 'Recently added'], ['artist', 'Artist A–Z'], ['genre', 'Genre'], ['year', 'Year']];
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const added = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 /** Collection (SPEC.md › Collection; mockups Collection.dc.html + DesktopCollection.dc.html). */
@@ -49,6 +50,10 @@ export function CollectionPage() {
       <div><dt>Wishlist</dt><dd>{state.data.stats.wishlist}</dd></div>
       {state.data.stats.duplicates > 0 && <div><dt>Duplicates</dt><dd>{state.data.stats.duplicates}</dd></div>}
     </dl>}
+    {state.kind === 'loaded' && !!state.data.stats.paid_copies && <p className="collection-paid">
+      You paid <strong>{money.format(state.data.stats.paid_total ?? 0)}</strong> for {state.data.stats.paid_copies === state.data.stats.records
+        ? (state.data.stats.records === 1 ? 'your record' : `all ${state.data.stats.records} records`)
+        : `${state.data.stats.paid_copies} of ${state.data.stats.records} records`}. Only you can see this.</p>}
     <div className="collection-controls">
       <div className="segmented" role="group" aria-label="Sort">{SORTS.map(([key, label]) =>
         <button key={key} type="button" className="segmented__option" aria-pressed={sort === key} onClick={() => set('sort', key)}>{label}</button>)}</div>

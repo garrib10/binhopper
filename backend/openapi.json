@@ -202,6 +202,71 @@
         "title": "CopyChange",
         "type": "object"
       },
+      "CopyValue": {
+        "description": "`none`: Discogs has no estimate for this pressing in this condition. `unavailable`: it\ncouldn't be asked just now. `off`: this server has no Discogs token.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "discogs_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discogs Url"
+          },
+          "media_grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Grade"
+          },
+          "pressing_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pressing Note"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_condition",
+              "none",
+              "unavailable",
+              "off"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "CopyValue",
+        "type": "object"
+      },
       "CrateRoute": {
         "properties": {
           "fewest": {
@@ -3727,6 +3792,49 @@
           }
         },
         "summary": "Change Copy",
+        "tags": [
+          "collection"
+        ]
+      }
+    },
+    "/api/me/collection/{copy_id}/value": {
+      "get": {
+        "description": "Rule 5: Discogs' price suggestion for this copy's pressing and media condition, asked each\ntime and never saved. Only the release's number is sent.",
+        "operationId": "copy_worth_api_me_collection__copy_id__value_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "copy_id",
+            "required": true,
+            "schema": {
+              "title": "Copy Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyValue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Copy Worth",
         "tags": [
           "collection"
         ]

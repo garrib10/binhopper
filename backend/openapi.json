@@ -2655,7 +2655,7 @@
     },
     "/api/browse": {
       "get": {
-        "description": "Albums in any of the picked genres or styles, in the picked years, or both (Search rule 5).",
+        "description": "Albums in any of the picked genres or styles, in the picked years, or both (Search rule 3).",
         "operationId": "browse_api_browse_get",
         "parameters": [
           {
@@ -3004,7 +3004,7 @@
     },
     "/api/genres": {
       "get": {
-        "description": "Every genre in the catalog, most albums first, each with its most common styles (Search rule 5).",
+        "description": "Every genre in the catalog, most albums first, each with its most common styles (Search rule 3).",
         "operationId": "genres_api_genres_get",
         "responses": {
           "200": {

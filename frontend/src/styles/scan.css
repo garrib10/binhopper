@@ -31,3 +31,5 @@
 .scan-nomatch__title { margin: 0; font-family: var(--font-display); font-weight: 800; font-stretch: 75%; font-size: 28px; text-transform: uppercase; }
 .scan-nomatch p, .scan-nomatch ul { margin: 0; }
 .scan-nomatch ul { padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
+.scan-nomatch__discogs { display: flex; flex-direction: column; gap: var(--space-3); }
+.scan-nomatch__discogs .button { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }

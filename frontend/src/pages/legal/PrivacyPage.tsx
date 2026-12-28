@@ -24,7 +24,8 @@ export function PrivacyPage() {
       <li><strong>Your settings:</strong> home ZIP code, search radius, appearance, favorite genres, and who can see your
         profile, collection and wishlist.</li>
       <li><strong>Your records:</strong> your wishlist (including any price cap or condition you set) and your collection,
-        including the pressing, condition, price paid, where you bought it and your notes.</li>
+        including the pressing, condition, price paid, where you bought it and your notes, and the releases you pick for
+        Record Store Day.</li>
       <li><strong>Stock reports</strong> you send about a shop's listing ("still there", "gone", a new price).</li>
       <li><strong>Discogs, if you connect it:</strong> your Discogs username, the access tokens Discogs gives us (encrypted),
         and which releases are in the collection and wantlist you choose to import. Your condition grades and notes on
@@ -38,7 +39,8 @@ export function PrivacyPage() {
       <li><strong>Your precise location.</strong> If you tap "Use my location", your device's rounded position is sent once
         to find your nearest ZIP code and is not stored. We keep your ZIP code, not GPS history.</li>
       <li><strong>Camera pictures.</strong> When you scan a barcode, your browser reads it on your device (with its own reader, or one Binhopper provides that also runs on your device); only the
-        barcode's numbers are sent to look up the record, and they aren't saved to your account. No picture leaves your
+        barcode's numbers are sent to look up the record, and they aren't saved to your account. If our catalog doesn't have
+        the record, Binhopper asks Discogs for that barcode, without anything about you. No picture leaves your
         device. (A profile photo is different: it's only sent when you choose to upload one.)</li>
       <li><strong>Payment details.</strong> Binhopper doesn't sell anything; you buy records from shops directly.</li>
       <li><strong>Advertising or cross-site tracking data.</strong> There are no ads, analytics trackers or tracking
@@ -61,7 +63,10 @@ export function PrivacyPage() {
       <li><strong>Resend</strong> sends our emails, so it receives your email address.</li>
       <li><strong>Google</strong> handles "Continue with Google" if you use it, and serves the app's fonts.</li>
       <li><strong>Discogs</strong> provides the record catalog and cover images (your browser loads covers from Discogs),
-        and handles connecting your Discogs account if you choose to.</li>
+        looks up scanned barcodes our catalog doesn't have, suggests what a record you own might sell for (we send only
+        the record's Discogs number, nothing about you), and handles connecting your Discogs account if you choose to.</li>
+      <li><strong>Geoapify</strong> provides the maps. Your browser loads the map pictures from Geoapify, so it sees your
+        internet address and the area of the map you're looking at, but not who you are or which records you want.</li>
       <li><strong>Better Stack</strong> receives the server's warning and error messages so we can fix problems. Request
         logs and visitors' internet addresses aren't sent.</li>
     </ul>
@@ -73,8 +78,8 @@ export function PrivacyPage() {
       never shown to anyone else. Stock reports are used without your name.</p>
 
     <h2 className="section-title">Cookies and browser storage</h2>
-    <p>We use one cookie, to keep you signed in. Your browser also remembers your ZIP code, radius, appearance and
-      recent shop visits on your device so the app opens where you left off. Because we don't track you across sites,
+    <p>We use one cookie, to keep you signed in. Your browser also remembers your ZIP code, radius, appearance, the last
+      album you opened and recent shop visits on your device so the app opens where you left off. Because we don't track you across sites,
       there's nothing for a browser's "Do Not Track" signal to turn off.</p>
 
     <h2 className="section-title">Your choices and rights</h2>

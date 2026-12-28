@@ -1,0 +1,43 @@
+/* Record Store Day (#57; design/mockups/rsd/). */
+.drop-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); border-radius: 16px;
+  background: var(--color-inverse-bg); color: var(--color-inverse-text); overflow-wrap: anywhere; }
+.drop-card h2 { margin: 0; font: 700 var(--text-md) var(--font-body); }
+.drop-card p { margin: 2px 0 0; font-size: var(--text-sm); }
+.drop-card .button { display: flex; align-items: center; justify-content: center; border: 0; background: var(--color-accent); color: var(--color-on-accent); text-decoration: none; }
+.page.drop-page { max-width: 1240px; gap: var(--space-4); overflow-wrap: anywhere; }
+.drop-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+.drop-top header { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.drop-top header p { margin: 0; }
+.drop-summary { min-height: 1.5em; color: var(--color-text-subtle); }
+.drop-warning { margin: 0; background: var(--color-warn-bg); color: var(--color-warn-text); }
+.drop-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.drop-releases, .drop-shops { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.drop-releases .segmented__option { min-width: 0; }
+.drop-shops .section-title { margin: 0; }
+.drop-find { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); }
+.drop-find input { width: 100%; box-sizing: border-box; min-height: 46px; padding: 0 14px; border: 1px solid var(--color-border-strong); border-radius: 12px;
+  background: var(--color-surface); color: var(--color-text); font: 400 16px var(--font-body); }
+.drop-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.drop-release, .drop-pick, .drop-shop { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); }
+.drop-release, .drop-pick { display: flex; align-items: center; gap: var(--space-3); }
+.drop-release > div, .drop-pick > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: var(--text-sm); }
+.drop-release strong, .drop-pick strong { font-size: var(--text-md); }
+.drop-disc { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 17px solid var(--color-vinyl); background: var(--color-brass); box-sizing: border-box; }
+.drop-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 84px; min-height: var(--touch-target); padding: 0 10px; border: 1px solid var(--color-border-strong);
+  border-radius: 10px; background: var(--color-surface); color: var(--color-text); font: 700 14px var(--font-body); text-decoration: none; cursor: pointer; }
+.drop-toggle[aria-pressed='true'] { border-color: var(--color-inverse-bg); background: var(--color-inverse-bg); color: var(--color-inverse-text); }
+.drop-pick__at { color: var(--color-text-subtle); }
+.drop-shop p { margin: 2px 0 0; font-size: var(--text-sm); }
+.drop-shop__name { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.drop-shop__name h3 { margin: 0; min-width: 0; font: 700 var(--text-md) var(--font-body); }
+.drop-shop__name a { display: inline-flex; align-items: center; min-height: var(--touch-target); color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.drop-shop__name span { flex: none; }
+.drop-shop__yours { color: var(--color-ok); font-weight: 700; }
+.drop-shop__links { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.drop-route, .drop-page .empty .button { display: flex; align-items: center; justify-content: center; min-height: 50px; text-align: center; text-decoration: none; }
+@media (max-width: 599px) { .drop-card .button { flex: 1 1 100%; } }
+@media (min-width: 960px) {
+  .drop-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .drop-list--releases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drop-top .controls { width: 480px; }
+}

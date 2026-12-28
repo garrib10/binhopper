@@ -17,6 +17,7 @@ test('AC-09 adding an owned pressing warns, and "Add as 2nd copy" creates copy 2
   await expect(page.getByText(/^Added Rumours to your collection/)).toBeVisible();
 
   await page.goto('/collection?view=list');
+  await expect(page.getByText('You paid $64.00 for all 2 records. Only you can see this.')).toBeVisible();  // AC-59
   await expect(page.getByRole('row', { name: /Rumours/ })).toHaveCount(2);
   await expect(page.getByRole('cell', { name: 'Original press (copy 2)' })).toBeVisible();
   await page.goto('/albums/1');

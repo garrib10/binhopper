@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     database_url: str = "mysql+pymysql://binhopper:binhopper@127.0.0.1:3306/binhopper"
     discogs_token: str = ""
     discogs_user_agent: str = "Binhopper/0.1 (catalog-gap-worker; github.com/garrib10/binhopper)"
+    # Estimated value on a copy's page (#55). Off unless the token's Discogs account has its seller
+    # settings filled in: Discogs refuses price suggestions without them (DEPLOY.md).
+    discogs_price_estimates: bool = False
     # Only local dev needs CORS: deployed, the app calls /api on its own origin via Vercel.
     cors_origins: list[str] = ["http://localhost:5173"]
     # Peers allowed to set X-Forwarded-For/-Proto (uvicorn syntax: "*" or comma-separated

@@ -26,6 +26,22 @@ class NearbyStore(BaseModel):
     discogs_url: str | None = None
 
 
+class NearbyShop(BaseModel):
+    """A shop in the radius, whatever it stocks (Nearby stock rule 10)."""
+
+    store_id: int
+    name: str
+    area: str | None
+    distance_mi: float
+
+
+class NearbyShops(BaseModel):
+    zip: str
+    radius_mi: int
+    total: int
+    shops: list[NearbyShop]
+
+
 class OtherShop(BaseModel):
     """A shop in the radius with no online inventory: call to check (Nearby stock rule 9).
 

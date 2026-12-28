@@ -133,9 +133,10 @@ test('#239 signing out from the sidebar: a failure says so, then it works', asyn
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page.getByRole('alert')).toHaveText("Couldn't sign out. Try again.");
   await expect(accountControl(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/wishlist$/);  // #268: still where you were
   fail = false;
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 });
 
 test('#239 touch screens always show the expand button', async ({ browser, browserName }, info) => {
@@ -186,5 +187,42 @@ test('#244 signed out, the sidebar has the same yellow Sign in as the phone head
   await page.setViewportSize({ width: 1000, height: 800 });  // icons only: a 44 px yellow circle
   const box = (await signIn.boundingBox())!;
   expect([Math.round(box.width), Math.round(box.height)]).toEqual([44, 44]);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+const AUTH_SCREENS = ['/sign-in', '/create-account', '/check-email', '/verify', '/forgot-password', '/reset-password'];
+for (const [layout, size] of [['bottom bar', { width: 390, height: 844 }], ['sidebar', { width: 1440, height: 900 }], ['icon rail', { width: 1000, height: 800 }]] as const) {
+  test(`#250 signed out, the sign-in screens have no second Sign in button, and nothing jumps (${layout})`, async ({ page }, info) => {
+    test.skip(info.project.name.startsWith('desktop') === (layout === 'bottom bar'), 'each window size runs once');
+    await fakeApi(page, { signedIn: false });
+    await page.setViewportSize(size);
+    const signIn = page.locator('.sidebar__sign-in, .profile-link').filter({ hasText: 'Sign in' });
+    // The frame around the page: the header's height, the section links and the sidebar's divider.
+    const frame = () => page.locator('.app-header, .main-nav a, .sidebar__account').evaluateAll((all) => JSON.stringify(all.map((el) => {
+      const { x, y, height } = el.getBoundingClientRect(); return [x, y, height].map(Math.round);
+    })));
+    for (const path of ['/albums/1', '/albums/1/stores', '/search']) {
+      await page.goto(path);
+      await expect(signIn).toBeVisible();
+    }
+    const before = await frame();
+    for (const path of AUTH_SCREENS) {
+      await page.goto(path);
+      await expect(page.locator('h1')).toBeVisible();
+      await expect(signIn).toHaveCount(0);
+      expect(await frame(), path).toBe(before);
+    }
+  });
+}
+
+test('#250 signed out, Wishlist and Collection open Sign in with that section current', async ({ page }) => {
+  await fakeApi(page, { signedIn: false });
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  for (const name of ['Wishlist', 'Collection']) {
+    await page.goto('/search');
+    await nav.getByRole('link', { name }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+    await expect(nav.locator('[aria-current]')).toHaveText([name]);
+  }
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });

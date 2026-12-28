@@ -12,9 +12,11 @@ from app.freshness import SORT_TIER, classify
 from app.inventory import visible_inventory
 from app.geo import ALLOWED_RADII_MI, bounding_box, display_miles, haversine_mi, within_radius
 from app.models import Album, Pressing, StockListing, StockReport, Store, ZipCode, utcnow
-from app.schemas import NearbyStockResponse, NearbyStore, OtherShop
+from app.schemas import NearbyShop, NearbyShops, NearbyStockResponse, NearbyStore, OtherShop
 
 router = APIRouter(prefix="/api", tags=["stock"])
+
+MAX_SHOPS = 50
 
 
 def get_now() -> datetime:
@@ -114,6 +116,28 @@ def nearby_stock(
         nearest_outside_mi=nearest_outside,
         other_shops=_other_shops(session, origin, radius, {s.store_id for s in stores}),
     )
+
+
+@router.get("/stores", response_model=NearbyShops)
+def nearby_shops(
+    zip: Annotated[str, Query(pattern=r"^\d{5}$", description="5-digit US ZIP code")],
+    session: Annotated[Session, Depends(get_session)],
+    radius: Annotated[int, Query(description="Search radius in miles: 10, 25, 50 or 100")] = 25,
+) -> NearbyShops:
+    """Rule 10: every active shop in the radius, closest first, up to 50."""
+    if radius not in ALLOWED_RADII_MI:
+        raise HTTPException(422, f"radius must be one of {list(ALLOWED_RADII_MI)}")
+    origin = session.get(ZipCode, zip)
+    if origin is None:
+        raise HTTPException(404, "Unknown ZIP code")
+    min_lat, max_lat, min_lng, max_lng = bounding_box(origin.lat, origin.lng, radius)
+    candidates = session.scalars(select(Store).where(
+        Store.active.is_(True), Store.lat.between(min_lat, max_lat), Store.lng.between(min_lng, max_lng))).all()
+    found = sorted((d, s.name, s.id, s) for s in candidates
+                   if within_radius(d := haversine_mi(origin.lat, origin.lng, s.lat, s.lng), radius))
+    return NearbyShops(zip=zip, radius_mi=radius, total=len(found), shops=[
+        NearbyShop(store_id=s.id, name=s.name, area=s.area, distance_mi=display_miles(d))
+        for d, _, _, s in found[:MAX_SHOPS]])
 
 
 def _other_shops(session: Session, origin: ZipCode, radius: int, listed: set[int]) -> list[OtherShop]:

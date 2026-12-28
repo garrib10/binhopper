@@ -6,8 +6,8 @@ and track your collection. React web app (mobile + desktop) + Python FastAPI + M
 ## Where things are
 
 - `docs/SPEC.md`: what to build. Feature rules, data model, API endpoints, acceptance
-  criteria (AC-01 to AC-40). Follow it; if code and spec disagree, ask before changing either.
-- `docs/TESTING.md`: test levels, AC-01 to AC-40 → tests map, test data, mocking rules, CI gates.
+  criteria (AC-01 to AC-64). Follow it; if code and spec disagree, ask before changing either.
+- `docs/TESTING.md`: test levels, AC-01 to AC-64 → tests map, test data, mocking rules, CI gates.
 - `design/mockups/*.dc.html`: the visual target for every screen. `design/README.md` explains
   the file format and maps each file to its spec section.
 - `frontend/src/styles/tokens.css`: all colors, fonts, radii and spacing, light + dark.
@@ -50,6 +50,7 @@ alembic upgrade head                     # creates/updates tables from migration
 # Changed a model? alembic revision --autogenerate -m "what changed", review it, commit it
 # Changed an API model? python -m scripts.export_openapi  (regenerates frontend/src/api-types.ts)
 python -m scripts.seed_sample            # fictional sample data
+python -m scripts.seed_drop_day            # a made-up Record Store Day, 12 days away (system tests need it)
 python -m scripts.seed_test_data         # test cases: radius edges, every freshness tier (not for demos)
 # All US ZIPs: download + unzip the Census ZCTA Gazetteer file first (see README.md), then
 python -m scripts.load_zip_codes 2026_Gaz_zcta_national.txt   # safe to re-run

@@ -51,6 +51,7 @@ function AlertForm({ item, zip }: { item: WishlistItem; zip: string | null }) {
   const [condition, setCondition] = useState<string | null>(item.min_condition ?? (item.alert_on ? null : 'VG+'));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const edit = <T,>(set: (value: T) => void) => (value: T) => { set(value); setError(null); };  // an error about the last try goes
   const prices = [...new Set([...PRICES, ...(item.max_price ? [item.max_price] : [])])].sort((a, b) => a - b);
   const title = item.album.title;
   async function save(on: boolean) {
@@ -70,9 +71,9 @@ function AlertForm({ item, zip }: { item: WishlistItem; zip: string | null }) {
       <Link className="button button--primary" to="/you/settings">Set your home ZIP</Link></div> : <>
       <p className="alert-sentence">Tell me when <strong>{title}</strong> is in stock within <strong>{radius ? `${radius} mi` : 'any distance'}</strong> of {zip}
         {' '}for <strong>{price ? `under $${price}` : 'any price'}</strong>, in <strong>{condition ? `${condition} or better` : 'any condition'}</strong>.</p>
-      <Chips label="Max price" options={[...prices, null]} value={price} onPick={setPrice} name={(p) => (p ? `$${p}` : 'Any')} />
-      <Chips label="Distance" options={[...RADII, null] as AlertChange['radius_mi'][]} value={radius} onPick={setRadius} name={(r) => (r ? `${r} mi` : 'Any')} />
-      <Chips label="Minimum condition" options={[...CONDITIONS, null]} value={condition} onPick={setCondition} name={(c) => c ?? 'Any'} />
+      <Chips label="Max price" options={[...prices, null]} value={price} onPick={edit(setPrice)} name={(p) => (p ? `$${p}` : 'Any')} />
+      <Chips label="Distance" options={[...RADII, null] as AlertChange['radius_mi'][]} value={radius} onPick={edit(setRadius)} name={(r) => (r ? `${r} mi` : 'Any')} />
+      <Chips label="Minimum condition" options={[...CONDITIONS, null]} value={condition} onPick={edit(setCondition)} name={(c) => c ?? 'Any'} />
       <p className="muted">Price and condition also set what your wishlist counts as a match.</p>
       {error && <p role="alert" className="notice notice--danger">{error}</p>}
       <button type="button" className="button button--primary button--block" disabled={busy} onClick={() => save(true)}>Save alert</button>

@@ -86,6 +86,47 @@ def test_AC_30_extend_while_held_up_to_two_weeks(client, world):
     assert client.post(f"/api/me/holds/{hold_id}/extend", json={"hours": 24}).status_code == 409
 
 
+def test_AC_30_the_two_weeks_count_from_when_the_hold_was_made(client, world, session):
+    """#249: a day at a time, it used to be possible to extend forever."""
+    w = world
+    at(NOW)
+    made = hold(client, w, hours=168).json()
+    assert made["extensions_left"] == 7
+    for day in range(1, 8):                                         # one press a day, as time passes
+        at(NOW + timedelta(days=day - 1))
+        extended = client.post(f"/api/me/holds/{made['id']}/extend", json={"hours": 24}).json()
+        assert extended["extensions_left"] == 7 - day
+    assert extended["held_until"].startswith((NOW + timedelta(days=14)).isoformat()[:16])  # exactly two weeks is fine
+    at(NOW + timedelta(days=10))
+    refused = client.post(f"/api/me/holds/{made['id']}/extend", json={"hours": 24})
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == ("A hold can last up to two weeks from when you made it. "
+                                        "Ask the shop if you need longer.")
+    assert client.get(f"/api/me/holds/{made['id']}").json()["held_until"] == extended["held_until"]
+
+
+def test_AC_30_a_hold_already_past_the_limit_keeps_its_end(client, world, session):
+    w = world
+    at(NOW)
+    hold_id = hold(client, w).json()["id"]
+    row = session.get(Hold, hold_id)
+    row.created_at, row.held_until = NOW - timedelta(days=20), NOW + timedelta(days=3)  # extended before #249
+    session.commit()
+    view = client.get(f"/api/me/holds/{hold_id}").json()
+    assert (view["state"], view["extensions_left"]) == ("held", 0)
+    assert view["held_until"].startswith((NOW + timedelta(days=3)).isoformat()[:16])
+    assert client.post(f"/api/me/holds/{hold_id}/extend", json={"hours": 24}).status_code == 422
+
+
+def test_AC_30_hold_it_again_gets_its_own_two_weeks(client, world):
+    w = world
+    at(NOW)
+    hold_id = hold(client, w, hours=168).json()["id"]
+    at(NOW + timedelta(days=13))
+    assert client.get(f"/api/me/holds/{hold_id}").json()["extensions_left"] == 0  # expired
+    assert client.post(f"/api/me/holds/{hold_id}/again").json()["extensions_left"] == 12
+
+
 def test_AC_30_hold_again_only_when_expired_and_still_listed(client, world, session):
     w = world
     at(NOW)

@@ -51,6 +51,25 @@ describe('You', () => {
     expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Settings');
   });
 
+  it("#268 when signing out fails, it says so and stays here, signed in; trying again works", async () => {
+    let tries = 0;
+    api();
+    const answer = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      if (String(input) !== '/api/auth/sign-out') return answer(input, init);
+      tries += 1;
+      if (tries === 1) throw new TypeError('offline');
+      return new Response(null, { status: 204 });
+    });
+    renderAt('/you/account');
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't sign out. Try again.");
+    expect(screen.queryByText('Search page')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByText('Search page')).toBeVisible();
+    expect(tries).toBe(2);
+  });
+
   it('AC-28 Notifications: how often and which kinds, saved as you change them (#51)', async () => {
     const fetch = api();
     renderAt('/you/notifications');
@@ -104,7 +123,7 @@ describe('You', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken');
   });
 
-  it('clears a "Saved" confirmation after about 5 seconds, but keeps errors (#180)', async () => {
+  it('AC-41 clears a "Saved" confirmation after 8 seconds, but keeps a form error until the form is edited (#180, #248)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       let fail = false;
@@ -113,15 +132,18 @@ describe('You', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       await user.click(await screen.findByRole('button', { name: 'Save username' }));
       expect(await screen.findByRole('status')).toHaveTextContent(/saved/i);
-      act(() => { vi.advanceTimersByTime(4500); });
+      act(() => { vi.advanceTimersByTime(7500); });
       expect(screen.getByRole('status')).toBeInTheDocument();
-      act(() => { vi.advanceTimersByTime(1000); });
+      act(() => { vi.advanceTimersByTime(600); });
+      act(() => { vi.advanceTimersByTime(300); });  // the fade
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
       fail = true;
       await user.click(screen.getByRole('button', { name: 'Save username' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken');
-      act(() => { vi.advanceTimersByTime(6000); });
+      act(() => { vi.advanceTimersByTime(15_000); });
       expect(screen.getByRole('alert')).toBeInTheDocument();
+      await user.type(screen.getByLabelText('Username'), 'x');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     } finally { vi.useRealTimers(); }
   });
 

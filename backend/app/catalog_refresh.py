@@ -70,12 +70,18 @@ def apply_response(s, kind, payload, now):
             formats = ET.SubElement(node, "formats")
             for fmt in payload.get("formats", []):
                 f = ET.SubElement(formats, "format", name=fmt.get("name", ""))
+                if fmt.get("text"):
+                    f.set("text", fmt["text"])  # "Blue Translucent", as in the dumps
                 ds = ET.SubElement(f, "descriptions")
                 for text in fmt.get("descriptions", []):
                     ET.SubElement(ds, "description").text = text
             labels = ET.SubElement(node, "labels")
             for label in payload.get("labels", []):
                 ET.SubElement(labels, "label", name=label.get("name", ""), catno=label.get("catno", ""))
+            identifiers = ET.SubElement(node, "identifiers")
+            for item in payload.get("identifiers", []):
+                if item.get("type") and item.get("value"):
+                    ET.SubElement(identifiers, "identifier", type=item["type"], value=item["value"])
             master_before = s.scalar(select(Album).where(Album.discogs_master_id == int(payload.get("master_id") or -identifier)))
             if not release(s, node, from_api=True):
                 return None

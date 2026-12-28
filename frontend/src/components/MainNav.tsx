@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { isAuthScreen } from '../auth';
 import { useMediaQuery } from '../useMediaQuery';
 import { SidebarAccount } from './Account';
 
@@ -40,13 +41,21 @@ export function BrandMark() {
 /** The four main sections (#174): the phone's bottom bar, or the middle of the desktop sidebar. */
 export function MainNav() {
   // Browse by genre and year is part of search, so "Search" stays highlighted there too.
-  const searching = /^\/(search|genres|years|browse)(\/|$)/.test(useLocation().pathname);
+  const { pathname, search } = useLocation();
+  const searching = /^\/(search|record-store-day)(\/|$)/.test(pathname);
+  const nearby = /^\/(nearby|albums\/\d+\/stores)\/?$/.test(pathname);  // any album's nearby stock (#258)
+  // Signed out, Wishlist and Collection open Sign in: keep showing where you were going (#250).
+  const goingTo = isAuthScreen(pathname) ? new URLSearchParams(search).get('return_to') ?? '' : '';
+  const toWishlist = /^\/wishlist([/?]|$)/.test(goingTo);
+  const toCollection = /^\/collection([/?]|$)/.test(goingTo);
   const item = (name: IconName, label: string) => <><NavIcon name={name} /><span className="main-nav__label sidebar__label">{label}</span></>;
   return <nav aria-label="Main" className="main-nav">
     <Link to="/search" data-label="Search" aria-current={searching ? 'page' : undefined}>{item('search', 'Search')}</Link>
-    <NavLink to="/wishlist" data-label="Wishlist">{item('wishlist', 'Wishlist')}</NavLink>
-    <NavLink to="/albums/1/stores" data-label="Nearby">{item('nearby', 'Nearby')}</NavLink>
-    <NavLink to="/collection" end data-label="Collection">{item('collection', 'Collection')}</NavLink>
+    {toWishlist ? <Link to="/wishlist" data-label="Wishlist" aria-current="page">{item('wishlist', 'Wishlist')}</Link>
+      : <NavLink to="/wishlist" data-label="Wishlist">{item('wishlist', 'Wishlist')}</NavLink>}
+    <Link to="/nearby" data-label="Nearby" aria-current={nearby ? 'page' : undefined}>{item('nearby', 'Nearby')}</Link>
+    {toCollection ? <Link to="/collection" data-label="Collection" aria-current="page">{item('collection', 'Collection')}</Link>
+      : <NavLink to="/collection" end data-label="Collection">{item('collection', 'Collection')}</NavLink>}
   </nav>;
 }
 

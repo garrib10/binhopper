@@ -1,5 +1,6 @@
 import { ApiError } from './api';
 import { sendJson } from './auth';
+import { forgetPageData } from './pageData';
 
 import type { Grade } from './grades';
 
@@ -37,10 +38,16 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 export const fetchWishlist = (zip: string, radius: number, signal?: AbortSignal) =>
   getJson<{ items: WishlistItem[] }>(`/me/wishlist?${new URLSearchParams({ zip, radius: String(radius) })}`, signal);
 export const fetchWishlistedAlbums = () => getJson<{ album_ids: number[] }>('/me/wishlist/albums');
-export const addToWishlist = (albumId: number) => sendJson<{ id: number }>('POST', '/me/wishlist', { album_id: albumId });
-export const removeAlbumFromWishlist = (albumId: number) => sendJson<void>('DELETE', `/me/wishlist?album_id=${albumId}`);
-export const updateWishlistItem = (id: number, target: WishlistTarget) => sendJson<{ id: number }>('PATCH', `/me/wishlist/${id}`, target);
-export const removeWishlistItem = (id: number) => sendJson<void>('DELETE', `/me/wishlist/${id}`);
+/** A change to the wishlist: a route planned before it is out of date (#56). */
+async function changed<T>(request: Promise<T>): Promise<T> {
+  const result = await request;
+  forgetPageData('route:');
+  return result;
+}
+export const addToWishlist = (albumId: number) => changed(sendJson<{ id: number }>('POST', '/me/wishlist', { album_id: albumId }));
+export const removeAlbumFromWishlist = (albumId: number) => changed(sendJson<void>('DELETE', `/me/wishlist?album_id=${albumId}`));
+export const updateWishlistItem = (id: number, target: WishlistTarget) => changed(sendJson<{ id: number }>('PATCH', `/me/wishlist/${id}`, target));
+export const removeWishlistItem = (id: number) => changed(sendJson<void>('DELETE', `/me/wishlist/${id}`));
 
 /** "Any pressing · VG+ or better · under $35" (the mockup's "Wants:" line). */
 export function wantText(item: Pick<WishlistItem, 'pressing_note' | 'min_condition' | 'max_price'>): string {

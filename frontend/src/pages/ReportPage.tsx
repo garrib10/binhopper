@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '../api';
 import { describeLoadError, LoadError, type LoadProblem } from '../components/LoadError';
+import { FlashNotice } from '../components/FlashNotice';
 import { forgetPageData, usePageData } from '../pageData';
 import { ago, fetchListing, parsePrice, reportListing, type ReportableListing, type ReportResult } from '../reports';
 import { PagePlaceholder } from '../components/PagePlaceholder';
@@ -56,16 +57,17 @@ export function ReportPage() {
     <Link className="back-link" to={`/albums/${listing.album.id}/stores`}>← {listing.store.name}</Link>
     <header><h1 className="display">I'm at the shop</h1>
       <p className="muted">Your reports keep stock honest for every digger nearby.</p></header>
-    <form className="report-form" onSubmit={submit}>
+    <form className="report-form" onSubmit={submit} onChange={() => setMessage(null)}>
       <fieldset className="copy-form__group" disabled={closed}>
         <legend className="section-title">Was {listing.album.title} on the shelf?</legend>
         <p className="muted">Listed: {listing.pressing_note} · {listing.condition} · {money.format(listing.price)} · {listing.quantity} in stock · {ago(listing.last_updated_at)}</p>
         <div className="report-answers">{ANSWERS.map(([key, label]) =>
-          <button key={key} type="button" className="report-answer" aria-pressed={answer === key} onClick={() => setAnswer(key)}>{label}</button>)}</div>
+          <button key={key} type="button" className="report-answer" aria-pressed={answer === key} onClick={() => { setAnswer(key); setMessage(null); }}>{label}</button>)}</div>
         {answer === 'different_price' && <div className="text-field"><label htmlFor={priceId}>Price on the sticker ($)</label>
           <input id={priceId} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></div>}
       </fieldset>
-      {shown && <p className={`notice ${shown.tone === 'ok' ? 'notice--ok' : 'notice--danger'}`} role={shown.tone === 'ok' ? 'status' : 'alert'}>{shown.text}</p>}
+      {shown && (shown.tone === 'ok' ? <FlashNotice key={shown.text} tone="ok">{shown.text}</FlashNotice>
+        : <p className="notice notice--danger" role="alert">{shown.text}</p>)}
       {closed ? <Link className="button button--primary button--block" to={`/albums/${listing.album.id}/stores`}>Back to nearby stock</Link>
         : <button type="submit" className="button button--primary button--block" disabled={busy}>Submit</button>}
     </form>

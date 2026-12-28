@@ -34,3 +34,49 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page).toHaveURL(/\/search$/);
   });
 }
+
+// #247: the API asks Discogs when the catalog has no match. The API is faked here (as "Discogs
+// just found it"); test_scan_api.py covers the lookup itself with Discogs mocked.
+for (const theme of ['light', 'dark'] as const) {
+  test(`AC-42 a barcode only Discogs knows: sign in, come back to it, and add it (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await fakeApi(page);
+    let signedIn = false;
+    const me = { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'], photo: null };
+    await page.route('**/api/auth/me', (route) => signedIn ? route.fulfill({ json: me }) : route.fulfill({ status: 401, json: {} }));
+    await page.route('**/api/auth/sign-in', (route) => { signedIn = true; return route.fulfill({ json: me }); });
+    await page.route('**/api/barcode/093624979357', (route) => route.fulfill({ json: signedIn
+      ? { code: '093624979357', discogs: null, matches: [{ album: { id: 1, title: 'Rumours', year: 1977, artist: 'Fleetwood Mac', cover_url: null },
+        pressing: { id: 12, note: 'LP, Album, Reissue', label: 'Warner Bros. Records', format: 'LP', catalog_no: '517787-1' }, owned: [], on_wishlist: false }] }
+      : { code: '093624979357', discogs: 'sign_in', matches: [] } }));
+    await page.goto('/scan');
+    await page.getByLabel(/barcode/i).fill('0 93624 97935 7');
+    await page.getByRole('button', { name: 'Look up' }).click();
+    const signIn = page.getByRole('link', { name: 'Sign in to look it up on Discogs' });
+    await expect(signIn).toBeVisible();
+    expect((await signIn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await signIn.click();
+    await page.getByLabel('Email').fill('collector@example.com');
+    await page.getByLabel('Password', { exact: true }).fill('spin-the-b-side');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText('Match found')).toBeVisible();
+    await expect(page).toHaveURL(/\/scan$/);
+    await page.getByRole('link', { name: 'Add to collection' }).click();
+    await expect(page).toHaveURL(/\/collection\/add\/1\?pressing=12$/);
+    await expect(page.getByRole('button', { name: /180g reissue/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test(`AC-44 Discogs can't be asked right now: says so, with Try again (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await fakeApi(page);
+    await page.route('**/api/barcode/093624979357', (route) => route.fulfill({ json: { code: '093624979357', discogs: 'unavailable', matches: [] } }));
+    await page.goto('/scan');
+    await page.getByLabel(/barcode/i).fill('093624979357');
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await expect(page.getByText("Couldn't check Discogs right now.")).toBeVisible();
+    expect((await page.getByRole('button', { name: 'Try again' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}

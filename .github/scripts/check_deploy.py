@@ -47,9 +47,9 @@ def wait_for_proxied_api(app_url: str, deadline: float, interval: float,
     while True:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise TimeoutError("The app's /api proxy did not answer /api/search with HTTP 200 in time")
+            raise TimeoutError("The app's /api proxy did not answer /api/search?q=R with HTTP 200 in time")
         try:
-            request = Request(f"{app_url}/api/search", headers={"Cache-Control": "no-cache", **(headers or {})})
+            request = Request(f"{app_url}/api/search?q=R", headers={"Cache-Control": "no-cache", **(headers or {})})
             with urlopen(request, timeout=min(20, remaining)) as response:
                 if response.status == 200:
                     return

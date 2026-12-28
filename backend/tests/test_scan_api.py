@@ -195,6 +195,34 @@ def test_AC_43_an_empty_answer_is_remembered_for_24_hours(client, session, disco
     assert len(scan_it(client)["matches"]) == 2
 
 
+BOOTLEG = {"id": 700, "master_id": 77, "title": "Fleetwood Mac - Rumours", "format": ["Vinyl", "LP", "Unofficial Release"],
+           "label": ["Not On Label"], "barcode": [RUMOURS]}
+
+
+def test_AC_42_bootlegs_are_left_out_and_do_not_crowd_out_the_real_ones(client, session, discogs, sign_in):
+    sign_in()
+    only_in_formats = {**BOOTLEG, "id": 699, "format": ["Vinyl", "LP"],
+                       "formats": [{"name": "Vinyl", "descriptions": ["LP", "Unofficial Release"]}]}
+    discogs.results = [only_in_formats, *({**BOOTLEG, "id": 700 + n} for n in range(12)), *discogs.results]
+    assert [m["pressing"]["label"] for m in scan_it(client)["matches"]] == ["Warner Bros. Records", "Warner Records"]
+    assert set(session.scalars(select(Pressing.discogs_release_id))) == {501, 502}  # not saved either
+
+
+def test_AC_43_a_barcode_with_only_bootlegs_is_no_match(client, session, discogs, sign_in):
+    sign_in()
+    discogs.results = [BOOTLEG]
+    assert scan_it(client) == {"code": RUMOURS, "matches": [], "discogs": "none"}
+    assert session.scalar(select(func.count()).select_from(Pressing)) == 0
+
+
+def test_AC_33_a_bootleg_already_in_the_catalog_is_not_matched(client, catalog):
+    c = catalog
+    c["court_lp"].variant_note = "LP, Album, Unofficial Release"
+    c["original"].variant_note = None  # no note at all still matches
+    c["session"].commit()
+    assert [m["album"]["title"] for m in client.get("/api/barcode/075992719923").json()["matches"]] == ["Blue"]
+
+
 def time_out(request):
     raise httpx.ReadTimeout("slow", request=request)
 

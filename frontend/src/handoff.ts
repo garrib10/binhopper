@@ -12,6 +12,8 @@ export interface HandoffListing {
   condition: string;
   quantity: number;
   freshness: Freshness;
+  last_updated_at?: string | null;
+  missing_reports?: number;
   discogs_url: string | null;
 }
 

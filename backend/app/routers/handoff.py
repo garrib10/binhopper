@@ -49,6 +49,8 @@ def listing(listing_id: int, db: DB, now: Now):
                   "phone": store.phone, "website": store.website, "lat": store.lat, "lng": store.lng},
         "price": float(item.price), "condition": item.condition, "quantity": item.quantity,
         "freshness": classify(now, item.last_synced_at, item.last_verified_at, missing),
+        "missing_reports": missing,
+        "last_updated_at": max((t for t in (item.last_synced_at, item.last_verified_at) if t), default=None),
         "discogs_url": (f"https://www.discogs.com/sell/item/{item.discogs_listing_id}"
                         if item.source == "discogs" and item.discogs_listing_id else None),
     }

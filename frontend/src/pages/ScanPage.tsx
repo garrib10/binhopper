@@ -177,7 +177,7 @@ function NoMatch({ result, onAgain, onRetry }: { result: ScanResult; onAgain: ()
     {result.discogs === 'sign_in' && <div className="scan-nomatch__discogs">
       <p>It isn't in our catalog yet, but Discogs may have it.</p>
       <Link className="button button--primary" to={`/sign-in?return_to=${encodeURIComponent(`/scan?code=${result.code}`)}`}>Sign in to look it up on Discogs</Link></div>}
-    {result.discogs === 'none' && <p>Discogs doesn't have it either.</p>}
+    {result.discogs === 'none' && <p>Discogs has no official vinyl for it either.</p>}
     <p>Older pressings often have no barcode, or one we haven't seen. A few things to try:</p>
     <ul>
       <li>Search the catalog number on the spine or label</li>

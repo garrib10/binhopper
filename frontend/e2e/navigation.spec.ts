@@ -197,7 +197,7 @@ for (const [layout, size] of [['bottom bar', { width: 390, height: 844 }], ['sid
     await fakeApi(page, { signedIn: false });
     await page.setViewportSize(size);
     const signIn = page.locator('.sidebar__sign-in, .profile-link').filter({ hasText: 'Sign in' });
-    // The frame around the page: the header's height, the section links and the sidebar's divider.
+    // The frame around the page: the header's height, the section links and the sidebar's account space.
     const frame = () => page.locator('.app-header, .main-nav a, .sidebar__account').evaluateAll((all) => JSON.stringify(all.map((el) => {
       const { x, y, height } = el.getBoundingClientRect(); return [x, y, height].map(Math.round);
     })));
@@ -211,6 +211,7 @@ for (const [layout, size] of [['bottom bar', { width: 390, height: 844 }], ['sid
       await expect(page.locator('h1')).toBeVisible();
       await expect(signIn).toHaveCount(0);
       expect(await frame(), path).toBe(before);
+      if (layout !== 'bottom bar') await expect(page.locator('.sidebar__account'), 'no leftover line').toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
     }
   });
 }

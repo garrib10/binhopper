@@ -180,7 +180,7 @@ describe('Barcode scan (#50)', () => {
       const fetch = api(() => ({ matches: [] }));
       renderPage();
       await userEvent.click(screen.getByRole('button', { name: 'Start camera' }));
-      expect(await screen.findByText('Line up the barcode on the back sleeve')).toBeVisible();
+      expect(await screen.findByText("Hold your phone 6 to 8 inches away. The barcode doesn't need to fill the box.")).toBeVisible();
       await new Promise((r) => setTimeout(r, 600));  // two or three frames
       expect(inPage.detect.mock.calls.length).toBeGreaterThan(1);
       expect(fetch.mock.calls.some(([u]) => String(u).startsWith('/api/barcode/'))).toBe(false);

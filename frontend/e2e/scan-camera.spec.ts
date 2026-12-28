@@ -8,7 +8,7 @@ import { fakeApi } from '../test/fake-api';
 // in-page reader (ZXing in WebAssembly) has to decode it; nothing about reading is mocked.
 const barcode = `data:image/png;base64,${readFileSync(new URL('../test/barcode-012345678905.png', import.meta.url)).toString('base64')}`;
 
-type Camera = 'barcode' | 'blank' | 'denied' | 'none';
+type Camera = 'barcode' | 'far' | 'blank' | 'denied' | 'none';
 type Reader = 'none' | 'built-in';
 
 async function setUp(page: Page, camera: Camera, reader: Reader = 'none') {
@@ -30,18 +30,24 @@ async function setUp(page: Page, camera: Camera, reader: Reader = 'none') {
     }
     const devices = navigator.mediaDevices ?? {};
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: devices });
-    (devices as MediaDevices).getUserMedia = async () => {
+    (devices as MediaDevices).getUserMedia = async (asked?: MediaStreamConstraints) => {
       if (camera === 'denied') throw new DOMException('Permission denied', 'NotAllowedError');
       const canvas = document.createElement('canvas');
-      canvas.width = 640; canvas.height = 480;
+      // Like a phone: 640 x 480 unless the page asks for more.
+      const video = (asked?.video ?? {}) as { width?: { ideal?: number }; height?: { ideal?: number } };
+      const [width, height] = camera === 'far' ? [video.width?.ideal ?? 640, video.height?.ideal ?? 480] : [640, 480];
+      canvas.width = width; canvas.height = height;
       const context = canvas.getContext('2d')!;
       const picture = new Image();
       picture.src = image;
-      if (camera === 'barcode') await picture.decode();
+      if (camera === 'barcode' || camera === 'far') await picture.decode();
       const draw = () => {  // a steady picture, like a phone held over the back sleeve
         context.fillStyle = '#f4efe6';
-        context.fillRect(0, 0, 640, 480);
+        context.fillRect(0, 0, width, height);
         if (camera === 'barcode') context.drawImage(picture, 42, 120);
+        // Held about 8 inches away, a barcode fills only some 15% of the picture's width.
+        const w = width * 0.15;
+        if (camera === 'far') context.drawImage(picture, width * 0.4, height * 0.4, w, w * picture.height / picture.width);
       };
       draw();
       setInterval(draw, 100);
@@ -77,6 +83,13 @@ test('AC-39 no built-in reader (Safari, iPhone, Firefox): the camera reads a rea
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+test('AC-39 the barcode reads from a distance the camera can focus at, without filling the box', async ({ page }) => {
+  await setUp(page, 'far');
+  await page.goto('/scan');
+  await page.getByRole('button', { name: 'Start camera' }).click();
+  await expect(page.getByText('Match found')).toBeVisible({ timeout: 20_000 });
+});
+
 test('AC-39 with a built-in reader (Chrome, Android): it is used, and the in-page reader never loads', async ({ page }) => {
   const requests = await setUp(page, 'barcode', 'built-in');
   await page.goto('/scan');
@@ -90,7 +103,11 @@ test('AC-40 nothing readable in view: it keeps looking, sends nothing, and Stop 
   const requests = await setUp(page, 'blank');
   await page.goto('/scan');
   await page.getByRole('button', { name: 'Start camera' }).click();
-  await expect(page.getByText('Line up the barcode on the back sleeve')).toBeVisible({ timeout: 20_000 });
+  const hint = page.getByText("Hold your phone 6 to 8 inches away. The barcode doesn't need to fill the box.");
+  await expect(hint).toBeVisible({ timeout: 20_000 });
+  const [box, text] = [await page.locator('.scan-frame').boundingBox(), await hint.boundingBox()];
+  expect(text!.y).toBeGreaterThanOrEqual(box!.y + box!.height);  // below the box, not over it
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.waitForTimeout(1500);  // several frames
   expect(requests.some((u) => u.includes('/api/barcode/'))).toBe(false);
   await page.getByRole('button', { name: 'Stop camera' }).click();

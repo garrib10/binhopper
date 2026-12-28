@@ -243,7 +243,7 @@ Shops aren't in the app, so a hold is the collector's own record of what a shop 
 
 ### Barcode scan (v1.1)
 
-1. **Scan a barcode** (`/scan`, from Collection; mockup `Scan.dc.html`, #50, #233). Wherever the browser offers a camera (HTTPS, including iPhone and iPad, Safari, Firefox, Chrome and Android), "Start camera" uses the back camera and reads the barcode on the back sleeve. The camera stops as soon as it has one, and "Stop camera" stops it any time. Reading happens on the device:
+1. **Scan a barcode** (`/scan`, from Collection; mockup `Scan.dc.html`, #50, #233). Wherever the browser offers a camera (HTTPS, including iPhone and iPad, Safari, Firefox, Chrome and Android), "Start camera" uses the back camera and reads the barcode on the back sleeve. It asks for a sharp picture (1920 × 1080 where the camera has it) and says "Hold your phone 6 to 8 inches away. The barcode doesn't need to fill the box.", because phones can't focus closer; the whole picture is read, not only the box. The camera stops as soon as it has one, and "Stop camera" stops it any time. Reading happens on the device:
    - **Browsers with their own barcode reader** (Chrome and Edge, Android) use it.
    - **Everywhere else** (Safari on iPhone, iPad and Mac, Firefox, and builds whose reader can't read record barcodes) use an in-page reader: the open-source ZXing compiled to WebAssembly (`barcode-detector`). It's loaded only when "Start camera" is tapped in such a browser, from Binhopper's own site, never a CDN.
    - **The picture never leaves the device;** only the barcode's digits are looked up.

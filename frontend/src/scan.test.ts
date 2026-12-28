@@ -14,7 +14,7 @@ vi.mock('barcode-detector/ponyfill', () => ({
 }));
 vi.mock('zxing-wasm/reader/zxing_reader.wasm?url', () => ({ default: '/assets/zxing_reader-abc123.wasm' }));
 
-const { builtInReader, cameraAvailable, chooseReader, inPageReader, READER_TIMEOUT_MS } = await import('./scan');
+const { builtInReader, cameraAvailable, keepFocusing, chooseReader, inPageReader, READER_TIMEOUT_MS } = await import('./scan');
 
 function nativeReader(formats: readonly string[] | (() => Promise<never>)) {
   const made: unknown[] = [];
@@ -107,5 +107,16 @@ describe('the camera', () => {
     expect(cameraAvailable()).toBe(true);
     if (original) Object.defineProperty(navigator, 'mediaDevices', original);
     else Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
+  });
+
+  it('AC-39 keeps refocusing where the phone allows it, and carries on where it does not', async () => {
+    const track = (focusMode?: string[]) => ({ getCapabilities: () => ({ focusMode }), applyConstraints: vi.fn().mockResolvedValue(undefined) });
+    const media = (t: unknown) => ({ getVideoTracks: () => [t] }) as unknown as MediaStream;
+    const [android, iphone] = [track(['manual', 'continuous']), track()];
+    await keepFocusing(media(android));
+    expect(android.applyConstraints).toHaveBeenCalledWith({ advanced: [{ focusMode: 'continuous' }] });
+    await keepFocusing(media(iphone));
+    expect(iphone.applyConstraints).not.toHaveBeenCalled();
+    await expect(keepFocusing(media({}))).resolves.toBeUndefined();  // no getCapabilities at all
   });
 });

@@ -453,6 +453,10 @@
             "title": "Created At",
             "type": "string"
           },
+          "extensions_left": {
+            "title": "Extensions Left",
+            "type": "integer"
+          },
           "held_until": {
             "format": "date-time",
             "title": "Held Until",
@@ -543,7 +547,8 @@
           "still_listed",
           "price_now",
           "wishlist_item_id",
-          "copy_id"
+          "copy_id",
+          "extensions_left"
         ],
         "title": "HoldView",
         "type": "object"
@@ -3519,7 +3524,7 @@
     },
     "/api/me/holds/{hold_id}/again": {
       "post": {
-        "description": "Rule 5: an expired hold, held again for 48 hours, while the shop still lists the copy.",
+        "description": "Rule 5: an expired hold, held again for 48 hours, while the shop still lists the copy.\nIt counts as made now, so it gets its own two weeks (rule 4).",
         "operationId": "again_api_me_holds__hold_id__again_post",
         "parameters": [
           {
@@ -3604,7 +3609,7 @@
     },
     "/api/me/holds/{hold_id}/extend": {
       "post": {
-        "description": "Rule 4: the shop agreed to longer. Only while it's held, and up to two weeks from now.",
+        "description": "Rule 4: the shop agreed to longer. Only while it's held, and up to two weeks\nfrom when it was made.",
         "operationId": "extend_api_me_holds__hold_id__extend_post",
         "parameters": [
           {

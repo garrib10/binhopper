@@ -30,7 +30,8 @@ Me = Annotated[User, Depends(current_user)]
 Now = Annotated[datetime, Depends(get_now)]
 
 OPEN_LIMIT = 20
-LONGEST = timedelta(days=14)  # a hold is the shop's favor; two weeks is plenty
+LONGEST = timedelta(days=14)  # from when it was made (#249): a hold is the shop's favor
+EXTEND_BY = timedelta(days=1)
 AGAIN_FOR = timedelta(hours=48)
 PAST_SHOWN = 50
 
@@ -80,6 +81,7 @@ class HoldView(BaseModel):
     price_now: float | None
     wishlist_item_id: int | None
     copy_id: int | None
+    extensions_left: int  # how many more days "Extend a day" can add (rule 4)
 
 
 class HoldList(BaseModel):
@@ -96,6 +98,14 @@ def state(hold: Hold, now: datetime) -> str:
     if hold.status == "held":
         return "held" if hold.held_until > now else "expired"
     return hold.status
+
+
+def extensions_left(hold: Hold, now: datetime) -> int:
+    """Rule 4: whole days left before two weeks from when it was made. Holds that were already
+    longer when the limit came in keep their end time and get none."""
+    if state(hold, now) != "held":
+        return 0
+    return max(0, (hold.created_at + LONGEST - hold.held_until) // EXTEND_BY)
 
 
 def _listed(db: Session, hold: Hold, now: datetime) -> StockListing | None:
@@ -125,6 +135,7 @@ def view(db: Session, hold: Hold, now: datetime) -> dict:
         "still_listed": listed is not None,
         "price_now": float(listed.price) if listed is not None else None,
         "wishlist_item_id": wish, "copy_id": hold.copy_id,
+        "extensions_left": extensions_left(hold, now),
     }
 
 
@@ -177,13 +188,15 @@ def one(hold_id: int, user: Me, db: DB, now: Now) -> dict:
 
 @router.post("/{hold_id}/extend", response_model=HoldView)
 def extend(hold_id: int, body: Extend, user: Me, db: DB, now: Now) -> dict:
-    """Rule 4: the shop agreed to longer. Only while it's held, and up to two weeks from now."""
+    """Rule 4: the shop agreed to longer. Only while it's held, and up to two weeks
+    from when it was made."""
     hold = own_hold(db, user, hold_id)
     if state(hold, now) != "held":
         raise HTTPException(409, "This hold has ended. Hold it again instead.")
     until = hold.held_until + timedelta(hours=body.hours)
-    if until > now + LONGEST:
-        raise HTTPException(422, "A hold can run up to two weeks ahead")
+    if until > hold.created_at + LONGEST:
+        raise HTTPException(422, "A hold can last up to two weeks from when you made it. "
+                                 "Ask the shop if you need longer.")
     hold.held_until = until
     db.commit()
     return view(db, hold, now)
@@ -191,14 +204,15 @@ def extend(hold_id: int, body: Extend, user: Me, db: DB, now: Now) -> dict:
 
 @router.post("/{hold_id}/again", response_model=HoldView)
 def again(hold_id: int, user: Me, db: DB, now: Now) -> dict:
-    """Rule 5: an expired hold, held again for 48 hours, while the shop still lists the copy."""
+    """Rule 5: an expired hold, held again for 48 hours, while the shop still lists the copy.
+    It counts as made now, so it gets its own two weeks (rule 4)."""
     hold = own_hold(db, user, hold_id)
     if state(hold, now) != "expired":
         raise HTTPException(409, "Only an expired hold can be held again")
     listed = _listed(db, hold, now)
     if listed is None:
         raise HTTPException(409, f"{hold.store.name} no longer lists this copy")
-    hold.held_until, hold.price = now + AGAIN_FOR, listed.price
+    hold.created_at, hold.held_until, hold.price = now, now + AGAIN_FOR, listed.price
     db.commit()
     return view(db, hold, now)
 

@@ -29,7 +29,7 @@ export const hold = (id: number, state: string, hoursLeft: number, extra: Record
   id, state, album: { id: 1, title: 'Rumours', artist: 'Fleetwood Mac', cover_url: null }, pressing_note: '180g reissue',
   store: { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', phone: '+1 212 555 0101', lat: 40.75, lng: -74 },
   price: 26, condition: 'New', held_until: iso(Date.now() + hoursLeft * 3_600_000), created_at: iso(Date.now() - 86_400_000),
-  closed_at: null, listing_id: 1, still_listed: true, price_now: 26, wishlist_item_id: 7, copy_id: null, ...extra });
+  closed_at: null, listing_id: 1, still_listed: true, price_now: 26, wishlist_item_id: 7, copy_id: null, extensions_left: 11, ...extra });
 const holds = { waiting: [hold(1, 'held', 28)], past: [
   hold(2, 'expired', -30, { album: { id: 2, title: 'Tusk', artist: 'Fleetwood Mac', cover_url: null } }),
   hold(3, 'picked_up', -200, { closed_at: '2026-10-10T15:00:00', copy_id: 5 })] };

@@ -83,6 +83,12 @@ def leave_wishlist(db: Session, user_id: int, pressing: Pressing) -> dict:
     return {"removed_from_wishlist": removed > 0, "album_on_wishlist": still}
 
 
+def estimates_on() -> bool:
+    """Rule 5: whether this server may ask Discogs for estimates. The token alone isn't enough:
+    barcode scans use it too."""
+    return bool(settings.discogs_token) and settings.discogs_price_estimates
+
+
 def own_copy(db: Session, user: User, copy_id: int) -> CollectionItem:
     item = db.get(CollectionItem, copy_id)
     if item is None or item.user_id != user.id:
@@ -182,7 +188,7 @@ def get_copy(copy_id: int, user: Me, db: DB, now: Now):
     album = db.scalar(select(Album).where(Album.id == item.pressing.album_id)
                       .options(selectinload(Album.pressings)))
     return {**view(item, number, now),
-            "estimates": bool(settings.discogs_token),  # rule 5: whether this server can ask for one
+            "estimates": estimates_on(),
             "pressings": [{"id": p.id, "note": p.variant_note or p.label or p.format,
                            "detail": " · ".join(x for x in (p.label, p.format) if x)}
                           for p in sorted(album.pressings, key=lambda p: p.id)]}
@@ -206,7 +212,7 @@ def copy_worth(copy_id: int, user: Me, db: DB, now: Now, queue: Discogs, respons
     item = own_copy(db, user, copy_id)
     grade, release_id = item.media_grade, item.pressing.discogs_release_id
     note = item.pressing.variant_note or item.pressing.label or item.pressing.format
-    if queue is None:
+    if queue is None or not estimates_on():
         return CopyValue(status="off")
     if grade not in copy_value.CONDITIONS:
         return CopyValue(status="no_condition")

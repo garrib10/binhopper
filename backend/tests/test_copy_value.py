@@ -7,7 +7,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from app.config import settings
+from app.config import Settings, settings
 from app.discogs import RequestQueue
 from app.main import app
 from app.models import Album, Artist, DiscogsCall, Pressing, utcnow
@@ -31,8 +31,10 @@ class FakeDiscogs:
 
 
 @pytest.fixture
-def discogs(client, session):
+def discogs(client, session, monkeypatch):
     fake = FakeDiscogs()
+    monkeypatch.setattr(settings, "discogs_token", "test-only")
+    monkeypatch.setattr(settings, "discogs_price_estimates", True)
 
     def never_wait(_):
         raise AssertionError("a page must not wait for Discogs")
@@ -136,6 +138,7 @@ def one(price):
     lambda request: httpx.Response(503, json={}),
     lambda request: httpx.Response(401, json={}),
     lambda request: httpx.Response(403, json={"message": "You must fill out your seller settings first."}),
+    lambda request: httpx.Response(404, json={"message": "You must fill out your seller settings first."}),  # the real answer
     lambda request: httpx.Response(302, headers={"Location": "https://example.com"}),
     lambda request: httpx.Response(200, text="<html>maintenance</html>"),
     lambda request: httpx.Response(200, json=[]),
@@ -150,7 +153,7 @@ def one(price):
     one({"currency": "USD", "value": -5}),
     one(20),
     lambda request: httpx.Response(200, text='{"Very Good (VG)": {"currency": "USD", "value": NaN}}'),
-], ids=["timeout", "rate-limited", "down", "bad-token", "no-seller-settings", "redirect", "not-json", "list", "null", "unexpected",
+], ids=["timeout", "rate-limited", "down", "bad-token", "no-seller-settings-403", "no-seller-settings-404", "redirect", "not-json", "list", "null", "unexpected",
         "euros", "no-currency", "no-value", "text", "true", "zero", "negative", "bare-number", "nan"])
 def test_AC_58_a_failure_or_an_odd_answer_never_shows_an_amount(client, discogs, sign_in, pressings, answer):
     sign_in()
@@ -177,12 +180,31 @@ def test_AC_58_out_of_calls_or_over_the_account_limit(client, session, discogs, 
 
 def test_AC_58_without_a_discogs_token_estimates_are_off(client, sign_in, pressings, monkeypatch):
     sign_in()
+    monkeypatch.setattr(settings, "discogs_price_estimates", True)
     monkeypatch.setattr(settings, "discogs_token", "")
     copy = add(client, pressings[0], media_grade="VG")
     assert value(client, copy)["status"] == "off"
     assert client.get(f"{URL}/{copy}").json()["estimates"] is False  # so the page leaves the card out
     monkeypatch.setattr(settings, "discogs_token", "test-only")
     assert client.get(f"{URL}/{copy}").json()["estimates"] is True
+
+
+def test_AC_58_estimates_stay_off_until_switched_on_even_with_a_token(client, discogs, sign_in, pressings, monkeypatch):
+    # Barcode scans need the token too, so having one must not turn estimates on.
+    assert Settings(_env_file=None).discogs_price_estimates is False
+    sign_in()
+    monkeypatch.setattr(settings, "discogs_price_estimates", False)
+    copy = add(client, pressings[0], media_grade="VG")
+    assert client.get(f"{URL}/{copy}").json()["estimates"] is False
+    assert value(client, copy) == {"status": "off", "amount": None, "media_grade": None, "pressing_note": None, "discogs_url": None}
+    assert discogs.asked == []
+
+
+def test_AC_58_missing_seller_settings_are_named_in_the_log(client, discogs, sign_in, pressings, caplog):
+    sign_in()
+    discogs.answer = lambda request: httpx.Response(404, json={"message": "You must fill out your seller settings first."})
+    assert value(client, add(client, pressings[0], media_grade="VG"))["status"] == "unavailable"
+    assert "HTTP 404 (seller settings not filled in)" in caplog.text
 
 
 def test_AC_59_you_paid_adds_up_your_own_prices_only(client, sign_in, pressings):

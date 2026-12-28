@@ -74,6 +74,17 @@ test("Nearby's first load holds the map's place, so nothing moves when it arrive
     .toEqual([Math.round(placeholder.x), Math.round(placeholder.y), Math.round(placeholder.width), Math.round(placeholder.height)]);
 });
 
+test('coming back to Search shows its results at once', async ({ page }) => {
+  await page.goto('/search?q=rumours');
+  await page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Rumours' })).toBeVisible();
+  await slowFromNowOn(page, /\/api\/search\?/);
+  await page.goBack();
+  await opensComplete(page, 'Results for “rumours”');
+  await expect(page.getByRole('link', { name: /Rumours.*Fleetwood Mac/ })).toBeVisible({ timeout: 500 });
+  await expect(page.getByText('Searching records…')).toHaveCount(0);
+});
+
 test('You opens complete from the header', async ({ page }) => {
   const early = page.waitForResponse(/\/api\/me\/settings$/);
   await page.goto('/search');

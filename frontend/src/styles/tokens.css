@@ -60,6 +60,7 @@
   --color-danger: #a12a1c;
   --color-danger-bg: #fbe3d9;
   --color-vinyl: #1b1814; /* the record disc on cover tiles */
+  --color-backdrop: rgb(20 12 12 / 0.55); /* dims the page behind a sheet, in both themes */
   color-scheme: light;
 }
 

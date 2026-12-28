@@ -100,28 +100,26 @@ Mockup: none; the notice style the pages already use (#248).
 
 ### Search
 
-1. One search box matches artist, album title and label. Results appear after 2+ characters, debounced about 300 ms. When the search also names a genre or style, up to three "Browse Shoegaze →" links lead to that genre's or style's results.
-2. A switch picks Albums, Artists, Genre or Year. Albums is the default. All four fit on a 344 px phone.
-3. Filters: In stock nearby, LP, New, Used, Under $30. "In stock nearby" uses the user's current ZIP and radius.
-4. Each album result shows title, artist, year, format and a stock line ("3 stores within 25 mi · from $26" or "Nearest copy is 38 mi away").
-5. **Genre and Year** (mockup `design/mockups/Browse.dc.html`, #179):
-   - **Genre:** pick one or more genres or styles.
-     - The list shows every genre in the catalog, most albums first.
-     - The styles of the picked genres appear as extra options.
-     - **Add a genre** suggests matching genres and styles from the catalog as you type; Enter adds the first suggestion.
-     - Picked genres show as removable chips.
-   - **Year:** pick a decade, then optionally a year.
-   - Genre and Year work alone or together, and switching tabs keeps what was picked.
-   - Results show albums in *any* of the picked genres or styles, within the decade or year if one was picked. They sort by Most popular or In stock near me.
-   - The API takes at most 10 genres and needs at least one genre or a year.
-6. No results → suggest checking spelling and offer browse by genre.
-7. **One search API** (#275). `GET /search` takes words, filters and a sort in any combination, for the one-page Search (#276):
+One page: a search box, with filters you can show or hide (#256, #276; layouts in `design/mockups/search/`).
+
+1. **Words.** The search box matches artist, album title and label. Results appear after 2+ characters, debounced about 300 ms. When the search also names a genre or style, up to three "Browse Shoegaze →" links lead to that genre's or style's albums.
+2. **Opening view.** No words and no filters shows popular records in stock within the user's ZIP and radius. When there are none, the page says so and links to change the location.
+3. **Filters are hidden until asked for.** "Show filters" opens them beside the results on desktop, and in a sheet from the bottom on phones ("Show 6 albums" closes it). They start hidden on every new visit, and searching doesn't open them.
+   - **Genre:** the catalog's top five, then "All genres and styles" for every genre, the picked genres' styles, and a box that suggests matching genres and styles as you type (Enter adds the first). Albums in *any* of the picked genres or styles match, up to 10.
+   - **Years:** From and To, with decades as shortcuts. The lists run from the catalog's earliest year to the current year on the user's device, so a new year appears on January 1. Years picked backwards swap; "Any" means no limit on that side.
+   - **Show only:** In stock nearby (the user's current ZIP and radius), LP, New, Used.
+   - **Highest price:** $20, $30, $50 or $100. **Used condition:** VG, VG+ or NM "or better".
+4. **Hiding the filters keeps them on.** The button counts them ("Show filters (5)"), and each one shows above the results with a button to take it off. **Clear all (n)** takes off every filter, genres and years too, and keeps the words and the sort.
+5. **Results** sort by Most popular or In stock near me. Matching artists show above the albums. Each album shows title, artist, year, format and a stock line ("3 stores within 25 mi · from $26" or "Nearest copy is 38 mi away"). While new results load, the last ones stay in place with faded covers.
+6. **Nothing found** gives one next step: "Clear all filters" when any are on, otherwise check the spelling and "Browse by genre", which opens the filters.
+7. **One search API** (#275). `GET /search` takes words, filters and a sort in any combination:
    - **Years:** From and To, both optional and both included, with no longest range. They run from 1900 to next year; From can't be after To.
    - **Highest price:** $20, $30, $50 or $100. A copy at exactly that price counts.
    - **Used condition:** VG, VG+ or NM "or better", in the Goldmine order. New copies still count unless only Used is picked.
    - One copy has to pass every copy filter (LP, New, Used, price, condition); different copies of an album don't add up.
    - No words and no filters → popular records in stock within the ZIP's radius.
    - Older links keep their meaning: a decade is its ten years, a year is that year alone, and "Under $30" is below $30.
+8. **Links.** The address holds the words, filters and sort, so Back, Forward and shared links keep them. The old Genre, Year, results and Artists addresses (`/genres`, `/years`, `/browse`, `?type=artists`) open this page with the same picks; the old Genre and Year pages open with the filters showing. A year that hasn't come yet falls back to its decade, and "Under $30" becomes a highest price of $30.
 
 ### Artist page
 
@@ -384,6 +382,10 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-45 | Nearby stock | Given an album was opened on this device, when Nearby is tapped, then it opens nearby stock for that album by its real name, and Nearby shows as current; a search alone doesn't change it | Unit + E2E |
 | AC-46 | Nearby stock | Given no album was opened yet, or it no longer exists, when Nearby is tapped, then active shops within the ZIP's radius show, closest first, each opening its shop page | API + Unit + E2E |
 | AC-47 | Search | Given words, filters (genre, years, stock nearby, LP, New, Used, highest price, used condition) or both, when the search API is asked, then only albums matching all of them return, in the picked order; with neither, popular records in stock nearby return | API |
+| AC-48 | Search | Given the Search page, when it opens or a search is typed, then the filters are hidden and results (or popular records nearby) show; when "Show filters" is pressed, they open beside the results on desktop or in a sheet on phones, and neither the title nor the button moves | Unit + E2E |
+| AC-49 | Search | Given filters are on, when they're hidden, then they still apply, are counted on the button, and each can be taken off alone; when "Clear all (n)" is pressed, every filter goes, genres and years too, and the words stay; years never go past the current one | Unit + E2E |
+| AC-50 | Search | Given words that match artists, then they show above the albums; given nothing found, then the page offers one next step | Unit + E2E |
+| AC-51 | Search | Given an old Genre, Year, results or Artists link, when it's opened, then the Search page opens with the same picks and Back works | Unit + E2E |
 | AC-05 | Freshness | Given a listing last synced 8 days ago and never verified, when shown, then it carries the "May be out of date" warning | Unit |
 | AC-06 | Freshness | Given 2 "missing" reports in 24 h, when the list loads, then that listing shows "Reported missing" and sorts last | Unit + API |
 | AC-07 | Stock reports | Given a user already reported a listing today, when they report again, then the API returns 429 and the UI says they already reported | API |

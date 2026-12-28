@@ -6,7 +6,7 @@ test('AC-19 AC-21 real sign-up, emailed link, sign out, sign in, reset', async (
   await page.goto('/you/account');
   await expect(page.getByText(email)).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 
   await page.goto('/sign-in?return_to=%2Fwishlist');
   await page.getByLabel('Email').fill(email);

@@ -26,10 +26,11 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | File | Screen | SPEC.md section | Release |
 | --- | --- | --- | --- |
 | Onboarding.dc.html | Onboarding (4 steps) | Onboarding | v1 |
-| Main.dc.html | Search (albums, filters) | Search | v1 |
-| Genre.dc.html | Browse by genre + decade + year | Search | v1 |
-| Years.dc.html | Genre + year results | Search | v1 |
-| Browse.dc.html | Genre and Year tabs, genre suggestions (#179) | Search rules 2, 5 | v1.1 |
+| search/*.dc.html | **Search: one page with Show/Hide filters** (#256, #276). Replaces the Search, Genre and Years mockups below for layout | Search | v1.2 |
+| Main.dc.html | Search (albums, filters); replaced by search/ | Search | v1 |
+| Genre.dc.html | Browse by genre + decade + year; replaced by search/ | Search | v1 |
+| Years.dc.html | Genre + year results; replaced by search/ | Search | v1 |
+| Browse.dc.html | Genre and Year tabs, genre suggestions (#179); replaced by search/ | Search | v1.1 |
 | Artist.dc.html | Artist page | Artist page | v1 |
 | Album.dc.html | Album page: tracklist, pressings, listen links | Album page | v1 |
 | Wishlist.dc.html | Wishlist | Wishlist | v1 |

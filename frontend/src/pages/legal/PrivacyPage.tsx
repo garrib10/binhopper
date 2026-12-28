@@ -65,6 +65,8 @@ export function PrivacyPage() {
       <li><strong>Discogs</strong> provides the record catalog and cover images (your browser loads covers from Discogs),
         looks up scanned barcodes our catalog doesn't have, suggests what a record you own might sell for (we send only
         the record's Discogs number, nothing about you), and handles connecting your Discogs account if you choose to.</li>
+      <li><strong>Geoapify</strong> provides the maps. Your browser loads the map pictures from Geoapify, so it sees your
+        internet address and the area of the map you're looking at, but not who you are or which records you want.</li>
       <li><strong>Better Stack</strong> receives the server's warning and error messages so we can fix problems. Request
         logs and visitors' internet addresses aren't sent.</li>
     </ul>

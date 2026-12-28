@@ -17,7 +17,7 @@ export function safeAttribution(value: string) {
   return output.innerHTML;
 }
 
-/** Where map tiles come from. Production shows no map until a provider is set up (#259). */
+/** Where map tiles come from. Staging and production use Geoapify, set in Vercel (DEPLOY.md, #259). */
 export function mapTiles() {
   const tileUrl: string = import.meta.env.VITE_MAP_TILE_URL || (import.meta.env.DEV ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' : '');
   const attribution: string = import.meta.env.VITE_MAP_ATTRIBUTION || (import.meta.env.DEV ? '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' : '');

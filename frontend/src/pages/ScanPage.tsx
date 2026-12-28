@@ -111,7 +111,7 @@ export function ScanPage() {
       <label htmlFor="barcode">{hasCamera ? 'Or type the barcode' : 'Barcode'}</label>
       <div className="scan-type__row">
         <input id="barcode" ref={input} inputMode="numeric" autoComplete="off" maxLength={20} placeholder="0 12345 67890 5"
-          value={typed} onChange={(e) => setTyped(e.target.value)} />
+          value={typed} onChange={(e) => { setTyped(e.target.value); setResult((r) => r.kind === 'error' ? { kind: 'none' } : r); }} />
         <button type="submit" className="button button--primary">Look up</button>
       </div>
     </form>

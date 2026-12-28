@@ -74,6 +74,22 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
    - From 600 px they share one row.
    - The search bar shows on every page (owner to confirm; the alternative is the Search section only).
 
+### Messages
+
+Mockup: none; the notice style the pages already use (#248).
+
+1. **Every inline message has a set time:**
+
+   | Kind | Examples | How long it stays |
+   | --- | --- | --- |
+   | **Green: something worked** | "Hold saved…", "Added … to your collection", "Alert on for …", "You'll get new arrivals from this shop…" after Follow, "… now shows … in nearby stock", "You already reported this today", "Saved" in You | 8 seconds, then it fades |
+   | **Red: a one-tap action failed** | Extend a day, Cancel hold, Follow, the wishlist heart, Remove, Sign out, a setting that saves when tapped | 10 seconds, or until the next tap, whichever is first |
+   | **Red: a form you're filling in failed** | Add a record, Edit copy, Save hold, Alert me, Onboarding, username and home ZIP, a typed barcode | Until the form is changed or sent again |
+   | **It describes the page right now** | "Held until …", "Can't reach Binhopper right now" with Try again, "You already own this pressing", camera blocked, "The last import stopped…" | Until the situation changes |
+
+2. **Shown once:** a message carried over from the page before doesn't come back on reload, Back or Forward. The "Just added" mark in Collection follows the same rule.
+3. **Time to read it:** timed messages are announced to screen readers, wait while they're pointed at or have keyboard focus, and have a 44 px close button. With reduced motion they disappear without the fade.
+
 ### Onboarding
 
 1. Four steps: location, default radius, favorite genres, then import (scanning arrives with barcode scan in v1.1). Back and Continue on every step; the last step offers "Skip for now." It runs once, right after sign-up: a new email account goes there from its confirmation link, a new Google account straight after Google. Signed-out visitors keep using the ZIP box.
@@ -163,7 +179,7 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
 1. **Every shop has a page** at `/stores/{id}` (mockup `Store.dc.html`, #53): name, distance from your ZIP, area, and today's hours in your own time when the shop's hours are known ("Open until 9 pm", "Opens at 11 am", "Closed today"), then Follow, Directions and Call, the week's hours, the address and Website. Hours come from OpenStreetMap; a form the app can't read (such as "by appointment") shows as written. Shop names in Nearby stock (the stock list and "Other record shops nearby") link here.
 2. **What it stocks:** how many records it has in stock now, its top three genres from that stock, and where the stock comes from ("Stock synced from Discogs" or "Stock from collector reports"). A shop with nothing listed says "No online inventory. Call to check." and makes no price or stock claim (Nearby stock rule 9). Stock follows the Nearby stock rules: inactive shops have no page, and Discogs listings more than six hours old never show.
 3. **New arrivals:** records in stock now that first showed up at this shop in the last 14 days, newest first, up to 24, each with cover, title, artist, condition, pressing, price and how long ago; each opens its hold-or-buy page. A shop's first Discogs sync is its starting stock, not new arrivals. A record seen on the shelf again by a collector counts as new. Records on your wishlist are marked "On your wishlist". **Wishlist matches** (signed in): every record in stock there that's on your wishlist, under the wishlist's pressing rule (a wish for any pressing, or for that pressing).
-4. **Follow:** signed-in collectors can follow a shop ("Follow" / "Following", a toggle). Following says "You'll get new arrivals from this shop in your inbox"; the inbox comes with alerts (#51). Signed out, Follow goes to sign in and comes back. Follows are private: no one else can see who follows a shop or which shops you follow. They are in "Download my data" and are deleted with the account.
+4. **Follow:** signed-in collectors can follow a shop ("Follow" / "Following", a toggle). Tapping Follow says "You'll get new arrivals from this shop in your inbox" (Messages rule 1); the inbox comes with alerts (#51). Signed out, Follow goes to sign in and comes back. Follows are private: no one else can see who follows a shop or which shops you follow. They are in "Download my data" and are deleted with the account.
 5. Not yet: a storefront photo and "I'm here: confirm stock" from the mockup. Shops have no photos yet, and stock is confirmed per record (Report stock, I saw it here).
 
 ### Alerts and notifications (v1.1)
@@ -383,6 +399,7 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-38 | Profile photo | Given a saved photo, when "Remove photo" is chosen then the initials return; the photo is in "Download all my data", deleted with the account, and no one else (or signed out) can load it | API + Unit + E2E |
 | AC-39 | Barcode scan | Given a browser with a camera, with or without its own barcode reader (Chrome and Android; Safari, iPhone and Firefox), when "Start camera" sees a record's barcode, then it is read on the device and its pressings show. The browser's own reader is used where it reads EAN/UPC; otherwise the in-page reader loads from Binhopper's own site | Unit + E2E (Chromium, WebKit, Firefox) |
 | AC-40 | Barcode scan | Given camera permission refused, the in-page reader failing or timing out, no camera API, or nothing readable in view, then the page says what happened (or keeps looking, sending nothing), turns the camera off when it can't read, and typing still finds the record | Unit + E2E (Chromium, WebKit, Firefox) |
+| AC-41 | Messages | Given an inline message, when it says something worked it leaves after 8 seconds; when a one-tap action failed, after 10 seconds or at the next tap; a form's error stays until the form changes. A timed message waits while pointed at or focused, closes with ×, and isn't shown again after a reload | Unit + E2E |
 
 **Test approach**
 

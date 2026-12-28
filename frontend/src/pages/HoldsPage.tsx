@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ApiError } from '../api';
 import { AlreadyOwned, ordinal } from '../collection';
 import { Cover } from '../components/AlbumTile';
+import { FlashNotice, useFlashState } from '../components/FlashNotice';
 import { ListPlaceholder } from '../components/ListPlaceholder';
 import {
   cancelHold, extendHold, fetchHolds, heldUntil, pickedUp, shortDate, timeLeft, type HoldList, type HoldView,
@@ -15,8 +16,7 @@ const PAST: Record<string, string> = { picked_up: 'picked up', cancelled: 'cance
 
 /** Holds (SPEC.md › Holds; mockup Holds.dc.html; #52). */
 export function HoldsPage() {
-  const location = useLocation();
-  const saved = (location.state as { saved?: number } | null)?.saved;
+  const saved = useFlashState((state) => state.saved as number | undefined);  // back from Save hold or Hold it again
   const [holds, setHolds] = useState<HoldList | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -31,7 +31,7 @@ export function HoldsPage() {
   return <main id="content" className="page holds-page">
     <Link className="back-link" to="/collection">← Collection</Link>
     <h1 className="display">Holds</h1>
-    {saved && <p className="notice notice--ok" role="status">Hold saved. We'll remind you the day before it ends.</p>}
+    {saved && <FlashNotice key={saved} tone="ok">Hold saved. We'll remind you the day before it ends.</FlashNotice>}
     {!holds && !failed && <ListPlaceholder label="Loading your holds…" layout="cards" />}
     {failed && <div className="error-state">
       <p role="alert" className="notice notice--danger">Can't reach Binhopper right now.</p>
@@ -103,7 +103,7 @@ function HoldCard({ hold, onChange }: { hold: HoldView; onChange: (hold: HoldVie
     </div>
     <p className="hold-card__time"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
       <span><strong>Held until {heldUntil(hold.held_until)}</strong> · {timeLeft(hold.held_until)}</span></p>
-    {error && <p role="alert" className="notice notice--danger">{error}</p>}
+    {error && <FlashNotice tone="error" onClose={() => setError(null)}>{error}</FlashNotice>}
     {pickup.kind === 'duplicate' && <p role="alert" className="notice notice--warn">
       <strong>You already own this pressing</strong> ({pickup.copies} {pickup.copies === 1 ? 'copy' : 'copies'}).</p>}
     {confirmCancel

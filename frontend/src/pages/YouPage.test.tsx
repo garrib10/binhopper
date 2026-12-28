@@ -104,7 +104,7 @@ describe('You', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken');
   });
 
-  it('clears a "Saved" confirmation after about 5 seconds, but keeps errors (#180)', async () => {
+  it('AC-41 clears a "Saved" confirmation after 8 seconds, but keeps a form error until the form is edited (#180, #248)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       let fail = false;
@@ -113,15 +113,18 @@ describe('You', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       await user.click(await screen.findByRole('button', { name: 'Save username' }));
       expect(await screen.findByRole('status')).toHaveTextContent(/saved/i);
-      act(() => { vi.advanceTimersByTime(4500); });
+      act(() => { vi.advanceTimersByTime(7500); });
       expect(screen.getByRole('status')).toBeInTheDocument();
-      act(() => { vi.advanceTimersByTime(1000); });
+      act(() => { vi.advanceTimersByTime(600); });
+      act(() => { vi.advanceTimersByTime(300); });  // the fade
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
       fail = true;
       await user.click(screen.getByRole('button', { name: 'Save username' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken');
-      act(() => { vi.advanceTimersByTime(6000); });
+      act(() => { vi.advanceTimersByTime(15_000); });
       expect(screen.getByRole('alert')).toBeInTheDocument();
+      await user.type(screen.getByLabelText('Username'), 'x');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     } finally { vi.useRealTimers(); }
   });
 

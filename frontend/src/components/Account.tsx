@@ -6,6 +6,7 @@ import { useAuth } from '../AuthContext';
 import { loadsOnIntent } from '../pageData';
 import { photoUrl } from '../photo';
 import { Avatar } from './Avatar';
+import { FlashNotice } from './FlashNotice';
 
 const youPage = loadsOnIntent('settings', () => fetchSettings());
 
@@ -94,7 +95,7 @@ function AccountMenu({ username, photo }: { username: string; photo: number | nu
 
   return <div className="sidebar__account" ref={box}>
     {open && <div className="account-menu">
-      {error && <p role="alert" className="account-menu__error">{error}</p>}
+      {error && <FlashNotice tone="error" onClose={() => setError(null)}>{error}</FlashNotice>}
       <div role="menu" id={id} aria-label="Account" ref={menu} onKeyDown={menuKeys}>
         <Link role="menuitem" tabIndex={-1} to="/you" onClick={close} {...youPage}>You</Link>
         <Link role="menuitem" tabIndex={-1} to="/you/settings" onClick={close}>Settings</Link>

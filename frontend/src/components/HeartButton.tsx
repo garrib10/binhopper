@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
+import { FlashNotice } from './FlashNotice';
 import { useWishlist } from '../WishlistContext';
 
 function Heart({ filled }: { filled: boolean }) {
@@ -32,6 +33,6 @@ export function HeartButton({ albumId, title, labelled = false }: { albumId: num
       onClick={() => { setError(false); toggle(albumId).catch(() => setError(true)); }}>
       <Heart filled={on} />{labelled && (on ? 'On wishlist' : 'Add to wishlist')}
     </button>
-    {error && <span role="alert" className="field-error">Couldn't update your wishlist. Try again.</span>}
+    {error && <FlashNotice tone="error" small onClose={() => setError(false)}>Couldn't update your wishlist. Try again.</FlashNotice>}
   </>;
 }

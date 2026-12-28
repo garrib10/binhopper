@@ -103,7 +103,7 @@ export function OnboardingPage() {
     <p className="onboarding__step">Step {step + 1} of {STEPS}</p>
     <div className="onboarding__bars" aria-hidden="true">{Array.from({ length: STEPS }, (_, i) =>
       <span key={i} data-done={i <= step} />)}</div>
-    <form className="onboarding__body" onSubmit={next} noValidate>
+    <form className="onboarding__body" onSubmit={next} onChange={() => setError(null)} noValidate>
       <h1 className="display" ref={heading} tabIndex={-1}>{QUESTIONS[step]}</h1>
       {step === 0 && <>
         <p className="muted">We use your location only to find record shops near you. You can change it anytime.</p>
@@ -117,14 +117,14 @@ export function OnboardingPage() {
       {step === 1 && <>
         <p className="muted">Your default search radius. You can change it on any search.</p>
         <div className="onboarding__radii" role="group" aria-label="Default radius">{RADII.map((r) =>
-          <button key={r} type="button" className="onboarding__radius" aria-pressed={radius === r} onClick={() => setRadius(r)}>
+          <button key={r} type="button" className="onboarding__radius" aria-pressed={radius === r} onClick={() => { setRadius(r); setError(null); }}>
             <strong>{r} mi</strong><span>{RADIUS_NOTES[r]}</span></button>)}</div>
       </>}
       {step === 2 && <>
         <p className="muted">Pick a few genres, or none. You can change them in You › Profile.</p>
         <div className="genre-pills" role="group" aria-label="Favorite genres">{allGenres.map((g) =>
           <button key={g} type="button" className="pill" aria-pressed={genres.includes(g)}
-            onClick={() => setGenres(genres.includes(g) ? genres.filter((x) => x !== g) : [...genres, g])}>{g}</button>)}</div>
+            onClick={() => { setGenres(genres.includes(g) ? genres.filter((x) => x !== g) : [...genres, g]); setError(null); }}>{g}</button>)}</div>
       </>}
       {step === 3 && <>
         <p className="muted">Bring your Discogs collection and wantlist to get started.</p>

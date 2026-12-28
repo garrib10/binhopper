@@ -2,6 +2,7 @@ import '../styles/search.css';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api';
+import { DropDayCard } from '../components/DropDayCard';
 import { HeartButton } from '../components/HeartButton';
 import { ListPlaceholder } from '../components/ListPlaceholder';
 import { FilterSheet, SearchFilters } from '../components/SearchFilters';
@@ -159,6 +160,7 @@ export function SearchPage() {
   return <main id="content" className="search-page">
     <div className="search-top"><h1 className="display search-title">{searchTitle(params, thisYear)}</h1>
       <p className="muted search-location">{saved.radius} mi of {saved.zip} · <Link to="/nearby">Change location</Link></p></div>
+    {opening && !offset && <DropDayCard />}
     <div className="search-bar">
       <button type="button" ref={toggle} className="search-toggle" aria-expanded={open} aria-controls={open ? panelId : undefined}
         onClick={() => setOpen(!open)}>{open && wide ? 'Hide filters' : `Show filters${active.length ? ` (${active.length})` : ''}`}</button>

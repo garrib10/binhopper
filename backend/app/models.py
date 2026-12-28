@@ -6,13 +6,14 @@ at exactly 25.0 mi outside a 25 mi radius) with a composite index: the nearby se
 in SQL, then checks exact distance in Python (see app/geo.py).
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
     Boolean,
     BigInteger,
+    Date,
     DateTime,
     Double,
     ForeignKey,
@@ -451,6 +452,54 @@ class BarcodeMiss(Base):
     __tablename__ = "barcode_misses"
     code: Mapped[str] = mapped_column(String(14), primary_key=True)
     checked_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class DropDay(Base):
+    """Record Store Day (#57): one row a year, loaded from files by scripts/load_drop_day.py."""
+    __tablename__ = "drop_days"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    day: Mapped[date] = mapped_column(Date, unique=True)
+    name: Mapped[str] = mapped_column(String(80))
+
+
+class DropRelease(Base):
+    """A record coming out that day. `key` is its stable name in the file, so a corrected title
+    keeps everyone's picks."""
+    __tablename__ = "drop_releases"
+    __table_args__ = (UniqueConstraint("drop_day_id", "key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    drop_day_id: Mapped[int] = mapped_column(ForeignKey("drop_days.id", ondelete="CASCADE"))
+    key: Mapped[str] = mapped_column(String(80))
+    artist: Mapped[str] = mapped_column(String(255))
+    title: Mapped[str] = mapped_column(String(255))
+    format: Mapped[str | None] = mapped_column(String(40))
+    details: Mapped[str | None] = mapped_column(String(255))
+
+
+class DropShop(Base):
+    """A shop taking part, with only what the shop has told us. `expects`: release ids it expects
+    to have; None until it has said."""
+    __tablename__ = "drop_shops"
+    __table_args__ = (UniqueConstraint("drop_day_id", "store_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    drop_day_id: Mapped[int] = mapped_column(ForeignKey("drop_days.id", ondelete="CASCADE"))
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id", ondelete="CASCADE"), index=True)
+    doors: Mapped[str | None] = mapped_column(String(160))
+    expects: Mapped[list | None] = mapped_column(JSON(none_as_null=True))
+
+    store: Mapped[Store] = relationship()
+
+
+class DropPick(Base):
+    """A release on someone's own list for the day. Private to them."""
+    __tablename__ = "drop_picks"
+    __table_args__ = (UniqueConstraint("user_id", "release_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    release_id: Mapped[int] = mapped_column(ForeignKey("drop_releases.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    release: Mapped[DropRelease] = relationship()
 
 
 class DiscogsCall(Base):

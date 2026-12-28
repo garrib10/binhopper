@@ -361,6 +361,404 @@
         "title": "Credentials",
         "type": "object"
       },
+      "DropDayAnswer": {
+        "description": "`drop_day` is null except from six weeks before the day until it's over.",
+        "properties": {
+          "drop_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DropDayView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "drop_day"
+        ],
+        "title": "DropDayAnswer",
+        "type": "object"
+      },
+      "DropDayView": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "releases": {
+            "title": "Releases",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "day",
+          "releases"
+        ],
+        "title": "DropDayView",
+        "type": "object"
+      },
+      "DropNearest": {
+        "properties": {
+          "distance_mi": {
+            "title": "Distance Mi",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "radius_mi": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius Mi"
+          }
+        },
+        "required": [
+          "name",
+          "distance_mi",
+          "radius_mi"
+        ],
+        "title": "DropNearest",
+        "type": "object"
+      },
+      "DropPlan": {
+        "properties": {
+          "drop_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DropDayView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nearest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DropNearest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "picks": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Picks",
+            "type": "array"
+          },
+          "radius_mi": {
+            "title": "Radius Mi",
+            "type": "integer"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/DropReleaseView"
+            },
+            "title": "Releases",
+            "type": "array"
+          },
+          "shops": {
+            "items": {
+              "$ref": "#/components/schemas/DropShopView"
+            },
+            "title": "Shops",
+            "type": "array"
+          },
+          "zip": {
+            "title": "Zip",
+            "type": "string"
+          }
+        },
+        "required": [
+          "drop_day",
+          "zip",
+          "radius_mi",
+          "releases",
+          "picks",
+          "shops",
+          "nearest"
+        ],
+        "title": "DropPlan",
+        "type": "object"
+      },
+      "DropReleaseView": {
+        "properties": {
+          "artist": {
+            "title": "Artist",
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "artist",
+          "title",
+          "format",
+          "details"
+        ],
+        "title": "DropReleaseView",
+        "type": "object"
+      },
+      "DropRoute": {
+        "properties": {
+          "drop_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DropDayView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nearest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DropNearest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "radius_mi": {
+            "title": "Radius Mi",
+            "type": "integer"
+          },
+          "start_lat": {
+            "title": "Start Lat",
+            "type": "number"
+          },
+          "start_lng": {
+            "title": "Start Lng",
+            "type": "number"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/DropStop"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "total_mi": {
+            "title": "Total Mi",
+            "type": "number"
+          },
+          "unplaced": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unplaced",
+            "type": "array"
+          },
+          "zip": {
+            "title": "Zip",
+            "type": "string"
+          }
+        },
+        "required": [
+          "drop_day",
+          "zip",
+          "radius_mi",
+          "start_lat",
+          "start_lng",
+          "total_mi",
+          "stops",
+          "unplaced",
+          "nearest"
+        ],
+        "title": "DropRoute",
+        "type": "object"
+      },
+      "DropShopView": {
+        "properties": {
+          "distance_mi": {
+            "title": "Distance Mi",
+            "type": "number"
+          },
+          "doors": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doors"
+          },
+          "expects": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expects"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "store_id": {
+            "title": "Store Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "phone",
+          "lat",
+          "lng",
+          "distance_mi",
+          "doors",
+          "expects"
+        ],
+        "title": "DropShopView",
+        "type": "object"
+      },
+      "DropStop": {
+        "properties": {
+          "doors": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doors"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "leg_mi": {
+            "title": "Leg Mi",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "picks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Picks",
+            "type": "array"
+          },
+          "stock_shared": {
+            "title": "Stock Shared",
+            "type": "boolean"
+          },
+          "store_id": {
+            "title": "Store Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "phone",
+          "lat",
+          "lng",
+          "leg_mi",
+          "doors",
+          "stock_shared",
+          "picks"
+        ],
+        "title": "DropStop",
+        "type": "object"
+      },
       "EmailBody": {
         "properties": {
           "email": {
@@ -3390,6 +3788,144 @@
         ]
       }
     },
+    "/api/drop-day": {
+      "get": {
+        "description": "For the card on Search: is there a drop day to show?",
+        "operationId": "drop_day_api_drop_day_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DropDayAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Drop Day",
+        "tags": [
+          "record store day"
+        ]
+      }
+    },
+    "/api/drop-day/plan": {
+      "get": {
+        "description": "The whole page: every release, the shops taking part near this ZIP, and your own list.",
+        "operationId": "drop_plan_api_drop_day_plan_get",
+        "parameters": [
+          {
+            "description": "5-digit US ZIP code",
+            "in": "query",
+            "name": "zip",
+            "required": true,
+            "schema": {
+              "description": "5-digit US ZIP code",
+              "pattern": "^\\d{5}$",
+              "title": "Zip",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Search radius in miles: 10, 25, 50 or 100",
+            "in": "query",
+            "name": "radius",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Search radius in miles: 10, 25, 50 or 100",
+              "title": "Radius",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DropPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Plan",
+        "tags": [
+          "record store day"
+        ]
+      }
+    },
+    "/api/drop-day/route": {
+      "get": {
+        "description": "Up to four shops taking part, the ones expecting your picks first.",
+        "operationId": "drop_route_api_drop_day_route_get",
+        "parameters": [
+          {
+            "description": "5-digit US ZIP code",
+            "in": "query",
+            "name": "zip",
+            "required": true,
+            "schema": {
+              "description": "5-digit US ZIP code",
+              "pattern": "^\\d{5}$",
+              "title": "Zip",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Search radius in miles: 10, 25, 50 or 100",
+            "in": "query",
+            "name": "radius",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Search radius in miles: 10, 25, 50 or 100",
+              "title": "Radius",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DropRoute"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Route",
+        "tags": [
+          "record store day"
+        ]
+      }
+    },
     "/api/genres": {
       "get": {
         "description": "Every genre in the catalog, most albums first, each with its most common styles (Search rule 3).",
@@ -3872,6 +4408,76 @@
         "summary": "Disconnect",
         "tags": [
           "discogs import"
+        ]
+      }
+    },
+    "/api/me/drop-day/picks/{release_id}": {
+      "delete": {
+        "description": "Removing one that isn't there is fine.",
+        "operationId": "remove_pick_api_me_drop_day_picks__release_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Pick",
+        "tags": [
+          "record store day"
+        ]
+      },
+      "post": {
+        "description": "Adding twice is fine. Only releases of the drop day being shown.",
+        "operationId": "add_pick_api_me_drop_day_picks__release_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Pick",
+        "tags": [
+          "record store day"
         ]
       }
     },

@@ -5,10 +5,10 @@ import { fakeApi } from '../test/fake-api';
 // #74: every screen, signed in and out, at 390 and 1440 px (the two projects), light and dark:
 // zero axe violations (including 4.5:1 contrast) and 44 px touch targets.
 const SIGNED_IN = ['/search?q=rumours', '/genres', '/search?genre=Rock&year_from=1970&year_to=1979', '/albums/1', '/artists/1',
-  '/albums/1/stores', '/records/1', '/wishlist', '/wishlist/route', '/wishlist/route?stops=most', '/collection', '/collection?view=list', '/collection/add', '/collection/add?record=Rumours', '/collection/add/1', '/collection/5',
+  '/albums/1/stores', '/records/1', '/wishlist', '/wishlist/route', '/wishlist/route?stops=most', '/record-store-day', '/record-store-day?show=shops', '/record-store-day?show=list', '/record-store-day/route', '/collection', '/collection?view=list', '/collection/add', '/collection/add?record=Rumours', '/collection/add/1', '/collection/5',
   '/import', '/you/profile', '/you/settings', '/you/privacy', '/you/account', '/onboarding', '/stock/1/report',
   '/stores/9/report?album=1', '/stores/1', '/inbox', '/wishlist/7/alert', '/you/notifications', '/holds', '/holds/2', '/holds/1', '/scan', '/not-a-page'];
-const SIGNED_OUT = ['/search', '/sign-in', '/create-account', '/forgot-password', '/reset-password#token=t', '/verify',
+const SIGNED_OUT = ['/search', '/record-store-day', '/record-store-day/route', '/sign-in', '/create-account', '/forgot-password', '/reset-password#token=t', '/verify',
   '/privacy', '/terms', '/stores/1', '/scan'];
 
 /** Interactive elements smaller than 44 px. Links inside running text are exempt (WCAG 2.5.8). */

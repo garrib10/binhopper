@@ -23,6 +23,8 @@ import { RecordPage } from './pages/RecordPage';
 import { ImportPage } from './pages/ImportPage';
 import { ThemeContext } from './ThemeContext';
 import { RoutePage } from './pages/RoutePage';
+import { DropDayPage } from './pages/DropDayPage';
+import { DropRoutePage } from './pages/DropRoutePage';
 import { WishlistPage } from './pages/WishlistPage';
 import { CollectionPage } from './pages/CollectionPage';
 import { OwnedPage } from './pages/OwnedPage';
@@ -144,6 +146,8 @@ export function AppShell() {
       <Route path="/wishlist" element={signedIn(<WishlistPage />)} />
       <Route path="/wishlist/route" element={signedIn(<RoutePage />)} />
       <Route path="/wishlist/:itemId/alert" element={signedIn(<AlertPage />)} />
+      <Route path="/record-store-day" element={<DropDayPage />} />
+      <Route path="/record-store-day/route" element={<DropRoutePage />} />
       <Route path="/inbox" element={signedIn(<InboxPage />)} />
       <Route path="/scan" element={<ScanPage />} />
       <Route path="/holds" element={signedIn(<HoldsPage />)} />

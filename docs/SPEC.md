@@ -153,6 +153,17 @@ Mockups: `design/mockups/route/` (#56). Signed in only.
 7. **Start in Maps** opens Google Maps directions from where you are, through every stop in order.
 8. **Nothing to plan:** an empty wishlist offers Search. With nothing in range, the page names the nearest copy and offers the smallest radius that reaches it.
 
+### Record Store Day (v1.2)
+
+Mockups: `design/mockups/rsd/` (#57). Works signed out, except your own list.
+
+1. **When:** the page (`/record-store-day`) and a card at the top of Search ("Record Store Day is in 12 days", "Plan your day") show from six weeks before the day until it's over. The rest of the year there's no card, and the page says none is coming up. The card is on Search's opening page only, not over results.
+2. **Where it comes from:** two files a person loads each year (`docs/DROP_DAY.md`): the releases, and the shops taking part. The app never fetches the list. Loading again updates it without losing anyone's list.
+3. **Releases:** artist, title, format and details, by artist, with "Find a release" by artist or title. Before the list is announced the page says so and points to the shops.
+4. **Shops taking part** within the radius, closest first, with only what the shop has told us: door times or "Door time not shared yet", and how many of your picks it expects or "Stock not shared yet". Call and Directions. "Nothing is guaranteed until the day" is always shown with them. With none in range, the nearest one is named with the smallest radius that reaches it.
+5. **My list:** signed in, "+ Add" saves a release to your own list, which says which shops near you expect it. It's private to you, in "Download my data", and deleted with the account. Signed out, "+ Add" goes to sign in and comes back.
+6. **Drop-day route** (`/record-store-day/route`): up to four shops taking part. First the shops that together expect the most of your picks, then others expecting some, then the closest. Shops expecting your picks are visited first; within each part, in the order with the fewest straight-line miles. Records no stop expects are named. "Start in Maps" works as in the crate-digging route.
+
 ### Nearby stock
 
 1. Inputs: ZIP and radius (10 / 25 / 50 / 100 mi). Changing either refreshes the map and list.
@@ -270,7 +281,7 @@ Mockups: `You.dc.html` (Photo row) and `DesktopYou.dc.html` (avatar with "Upload
 
 ## Data model
 
-Twenty-three tables cover v1 and v1.1 so far in MySQL 8: the fourteen below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
+Twenty-seven tables cover v1 to v1.2 so far in MySQL 8: the fourteen below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending), plus four for Record Store Day (drop\_days, drop\_releases, drop\_shops, drop\_picks). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
 
 | Table | Key fields | Relates to |
 | --- | --- | --- |
@@ -278,6 +289,10 @@ Twenty-three tables cover v1 and v1.1 so far in MySQL 8: the fourteen below, the
 | profile\_photos | user\_id, image (512 px WebP, no metadata), content\_type, updated\_at, version | users (1:1) |
 | user\_settings | user\_id, use\_current\_location, privacy\_profile, privacy\_collection, privacy\_wishlist, favorite\_genres (JSON), notify\_frequency, notify\_stock, notify\_price, notify\_stores, notify\_holds | users (1:1) |
 | artists | id, discogs\_artist\_id, name, bio, image\_url | albums |
+| drop\_days | id, day (unique), name | drop\_releases, drop\_shops |
+| drop\_releases | id, drop\_day\_id, key, artist, title, format, details | drop\_days, drop\_picks |
+| drop\_shops | id, drop\_day\_id, store\_id, doors, expects (release ids; null: hasn't said) | drop\_days, stores |
+| drop\_picks | id, user\_id, release\_id, created\_at | users, drop\_releases |
 | barcode\_misses | code, checked\_at (Discogs had nothing; kept 24 hours) | — |
 | albums (Discogs "master") | id, discogs\_master\_id, artist\_id, title, year, cover\_url, tracklist (JSON with side positions) | artists, pressings |
 | pressings (Discogs "release") | id, discogs\_release\_id, album\_id, label, catalog\_no, barcode, barcode\_digits, format, variant\_note, exclusive\_to | albums, stock\_listings |
@@ -360,6 +375,8 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | GET | /barcode/{code} | Pressings with this barcode, with what you own and want of them |
 | GET | /me/wishlist/route?zip=&radius= | Crate-digging route: both routes, what's left out, or the nearest copy |
 | GET, POST, PATCH, DELETE | /me/wishlist | Read, add, change, remove wishlist items (GET /me/wishlist/albums: hearted album ids) |
+| GET | /drop-day, /drop-day/plan?zip=&radius=, /drop-day/route?zip=&radius= | Record Store Day: is one coming up; releases, shops taking part and your list; the route |
+| POST, DELETE | /me/drop-day/picks/{release_id} | Add to or remove from your Record Store Day list |
 | GET | /me/collection/{id}/value | Discogs' price suggestion for one of your copies; never saved |
 | GET, POST, PATCH, DELETE | /me/collection | Manage collection copies (POST answers 409 for an owned pressing unless `another_copy`; GET /me/collection/owned?album_id= for the album page) |
 | GET, POST | /me/import/discogs | Import status; start a Discogs import (run by the worker) |
@@ -413,6 +430,11 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-57 | Collection value | Given a copy with a media condition, when its owner opens it, then it shows Discogs' suggested price in US dollars for that pressing in that condition, credited and linked; it's never saved, never older than six hours, and anyone else gets 404 | API + Unit + E2E |
 | AC-58 | Collection value | Given no media condition, no suggestion, a slow or failing Discogs, an answer that isn't a price in US dollars, or no token, then no amount is shown, the page says why (or leaves the card out) and the rest of it works | API + Unit + E2E |
 | AC-59 | Collection value | Given copies with a price paid, then Collection shows their total and how many copies it covers, counting only your own, and shows nothing when none has a price | API + Unit + E2E |
+| AC-60 | Record Store Day | Given a loaded day, then the card and page show from six weeks before until the day is over across the US, count calendar days, and otherwise show nothing | API + Unit + E2E |
+| AC-61 | Record Store Day | Given releases and shops taking part, then releases can be found by artist or title, shops in range show closest first with only what they've told us, and a list that isn't out, no shop in range, an unknown ZIP or a failing server each say what to do next | API + Unit + E2E |
+| AC-62 | Record Store Day | Given a signed-in user, when they add or remove a release, then it's saved to their own private list, put back with a message if saving fails, included in their data download and deleted with the account; signed out, it asks them to sign in | API + Unit + E2E |
+| AC-63 | Record Store Day | Given shops taking part in range, then the route visits at most four: the ones expecting the most picks first, then the closest | API + Unit + E2E |
+| AC-64 | Record Store Day | Given the yearly files, when they're loaded again, then lists are kept, and a mistake or a release that's on someone's list changes nothing and says where | API |
 | AC-05 | Freshness | Given a listing last synced 8 days ago and never verified, when shown, then it carries the "May be out of date" warning | Unit |
 | AC-06 | Freshness | Given 2 "missing" reports in 24 h, when the list loads, then that listing shows "Reported missing" and sorts last | Unit + API |
 | AC-07 | Stock reports | Given a user already reported a listing today, when they report again, then the API returns 429 and the UI says they already reported | API |

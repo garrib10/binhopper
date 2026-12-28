@@ -203,6 +203,7 @@ jobs:
           pip install -e ".[dev]"
           alembic upgrade head
           python -m scripts.seed_sample
+          python -m scripts.seed_drop_day
           python -m scripts.load_zip_codes tests/fixtures/gazetteer_zcta_sample.txt
       - run: npm ci
         working-directory: frontend

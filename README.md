@@ -114,6 +114,7 @@ export DATABASE_URL=mysql+pymysql://binhopper:binhopper@127.0.0.1:3306/binhopper
 cd backend
 alembic upgrade head
 python -m scripts.seed_sample
+python -m scripts.seed_drop_day
 python -m scripts.load_zip_codes tests/fixtures/gazetteer_zcta_sample.txt
 cd ../frontend
 PYTHON=../backend/.venv/bin/python npm run e2e:system   # starts the API on :8010 and preview on :4173

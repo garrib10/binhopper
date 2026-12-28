@@ -59,7 +59,27 @@ export const route = { zip: '10011', radius_mi: 25, start_lat: 40.7418, start_ln
   fewest: { total_mi: 8.7, stops: stops.slice(0, 2), left_out: [{ item_id: 4, title: 'Blonde', reason: 'elsewhere', store_name: 'Groove Merchant', distance_mi: 14.2 }, ...outOfStock] },
   most: { total_mi: 21.7, stops, left_out: outOfStock } };
 
+// Record Store Day (#57): 12 days away, made-up releases and shops.
+const localDay = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const dropDay = (days = 12, releases = 6) => ({ name: 'Record Store Day', day: localDay(days), releases });
+const release = (id: number, artist_: string, title: string, format: string | null, details: string | null) => ({ id, artist: artist_, title, format, details });
+const dropShop = (id: number, name: string, distance_mi: number, doors: string | null, expects: number[] | null, phone: string | null = `+1 212 555 010${id}`) =>
+  ({ store_id: id, name, phone, lat: 40.74 + id / 100, lng: -74, distance_mi, doors, expects });
+export const dropPlan = { drop_day: dropDay(), zip: '10011', radius_mi: 25, nearest: null, picks: [1, 3],
+  releases: [release(5, 'Ada Brennan', 'Hollow Pines', 'LP', 'Numbered'), release(4, 'Copper Static', 'Tidal (Remixes)', '12″', 'Clear vinyl'),
+    release(1, 'Lowlight Choir', 'Night Garden', '2×LP', 'Smoke vinyl · 3,000 copies'), release(3, 'Marisol Kane', 'Demos & Detours', '10″', 'Picture disc'),
+    release(6, 'The Late Trains', 'Porch Songs', null, null), release(2, 'The Velvet Hours', 'Live at the Paradise', 'LP', 'First vinyl release')],
+  shops: [dropShop(1, 'Spin Cycle Records', 3.2, 'Doors 7 am · Line wristbands at 6', [1, 3, 4]), dropShop(2, 'Second Pressing', 8.7, 'Doors 8 am · Limit 1 per title', [1]),
+    dropShop(3, 'Groove Merchant', 21.4, null, null, null)] };
+export const dropRoute = { drop_day: dropDay(), zip: '10011', radius_mi: 25, start_lat: 40.7418, start_lng: -74.004, total_mi: 21.7, nearest: null, unplaced: [], stops: [
+  { store_id: 1, name: 'Spin Cycle Records', phone: '+1 212 555 0101', lat: 40.76, lng: -74.0, leg_mi: 3.2, doors: 'Doors 7 am · Line wristbands at 6', stock_shared: true, picks: ['Night Garden', 'Demos & Detours'] },
+  { store_id: 2, name: 'Second Pressing', phone: null, lat: 40.72, lng: -73.95, leg_mi: 5.5, doors: 'Doors 8 am · Limit 1 per title', stock_shared: true, picks: ['Night Garden'] },
+  { store_id: 3, name: 'Groove Merchant', phone: '+1 973 555 0103', lat: 40.82, lng: -74.2, leg_mi: 13, doors: null, stock_shared: false, picks: [] }] };
+
 const ROUTES: [RegExp, unknown][] = [
+  [/\/api\/drop-day$/, { drop_day: null }],  // most of the year; a test that wants the card routes it itself
+  [/\/api\/drop-day\/plan\?/, dropPlan],
+  [/\/api\/drop-day\/route\?/, dropRoute],
   [/\/api\/stores\?/, { zip: '10011', radius_mi: 25, total: 2, shops: [
     { store_id: 1, name: 'Spin Cycle Records', area: 'Chelsea', distance_mi: 0.4 }, { store_id: 9, name: 'Side B Listening Room', area: 'Hoboken, NJ', distance_mi: 1.5 }] }],
   [/\/api\/stores\/\d+(\?|$)/, storeProfile],

@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import type { NearbyStockResponse } from '../api';
 
 /** Attribution accepts text and HTTPS links; discard all other markup/attributes. */
-function safeAttribution(value: string) {
+export function safeAttribution(value: string) {
   const template = document.createElement('template');
   template.innerHTML = value;
   const output = document.createElement('span');
@@ -17,11 +17,16 @@ function safeAttribution(value: string) {
   return output.innerHTML;
 }
 
+/** Where map tiles come from. Production shows no map until a provider is set up (#259). */
+export function mapTiles() {
+  const tileUrl: string = import.meta.env.VITE_MAP_TILE_URL || (import.meta.env.DEV ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' : '');
+  const attribution: string = import.meta.env.VITE_MAP_ATTRIBUTION || (import.meta.env.DEV ? '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' : '');
+  return { tileUrl, attribution, configured: Boolean(tileUrl && attribution) };
+}
+
 export function StockMap({ data }: { data: NearbyStockResponse }) {
   const container = useRef<HTMLDivElement>(null);
-  const tileUrl = import.meta.env.VITE_MAP_TILE_URL || (import.meta.env.DEV ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' : '');
-  const attribution = import.meta.env.VITE_MAP_ATTRIBUTION || (import.meta.env.DEV ? '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' : '');
-  const configured = Boolean(tileUrl && attribution);
+  const { tileUrl, attribution, configured } = mapTiles();
   const coordinates = Number.isFinite(data.center_lat) && Number.isFinite(data.center_lng);
   useEffect(() => {
     if (!container.current || !configured || !coordinates) return;

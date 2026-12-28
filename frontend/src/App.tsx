@@ -22,6 +22,7 @@ import { OnboardingPage } from './pages/OnboardingPage';
 import { RecordPage } from './pages/RecordPage';
 import { ImportPage } from './pages/ImportPage';
 import { ThemeContext } from './ThemeContext';
+import { RoutePage } from './pages/RoutePage';
 import { WishlistPage } from './pages/WishlistPage';
 import { CollectionPage } from './pages/CollectionPage';
 import { OwnedPage } from './pages/OwnedPage';
@@ -141,6 +142,7 @@ export function AppShell() {
       <Route path="/nearby" element={<NearbyEntry />} />
       <Route path="/records/:id" element={<RecordPage />} />
       <Route path="/wishlist" element={signedIn(<WishlistPage />)} />
+      <Route path="/wishlist/route" element={signedIn(<RoutePage />)} />
       <Route path="/wishlist/:itemId/alert" element={signedIn(<AlertPage />)} />
       <Route path="/inbox" element={signedIn(<InboxPage />)} />
       <Route path="/scan" element={<ScanPage />} />

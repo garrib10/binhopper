@@ -53,7 +53,8 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | Holds.dc.html | Holds & orders | Holds (#52; online orders not built) | v1.1 |
 | HoldExpired.dc.html | Error: hold expired | Holds rule 5 | v1.1 |
 | Store.dc.html | Store profile + new arrivals | Store profiles (#53) | v1.1 |
-| Route.dc.html | Crate-digging route | | v1.2 |
+| route/*.dc.html | **Crate-digging route**: desktop, phone and empty states (#56) | Crate-digging route | v1.2 |
+| Route.dc.html | Crate-digging route; replaced by route/ | Crate-digging route | v1.2 |
 | RSD.dc.html | Record Store Day | | v1.2 |
 | Sell.dc.html | Sell or trade | | Later |
 | Profile.dc.html | Shareable profile + gift list | | Later |

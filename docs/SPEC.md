@@ -140,6 +140,19 @@ One page: a search box, with filters you can show or hide (#256, #276; layouts i
 2. An item can target any pressing or a specific one, plus optional max price and minimum condition (Goldmine grades M, NM, VG+, VG, G+, G, P; a sealed "New" copy counts as M).
 3. In-stock items show the store count and the nearest store, plus the cheapest when it's a different shop, with a "Find it" button. Out-of-stock items show the nearest copy's distance. Only copies matching the item's pressing, price and condition count.
 
+### Crate-digging route (v1.2)
+
+Mockups: `design/mockups/route/` (#56). Signed in only.
+
+1. **Where it starts:** when at least one wishlist record is in stock in range, Wishlist shows "N records are in stock near you" with **Plan a route** (`/wishlist/route`). The route starts at the center of the ZIP and uses the same saved ZIP and radius as Nearby; both can be changed on the page.
+2. **What counts:** copies in stock now that fit the wish (Wishlist rules 2 and 3) at active shops in the radius. A copy reported missing twice in the last 24 hours doesn't count. A copy last updated over 7 days ago counts, but says "May be out of date" and its shop's call link says "Call to confirm". When a shop has several copies that fit, the route shows an up-to-date one before an old one, then the cheapest.
+3. **Two routes:** **Fewest stops** visits at most 2 shops, **Most wishlist finds** at most 4 (what a Google Maps link in a phone's browser can carry). Each picks the shops that together have the most wishlist records, then the fewest shops, then the fewest miles. When both visit the same shops, the choice isn't shown.
+4. **Order and miles:** stops are in the order with the fewest straight-line miles from the start; the page says the miles are straight lines. The total is the sum of the legs shown. It ends at the last shop.
+5. **Each stop** shows the shop, miles from the last stop, today's hours when known (closed shops are marked, not skipped), the records to pick up there with price and condition, and a call link when there's a phone number. A record two stops have is listed once, at the better copy. Discogs copies link their listing with "Data provided by Discogs."
+6. **Not on this route** says why each other wishlist record is left out: at another shop in range, reported missing today, or no copy that fits in range.
+7. **Start in Maps** opens Google Maps directions from where you are, through every stop in order.
+8. **Nothing to plan:** an empty wishlist offers Search. With nothing in range, the page names the nearest copy and offers the smallest radius that reaches it.
+
 ### Nearby stock
 
 1. Inputs: ZIP and radius (10 / 25 / 50 / 100 mi). Changing either refreshes the map and list.
@@ -341,6 +354,7 @@ The app only calls our API. The sync worker fills the database on a schedule and
 | GET | /me/holds/{id}, /me/holds/count | One hold; how many are waiting (Collection's link) |
 | POST | /me/holds/{id}/extend, /again, /cancel, /picked-up | Extend a day; hold an expired one again; cancel; picked up (adds the copy) |
 | GET | /barcode/{code} | Pressings with this barcode, with what you own and want of them |
+| GET | /me/wishlist/route?zip=&radius= | Crate-digging route: both routes, what's left out, or the nearest copy |
 | GET, POST, PATCH, DELETE | /me/wishlist | Read, add, change, remove wishlist items (GET /me/wishlist/albums: hearted album ids) |
 | GET, POST, PATCH, DELETE | /me/collection | Manage collection copies (POST answers 409 for an owned pressing unless `another_copy`; GET /me/collection/owned?album_id= for the album page) |
 | GET, POST | /me/import/discogs | Import status; start a Discogs import (run by the worker) |
@@ -386,6 +400,11 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-49 | Search | Given filters are on, when they're hidden, then they still apply, are counted on the button, and each can be taken off alone; when "Clear all (n)" is pressed, every filter goes, genres and years too, and the words stay; years never go past the current one | Unit + E2E |
 | AC-50 | Search | Given words that match artists, then they show above the albums; given nothing found, then the page offers one next step | Unit + E2E |
 | AC-51 | Search | Given an old Genre, Year, results or Artists link, when it's opened, then the Search page opens with the same picks and Back works | Unit + E2E |
+| AC-52 | Crate-digging route | Given wishlist records in stock nearby, when a route is planned, then Fewest stops visits at most 2 shops and Most wishlist finds at most 4, each with the most records those limits allow, then the fewest shops and miles; the choice is hidden when both are the same | API + Unit + E2E |
+| AC-53 | Crate-digging route | Given a route, then its stops are in the order with the fewest miles, the legs add up to the total, each stop lists its records with price and condition, records left out say why, and Start in Maps carries every stop in order | API + Unit + E2E |
+| AC-54 | Crate-digging route | Given copies that are sold, expired, reported missing today, at a closed-down shop, or don't fit the wish's pressing, price or condition, then none is on the route; old stock is marked | API |
+| AC-55 | Crate-digging route | Given an empty wishlist, or nothing in range, then the page says so and offers Search, or the smallest radius that reaches the nearest copy | API + Unit + E2E |
+| AC-56 | Crate-digging route | Given the server fails, the ZIP is unknown, answers arrive late or out of order, or you're signed out, then the page says what to do next and never shows a route for a different ZIP, radius or wishlist | Unit + E2E |
 | AC-05 | Freshness | Given a listing last synced 8 days ago and never verified, when shown, then it carries the "May be out of date" warning | Unit |
 | AC-06 | Freshness | Given 2 "missing" reports in 24 h, when the list loads, then that listing shows "Reported missing" and sorts last | Unit + API |
 | AC-07 | Stock reports | Given a user already reported a listing today, when they report again, then the API returns 429 and the UI says they already reported | API |

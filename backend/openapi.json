@@ -202,6 +202,80 @@
         "title": "CopyChange",
         "type": "object"
       },
+      "CrateRoute": {
+        "properties": {
+          "fewest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutePlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "most": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutePlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nearest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteNearest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "radius_mi": {
+            "title": "Radius Mi",
+            "type": "integer"
+          },
+          "start_lat": {
+            "title": "Start Lat",
+            "type": "number"
+          },
+          "start_lng": {
+            "title": "Start Lng",
+            "type": "number"
+          },
+          "wishlist_count": {
+            "title": "Wishlist Count",
+            "type": "integer"
+          },
+          "zip": {
+            "title": "Zip",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zip",
+          "radius_mi",
+          "start_lat",
+          "start_lng",
+          "wishlist_count",
+          "fewest",
+          "most",
+          "missing",
+          "nearest"
+        ],
+        "title": "CrateRoute",
+        "type": "object"
+      },
       "Credentials": {
         "properties": {
           "email": {
@@ -1204,6 +1278,255 @@
           "password"
         ],
         "title": "ResetBody",
+        "type": "object"
+      },
+      "RouteFind": {
+        "properties": {
+          "album_id": {
+            "title": "Album Id",
+            "type": "integer"
+          },
+          "artist": {
+            "title": "Artist",
+            "type": "string"
+          },
+          "condition": {
+            "title": "Condition",
+            "type": "string"
+          },
+          "discogs_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discogs Url"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "listing_id": {
+            "title": "Listing Id",
+            "type": "integer"
+          },
+          "out_of_date": {
+            "title": "Out Of Date",
+            "type": "boolean"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "album_id",
+          "title",
+          "artist",
+          "listing_id",
+          "price",
+          "condition",
+          "out_of_date",
+          "discogs_url"
+        ],
+        "title": "RouteFind",
+        "type": "object"
+      },
+      "RouteLeftOut": {
+        "properties": {
+          "distance_mi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Mi"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "elsewhere",
+              "missing",
+              "out_of_stock"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "store_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Name"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "title",
+          "reason"
+        ],
+        "title": "RouteLeftOut",
+        "type": "object"
+      },
+      "RouteNearest": {
+        "description": "The closest wishlist copy outside the radius, when there's nothing inside it.",
+        "properties": {
+          "distance_mi": {
+            "title": "Distance Mi",
+            "type": "number"
+          },
+          "radius_mi": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius Mi"
+          },
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "store_name",
+          "distance_mi",
+          "radius_mi"
+        ],
+        "title": "RouteNearest",
+        "type": "object"
+      },
+      "RoutePlan": {
+        "properties": {
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/RouteLeftOut"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/RouteStop"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "total_mi": {
+            "title": "Total Mi",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_mi",
+          "stops",
+          "left_out"
+        ],
+        "title": "RoutePlan",
+        "type": "object"
+      },
+      "RouteStop": {
+        "properties": {
+          "finds": {
+            "items": {
+              "$ref": "#/components/schemas/RouteFind"
+            },
+            "title": "Finds",
+            "type": "array"
+          },
+          "hours_week": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Week"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "leg_mi": {
+            "title": "Leg Mi",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "store_id": {
+            "title": "Store Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "phone",
+          "lat",
+          "lng",
+          "leg_mi",
+          "hours_week",
+          "finds"
+        ],
+        "title": "RouteStop",
         "type": "object"
       },
       "ScanAlbum": {
@@ -4322,6 +4645,63 @@
           }
         },
         "summary": "Wishlisted Albums",
+        "tags": [
+          "wishlist"
+        ]
+      }
+    },
+    "/api/me/wishlist/route": {
+      "get": {
+        "operationId": "crate_route_api_me_wishlist_route_get",
+        "parameters": [
+          {
+            "description": "5-digit US ZIP code",
+            "in": "query",
+            "name": "zip",
+            "required": true,
+            "schema": {
+              "description": "5-digit US ZIP code",
+              "pattern": "^\\d{5}$",
+              "title": "Zip",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Search radius in miles: 10, 25, 50 or 100",
+            "in": "query",
+            "name": "radius",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Search radius in miles: 10, 25, 50 or 100",
+              "title": "Radius",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrateRoute"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crate Route",
         "tags": [
           "wishlist"
         ]

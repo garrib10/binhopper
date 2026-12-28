@@ -11,6 +11,7 @@ import { useWishlist } from '../WishlistContext';
 import { GotItPrompt } from '../components/GotItPrompt';
 import { pendingHandoffs } from '../handoff';
 import '../styles/handoff.css';
+import '../styles/route.css';
 import {
   fetchWishlist, GRADES, removeWishlistItem, updateWishlistItem, wantText,
   type Grade, type WishlistItem, type WishlistTarget,
@@ -28,6 +29,7 @@ export function WishlistPage() {
   // Hand-offs still waiting for "Got it?" (up to 7 days; SPEC › Locate, hold, buy rule 3).
   const [handoffs, setHandoffs] = useState(pendingHandoffs);
   const count = state.kind === 'loaded' ? state.data.length : null;
+  const inStock = state.kind === 'loaded' ? state.data.filter((item) => item.store_count > 0).length : 0;
   const saved = useFlashState((state) => state.alert as string | undefined);  // back from Alert me
   return <main id="content" className="page wishlist-page">
     <header className="wishlist-header">
@@ -38,6 +40,11 @@ export function WishlistPage() {
     {saved && <FlashNotice key={saved} tone="ok">{saved}.</FlashNotice>}
     {handoffs.length > 0 && <div className="wishlist-got-it">{handoffs.map((h) =>
       <GotItPrompt key={h.listingId} handoff={h} onAdded={reload} onDone={() => setHandoffs(pendingHandoffs())} />)}</div>}
+    {inStock > 0 && <section className="route-card" aria-labelledby="route-card-heading">
+      <div><h2 id="route-card-heading">{inStock === 1 ? '1 record is' : `${inStock} records are`} in stock near you</h2>
+        <p className="muted">{inStock === 1 ? 'Plan a trip to pick it up.' : 'Pick them up in one trip.'}</p></div>
+      <Link className="button button--primary" to="/wishlist/route">Plan a route</Link>
+    </section>}
     {state.kind === 'loading' && <ListPlaceholder label="Loading your wishlist…" layout="cards" />}
     {state.kind === 'error' && <div className="error-state">
       <p role="alert" className="notice notice--danger">Can't reach Binhopper right now.</p>

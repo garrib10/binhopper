@@ -1,0 +1,37 @@
+/* Crate-digging route (#56; design/mockups/route/). */
+.page.route-page { max-width: 1240px; gap: var(--space-4); overflow-wrap: anywhere; }
+.route-page header { display: flex; flex-direction: column; gap: var(--space-1); }
+.route-back { align-self: flex-start; gap: var(--space-1); color: var(--color-text); }
+.route-summary { margin: 0; min-height: 1.5em; color: var(--color-text-subtle); }
+.route-layout { display: grid; gap: var(--space-4); min-width: 0; }
+.route-choice .segmented__option { min-width: 0; }
+.route-choice--placeholder { height: 52px; border-radius: var(--radius-lg); background: var(--color-surface-sunken); }
+.stock-map .route-line { stroke: var(--color-accent); stroke-width: 4; stroke-dasharray: 2 10; stroke-linecap: round; fill: none; }
+.route-stops-panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.route-stops, .route-finds, .route-left-out ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.route-stops { gap: 10px; }
+.route-stop { display: flex; gap: var(--space-3); padding: 14px var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.route-stop__info { flex: 1; min-width: 0; }
+.route-stop p { margin: 0; }
+.route-stop__closed { color: var(--color-danger); font-weight: 600; }
+.route-finds { margin-top: var(--space-2); padding-top: var(--space-1); border-top: 1px solid var(--color-border); }
+.route-finds li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: center; }
+.route-finds a { display: inline-flex; align-items: center; min-height: var(--touch-target); overflow-wrap: anywhere; color: var(--color-text); font-weight: 600; }
+.route-finds .route-finds__source { grid-column: 1 / -1; color: var(--color-link); font-size: var(--text-sm); font-weight: 400; }
+.route-finds__old { grid-column: 1 / -1; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--color-warn-bg); color: var(--color-warn-text); font-size: var(--text-sm); }
+.route-left-out { padding: 14px var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface-sunken); color: var(--color-text-subtle); }
+.route-left-out h2, .route-card h2 { margin: 0; font: 700 var(--text-md) var(--font-body); color: var(--color-text); }
+.route-left-out ul { gap: var(--space-1); margin-top: var(--space-1); overflow-wrap: anywhere; }
+.route-page .button { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+.route-page .empty { max-width: 560px; }
+.route-go { min-height: 50px; }
+.route-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.route-card p { margin: 0; }
+.route-card .button { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+@media (max-width: 599px) { .route-card .button { flex: 1 1 100%; } }
+@media (min-width: 960px) {
+  .route-layout { grid-template: 'map choice' auto 'map stops' 1fr / minmax(0, 1.4fr) minmax(0, 1fr); column-gap: var(--space-6); align-items: start; }
+  .route-map { grid-area: map; }
+  .route-choice { grid-area: choice; }
+  .route-stops-panel { grid-area: stops; }
+}

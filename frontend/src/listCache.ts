@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { forgetPageData } from './pageData';
 
 /** The last copy of each list this tab loaded, per account, in memory only (never in browser
  *  storage). Coming back to Wishlist or Collection shows it at once while a fresh copy loads. */
@@ -11,6 +12,7 @@ export function forgetLists() { lists.clear(); }
  *  so the next visit loads them fresh instead of flashing what was there before. */
 export function dropLists(kind: 'wishlist' | 'collection') {
   for (const key of [...lists.keys()]) if (key.split(':')[1] === kind) lists.delete(key);
+  if (kind === 'wishlist') forgetPageData('route:');  // planned from the wishlist (#56)
 }
 
 /** An album left the wishlist: take it out of every remembered wishlist now, keeping it instant. */
@@ -20,6 +22,7 @@ export function dropFromWishlists(albumId: number) {
       lists.set(key, items.filter((item: { album?: { id?: number } }) => item.album?.id !== albumId));
     }
   }
+  forgetPageData('route:');
   dropLists('collection');  // its stats count the wishlist
 }
 

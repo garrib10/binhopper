@@ -10,6 +10,7 @@ const SCREENS: { name: string; path: string; signedIn?: boolean }[] = [
   { name: 'album', path: '/albums/1' },
   { name: 'nearby-stock', path: '/albums/1/stores' },
   { name: 'wishlist', path: '/wishlist' },
+  { name: 'route', path: '/wishlist/route?stops=most' },
   { name: 'collection', path: '/collection' },
   { name: 'you-settings', path: '/you/settings' },
   { name: 'onboarding', path: '/onboarding' },

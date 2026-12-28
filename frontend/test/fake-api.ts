@@ -44,6 +44,21 @@ const storeProfile = { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', addre
   top_genres: ['Rock', 'Jazz', 'Soul'], new_arrivals: [arrival(1, 'Rumours', 1, true), arrival(2, 'Tusk', 3), arrival(3, 'Mirage', 9)],
   wishlist_matches: [arrival(1, 'Rumours', 1, true)], following: false };
 
+// Crate-digging route (#56): two shops for Fewest stops, a third for Most wishlist finds.
+const find = (item: number, title: string, price: number, condition: string, extra = {}) => ({ item_id: item, album_id: item, title, artist: `${title} artist`,
+  listing_id: item, price, condition, out_of_date: false, discogs_url: null, ...extra });
+const week = (from: string, to: string) => Array.from({ length: 7 }, () => [[from, to]]);
+const stops = [
+  { store_id: 1, name: 'Spin Cycle Records', phone: '+1 212 555 0101', lat: 40.76, lng: -74.0, leg_mi: 3.2, hours_week: week('00:00', '24:00'),
+    finds: [find(1, 'Rumours', 26, 'New', { discogs_url: 'https://www.discogs.com/sell/item/1' }), find(2, 'Purple Rain', 24, 'VG+')] },
+  { store_id: 2, name: 'Second Pressing', phone: null, lat: 40.72, lng: -73.95, leg_mi: 5.5, hours_week: null, finds: [find(3, 'Blue', 18.5, 'VG+')] },
+  { store_id: 3, name: 'Groove Merchant', phone: '+1 973 555 0103', lat: 40.82, lng: -74.2, leg_mi: 13, hours_week: Array.from({ length: 7 }, () => []),
+    finds: [find(4, 'Blonde', 28, 'New', { out_of_date: true })] }];
+const outOfStock = [{ item_id: 5, title: 'Aja', reason: 'out_of_stock', store_name: null, distance_mi: null }, { item_id: 6, title: 'Low', reason: 'out_of_stock', store_name: null, distance_mi: null }];
+export const route = { zip: '10011', radius_mi: 25, start_lat: 40.7418, start_lng: -74.004, wishlist_count: 6, missing: [], nearest: null,
+  fewest: { total_mi: 8.7, stops: stops.slice(0, 2), left_out: [{ item_id: 4, title: 'Blonde', reason: 'elsewhere', store_name: 'Groove Merchant', distance_mi: 14.2 }, ...outOfStock] },
+  most: { total_mi: 21.7, stops, left_out: outOfStock } };
+
 const ROUTES: [RegExp, unknown][] = [
   [/\/api\/stores\?/, { zip: '10011', radius_mi: 25, total: 2, shops: [
     { store_id: 1, name: 'Spin Cycle Records', area: 'Chelsea', distance_mi: 0.4 }, { store_id: 9, name: 'Side B Listening Room', area: 'Hoboken, NJ', distance_mi: 1.5 }] }],
@@ -60,6 +75,7 @@ const ROUTES: [RegExp, unknown][] = [
   [/\/api\/me\/notifications$/, inbox],
   [/\/api\/auth\/me$/, { id: 1, username: 'crate_digger', email: 'collector@example.com', email_verified: true, sign_in_methods: ['password'], photo: null }],
   [/\/api\/auth\/providers$/, { google: true }],
+  [/\/api\/me\/wishlist\/route\?/, route],
   [/\/api\/me\/wishlist\/albums$/, { album_ids: [1] }],
   [/\/api\/me\/wishlist\?/, { items: [{ id: 7, album: copy.album, pressing_id: null, pressing_note: null, max_price: 35, min_condition: null,
     pressings: [{ id: 11, note: 'Original press' }], store_count: 2, nearest: { store_name: 'Spin Cycle Records', distance_mi: 0.4, price: 26 },

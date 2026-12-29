@@ -1,0 +1,36 @@
+/* Maps with numbered shops (#291; design/mockups/map/). Tiles are light in both themes, so what's
+   drawn on them uses the --color-map-* tokens, which don't change with the theme. */
+.stock-map .shop-marker { display: grid; place-items: center; }
+.shop-marker > span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); font: 700 var(--text-sm) var(--font-body); }
+.shop-marker--chosen > span { box-shadow: 0 0 0 2.5px var(--color-map-halo); }  /* only the chosen one has an outline */
+.shop-marker:focus-visible { outline: none; }
+.shop-marker:focus-visible > span { outline: 3px solid var(--color-map-ink); outline-offset: 3px; }
+.stock-map .zip-center { border: 3px solid var(--color-map-halo); border-radius: 50%; background: var(--color-map-ink); }
+.stock-map .pin-spot { border-radius: 50%; background: var(--color-map-ink); }
+.stock-map .pin-line { stroke: var(--color-map-ink); stroke-width: 2; }
+.stock-map--zooming :is(.pin-line, .pin-spot) { visibility: hidden; }  /* redrawn when the zoom ends */
+
+/* The chosen shop's card: above its pin on computers, joined to the bottom of the map on phones. */
+.stock-map .leaflet-popup-content-wrapper { padding: 0; border: 1px solid var(--color-border-strong); border-radius: 14px; }
+.stock-map .leaflet-popup-content { width: auto; margin: 0; font: inherit; }
+.stock-map[data-card='below'] { border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.shop-popup--below { border: 1px solid var(--color-border-strong); border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: var(--color-surface); }
+.shop-popup__card { display: flex; flex-direction: column; gap: var(--space-2); padding: 14px; color: var(--color-text); font-family: var(--font-body); font-size: var(--text-sm); line-height: 1.4;
+  overflow-wrap: anywhere; scroll-margin-bottom: 96px; }  /* clear of the phone's bottom bar */
+.shop-popup__card:focus { outline: none; }
+.stock-map .shop-popup__card p, .shop-popup__card p { margin: 0; }
+.shop-popup__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.shop-popup__head h2 { min-width: 0; margin: 0; font-size: var(--text-md); }
+.shop-popup__close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -11px -11px -11px 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.shop-popup__meta { color: var(--color-text-muted); }
+.shop-popup__stock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.shop-popup__price { margin-left: auto; font-size: 18px; }
+.shop-popup__warn { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--color-warn-bg); color: var(--color-warn-text); }
+.shop-popup__card a.shop-popup__source { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--color-link); }
+.shop-popup__actions { display: flex; gap: var(--space-2); }
+.shop-popup__actions .button { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: var(--touch-target); padding: 0 var(--space-2); text-align: center; text-decoration: none; font-size: var(--text-sm); }
+.shop-popup__card a.button--primary { color: var(--color-on-accent); }
+.shop-popup__card a.button--secondary { color: var(--color-text); }
+
+/* The same shop in the list. An outline takes no room, so nothing moves when it shows. */
+:is(.store-card, .route-stop)[aria-current] { outline: 3px solid var(--color-accent); outline-offset: -1px; }

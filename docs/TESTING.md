@@ -104,6 +104,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 
 | Rule | Tests |
 | --- | --- |
+| Nearby stock rule 11 (#291): the chosen shop's card, outlines, keyboard, pins apart at every zoom, tiles while dragging; long names stay inside the card from 320 to 1920 px | `spreadPins.test.ts`, `StockMap.test.tsx`, `e2e/map-popup.spec.ts`, `e2e/nearby-stock.spec.ts` |
 | Collection rule 1 (#187): Add a record searches, then fills in the form; the pencil changes the record | `CollectionPage.test.tsx`, `e2e/collection.spec.ts`, `e2e-system/collection.spec.ts` |
 | Collection rule 1, after adding (#180 B2): back to the album or to Collection with "Just added", and a link to the copy | `CollectionPage.test.tsx`, `e2e/collection.spec.ts` (B2), `e2e/lists.spec.ts`, `e2e-system/collection.spec.ts` |
 | UI audit picks (#180): Collection "+" and Import banner on phones (Q10), grades in one row (Q11), narrow headings (Q12, Q13), preview-address banner (B1) | `CollectionPage.test.tsx`, `AddressBanner.test.tsx`, `test_hosting.py`, `e2e/collection.spec.ts` (UI audit picks), `e2e/states.spec.ts` (Q13) |

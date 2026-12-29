@@ -175,8 +175,15 @@ after they have run once (see [BRANCHING.md › One-time GitHub settings](BRANCH
 
 ## Performance baseline
 
-k6 load tests for nearby stock and search (`perf/`, #71), run on demand with Actions ›
-Performance baseline. 10 virtual users for a minute each, against MySQL with the sample seed.
+k6 load tests for nearby stock and search (`perf/`, #71). They run on every pull request into
+`staging` and `main` (#310), so a slowdown shows before it reaches people, and by hand with
+Actions › Performance baseline. They don't run on pull requests into `develop`: about four minutes
+each for little gain. 10 virtual users for a minute each, against MySQL with the sample seed. Any
+answer other than 200 is printed in the log.
+
+It isn't a required check yet: a red run doesn't block merging, but look at it before you do.
+Making it required is the owner's choice, once it has run on a few promotions.
+
 Baseline recorded 2026-10-29 on a local Mac (API with 2 workers, MySQL 8.4 in Docker):
 
 | Endpoint | Median | p95 | Threshold (fails the run) |
@@ -188,6 +195,15 @@ Baseline recorded 2026-10-29 on a local Mac (API with 2 workers, MySQL 8.4 in Do
 Zero errors across 2,621 requests. Thresholds sit about 4–5× above the baseline to absorb
 slower CI runners; if a change legitimately needs more, record the new numbers here and raise
 the threshold in the same PR.
+
+**On GitHub's machines** (six runs in a row on 2026-12-29, no failed requests, #310), p95 was 10–15 ms for stock and 16–104 ms for search and
+browse, so the limits don't fail a good pull request on a slow machine. With half a second added to
+every answer on purpose, p95 was about 515 ms and the run failed.
+
+**Page load speed: not tested, on purpose (2026-12-29, #310).** Timing a real page on GitHub's
+shared machines swings too much to trust, and it wouldn't include Vercel's network. The main script
+is 183 KB compressed, and the barcode reader loads only on Scan. Look at it again if the app starts
+to feel slow, or if that script grows past about 250 KB.
 
 ### Search on a large catalog (#260)
 

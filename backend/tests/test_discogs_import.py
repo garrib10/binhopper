@@ -304,3 +304,59 @@ def test_a_wantlist_entry_for_a_pressing_already_owned_is_skipped(client, sign_i
     session.commit()
     job = run(session, FakeDiscogs(wants=[{"id": 104}]), user, collection=False)
     assert (job.wishlisted, job.skipped) == (0, 1)
+
+
+# --- When Discogs lets us down (#305) ------------------------------------------------------
+
+@pytest.mark.parametrize("path, answer", [
+    ("/oauth/request_token", httpx.Response(503)),
+    ("/oauth/request_token", httpx.Response(200, text="nothing=useful")),
+    ("/oauth/access_token", httpx.Response(401)),
+    ("/oauth/access_token", httpx.Response(200, text="nothing=useful")),
+    ("/oauth/identity", httpx.Response(200, json={"id": 1})),
+    ("/oauth/identity", httpx.Response(500)),
+])
+def test_a_failed_connection_goes_back_to_import_and_saves_nothing(client, sign_in, session, fake, path, answer):
+    sign_in()
+    usual = fake.handler
+    fake.handler = lambda request: answer if request.url.path == path else usual(request)
+    reply = client.get("/api/discogs/connect", follow_redirects=False)
+    if path != "/oauth/request_token":
+        reply = client.get("/api/discogs/callback", params={"oauth_token": "req-token", "oauth_verifier": "v"},
+                           follow_redirects=False)
+    assert reply.status_code == 302 and reply.headers["location"].startswith("/import?error")
+    assert session.scalar(select(DiscogsAccount)) is None
+
+
+def test_tokens_saved_with_another_key_ask_you_to_connect_again(client, sign_in, session, catalog, monkeypatch):
+    user = sign_in()
+    connect(client, session, user)
+    monkeypatch.setattr(settings, "token_encryption_key", Fernet.generate_key().decode())
+    fake = FakeDiscogs(collection=[collection_item(101)])
+    job = run(session, fake, user, wantlist=False)
+    assert job.status == "failed" and "Connect again" in job.error
+    assert fake.requests == []  # nothing is sent with a token we can't read
+
+
+@pytest.mark.parametrize("trouble", ["busy", "offline"])
+def test_an_outage_pauses_the_import_and_the_next_pass_finishes_it(client, sign_in, session, catalog, trouble):
+    user = sign_in()
+    connect(client, session, user)
+    fake = FakeDiscogs(collection=[collection_item(101), collection_item(102)], per_page=1)
+    usual, down = fake.handler, [True]
+
+    def second_page_fails(request):
+        if down[0] and request.url.params.get("page") == "2":
+            if trouble == "offline":
+                raise httpx.ConnectError("no network")
+            return httpx.Response(503)
+        return usual(request)
+    fake.handler = second_page_fails
+    job = run(session, fake, user, wantlist=False)
+    assert job.error is None and job.status != "failed"
+    assert session.scalar(select(func.count()).select_from(CollectionItem)) == 1  # the first page is kept
+    down[0] = False
+    drain_imports(queue_for(session, fake), now=lambda: NOW)
+    session.refresh(job)
+    assert job.status == "done"
+    assert session.scalar(select(func.count()).select_from(CollectionItem)) == 2  # and not doubled

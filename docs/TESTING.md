@@ -173,6 +173,38 @@ and Labeler. Required before merging:
 `integration` (#94) and `system` (#95) run on every PR once merged. Add them to the rulesets
 after they have run once (see [BRANCHING.md › One-time GitHub settings](BRANCHING.md#one-time-github-settings)).
 
+## Test coverage
+
+Coverage shows which lines the tests run, so gaps are easy to spot. Every PR's CI run lists it on
+the run's **Summary** page, lowest first. It never fails a PR: a number is a poor reason to
+merge or not (#305).
+
+Run it yourself: `pytest --cov` in `backend/`, `npm run coverage` in `frontend/`.
+
+| | Before #305 | After |
+| --- | ---: | ---: |
+| Backend, lines and branches | 95% | 98% |
+| Frontend, lines | 93% | 95% |
+| Frontend, branches | 82% | 84% |
+
+The frontend numbers count unit tests only. Browser tests (`e2e/`) aren't counted, so a low
+number there can still be well tested.
+
+**Filled in #305,** the paths where a miss would hurt most:
+
+- Every `/api/me` route refuses signed-out visitors, and another person's things answer 404 and don't change (`test_private_routes.py`; new routes are picked up by themselves)
+- Google sign-in and email links that go wrong, account deletion, photos (`test_auth_google.py`, `test_auth_api.py`, `test_account_api.py`, `test_photo_api.py`, `AuthPages.test.tsx`)
+- The worker and monitoring (`test_worker.py`, `test_monitoring.py`)
+- Saving or removing a copy, holds and the Discogs import when the server refuses or is down (`CollectionPage.test.tsx`, `Holds.test.tsx`, `ImportPage.test.tsx`)
+
+**Known gaps, left on purpose:**
+
+| Where | Why |
+| --- | --- |
+| `StockMap.tsx`, `RouteMap.tsx`, `OnlineSellers.tsx` | They need a real browser: covered by `e2e/nearby-stock.spec.ts` and the route tests instead |
+| `rate_limit.py`, `db.py` | MySQL deadlock retries and clean-up that runs at random: hard to cause on demand |
+| `discogs.py` | Waiting and retrying against the real Discogs, which tests never call |
+
 ## Performance baseline
 
 k6 load tests for nearby stock and search (`perf/`, #71), run on demand with Actions ›

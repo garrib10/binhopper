@@ -166,6 +166,34 @@ describe('Your copy', () => {
   });
 });
 
+describe('Your copy, when saving or removing fails (#305)', () => {
+  const open = async (method: string, reply: { status: number; body?: unknown }) => {
+    api({ 'GET /api/me/collection/5': () => ({ body: { ...copy, pressings: [{ id: 11, note: '180g reissue', detail: 'LP' }] } }), [`${method} /api/me/collection/5`]: () => reply });
+    renderAt('/collection/5');
+    await screen.findByRole('button', { name: 'Save my copy' });
+  };
+  it.each([[422, 'Price is too high', 'Price is too high'], [500, 'stack trace', "Couldn't save. Try again."]])('saving, server answers %i: says why and stays', async (status, detail, shown) => {
+    await open('PATCH', { status, body: { detail } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save my copy' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(shown);
+    expect(screen.getByRole('button', { name: 'Save my copy' })).toBeEnabled();
+  });
+  it('removing fails: the copy stays, and it says so', async () => {
+    await open('DELETE', { status: 500 });
+    await userEvent.click(screen.getByRole('button', { name: 'Remove from collection' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove copy' }));
+    expect(await screen.findByText("Couldn't remove it. Try again.")).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Rumours' })).toBeVisible();
+  });
+  it('"Keep it" backs out without removing anything', async () => {
+    await open('DELETE', { status: 204 });
+    await userEvent.click(screen.getByRole('button', { name: 'Remove from collection' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(screen.getByRole('button', { name: 'Remove from collection' })).toBeVisible();
+    expect(vi.mocked(globalThis.fetch).mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+  });
+});
+
 it('names copies 2nd, 3rd, 4th, 11th, 21st', () => {
   expect([2, 3, 4, 11, 21].map(ordinal)).toEqual(['2nd', '3rd', '4th', '11th', '21st']);
 });

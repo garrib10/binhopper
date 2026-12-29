@@ -238,3 +238,17 @@ def test_AC_63_choosing_stops():
     assert ids(shop(1, 1), shop(2, 5, 1), shop(3, 6, 2), shop(4, 7, 3), shop(5, 20, 1)) == [2, 3, 4, 5]
     # Never more than four, and the ones covering the most picks win.
     assert ids(shop(1, 1, 1), shop(2, 2, 2), shop(3, 3, 3), shop(4, 4, 4), shop(5, 9, 4, 5)) == [1, 2, 3, 5]
+
+
+def test_AC_62_two_quick_taps_save_one_pick(client, sign_in, add, session, monkeypatch):  # #305
+    sign_in()
+    release = add.release(add.day(), "Live at Home")
+    pick(client, release)
+    real = session.scalar
+
+    def not_saved_yet(statement, *args, **kwargs):  # what the second tap sees: nothing saved yet
+        return None if "drop_picks" in str(statement) else real(statement, *args, **kwargs)
+    monkeypatch.setattr(session, "scalar", not_saved_yet)
+    pick(client, release)  # answers as usual, not with an error
+    monkeypatch.undo()
+    assert session.scalar(select(func.count()).select_from(DropPick)) == 1

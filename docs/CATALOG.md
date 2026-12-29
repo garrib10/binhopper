@@ -63,8 +63,9 @@ start command `python -m app.worker`, no pre-deploy command, no HTTP healthcheck
 source branches and Wait for CI as on the API. Deploy/migrate the API first before initially
 starting the worker; the worker configuration intentionally does not run a competing Alembic
 migration or expose a public domain. Keep staging and production databases separate. Do not start it inside
-uvicorn. The worker holds a MySQL advisory lock for its whole lifetime, so an overlapping
-worker exits instead of creating a second queue. Request reservations persist in MySQL,
+uvicorn. The worker holds a MySQL advisory lock and checks it before every pass, taking it again
+if MySQL closed the connection. An overlapping worker waits 30 seconds for the lock, then exits
+instead of creating a second queue (Railway's On Failure restart tries again). Request reservations persist in MySQL,
 so restarts do not reset the rolling quota. All worker API calls share this queue; do not
 create an independent API client for the future inventory job.
 

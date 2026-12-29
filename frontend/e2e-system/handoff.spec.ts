@@ -1,10 +1,13 @@
 import { expect, test } from '../test/fixtures';
+import { collectionRows } from '../test/collection-rows';
 import { signUp } from '../test/system-account';
 
 test('AC-10 a hand-off then "Got it?" moves the album from wishlist to collection', async ({ page }, testInfo) => {
   await signUp(page, `handoff-${testInfo.project.name}`);
   await page.goto('/albums/1');
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/me/wishlist') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Add to wishlist' }).click();
+  await saved;  // the heart changes at once; wait for the save before leaving the page
   await expect(page.getByRole('button', { name: 'On wishlist' })).toBeVisible();
 
   await page.goto('/albums/1/stores');
@@ -18,5 +21,5 @@ test('AC-10 a hand-off then "Got it?" moves the album from wishlist to collectio
   await expect(page.getByRole('heading', { name: 'Nothing on your wishlist yet' })).toBeVisible();
 
   await page.goto('/collection?view=list');
-  await expect(page.getByRole('row', { name: /Rumours Fleetwood Mac 180g reissue/ })).toBeVisible();
+  await expect(collectionRows(page, 'Rumours').filter({ hasText: 'Fleetwood Mac' }).filter({ hasText: '180g reissue' })).toBeVisible();
 });

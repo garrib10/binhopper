@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../AuthContext';
-import { SidebarAccount } from './Account';
+import { ProfileLink, SidebarAccount } from './Account';
 
 const account = { id: 1, username: 'crate_digger', email: 'a@example.com', email_verified: true, sign_in_methods: ['password'], photo: null as number | null };
 
@@ -87,6 +87,26 @@ describe('Account menu in the sidebar (#239)', () => {
     show({ me: null, path: '/albums/1' });
     expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in?return_to=%2Falbums%2F1');
     expect(screen.queryByRole('button', { name: /Account menu/ })).not.toBeInTheDocument();
+  });
+
+  it.each(['/sign-in?return_to=%2Fwishlist', '/create-account', '/check-email', '/verify', '/forgot-password', '/reset-password'])(
+    '#250 signed out, no Sign in button on %s; the sidebar keeps its space', async (path) => {
+      vi.stubGlobal('fetch', vi.fn(async () => Response.json({}, { status: 401 })));
+      const { container } = render(<MemoryRouter initialEntries={[path]}><AuthProvider><SidebarAccount /><ProfileLink /></AuthProvider></MemoryRouter>);
+      const nothing = () => {
+        expect(screen.queryByRole('link')).not.toBeInTheDocument();
+        expect(container.querySelector('.profile-link')).not.toBeInTheDocument();
+        expect(container.querySelector('.sidebar__account')).toBeInTheDocument();
+      };
+      nothing();  // while asking who is signed in, too: no flash
+      await waitFor(() => expect(fetch).toHaveBeenCalled());
+      await new Promise((r) => setTimeout(r));
+      nothing();
+    });
+
+  it('#250 signed in, the account still shows on those screens', async () => {
+    show({ path: '/verify' });
+    expect(await menuButton()).toBeInTheDocument();
   });
 
   it('shows the profile photo, and the initials if it will not load', async () => {

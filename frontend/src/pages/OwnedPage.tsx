@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api';
 import { fetchCopy, removeCopy, updateCopy, type CopyDetail } from '../collection';
 import { Cover } from '../components/AlbumTile';
+import { CopyValueCard } from '../components/CopyValueCard';
 import { CopyForm } from '../components/CopyForm';
+import { FlashNotice } from '../components/FlashNotice';
 import { describeLoadError, LoadError, type LoadProblem } from '../components/LoadError';
 import { usePageData } from '../pageData';
 import { useWishlist } from '../WishlistContext';
@@ -15,6 +17,7 @@ export function OwnedPage() {
   const navigate = useNavigate();
   const { forget } = useWishlist();
   const [error, setError] = useState<string | null>(null);
+  const [removeFailed, setRemoveFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // Fetched early from Collection , so it draws at once.
   const { data: copy, error: failed } = usePageData<CopyDetail>(`copy:${id}`, () => fetchCopy(Number(id)), attempt);
@@ -33,7 +36,8 @@ export function OwnedPage() {
         <p><Link to={`/albums/${copy.album.id}`}>{copy.album.artist.name}</Link></p>
         <p className="tag tag--ok">In your collection{copy.copy_number > 1 ? ` · copy ${copy.copy_number}` : ''}</p></div>
     </header>
-    <CopyForm pressings={copy.pressings} initialPressing={copy.pressing.id} initial={copy} submitLabel="Save my copy" busy={busy}
+    {copy.estimates && <CopyValueCard copy={copy} />}
+    <CopyForm pressings={copy.pressings} initialPressing={copy.pressing.id} initial={copy} submitLabel="Save my copy" busy={busy} onEdit={() => setError(null)}
       onSubmit={async (pressingId, details) => {
         setBusy(true); setError(null);
         try {
@@ -50,11 +54,13 @@ export function OwnedPage() {
       {confirming ? <><p>Remove this copy of {copy.album.title} from your collection?</p>
         <div className="copy-remove__buttons">
           <button type="button" className="button button--danger" onClick={async () => {
-            try { await removeCopy(copy.id); navigate('/collection'); } catch { setError("Couldn't remove it. Try again."); }
+            setRemoveFailed(false);
+            try { await removeCopy(copy.id); navigate('/collection'); } catch { setRemoveFailed(true); }
           }}>Remove copy</button>
           <button type="button" className="button button--secondary" onClick={() => setConfirming(false)}>Keep it</button>
         </div></>
         : <button type="button" className="text-button" onClick={() => setConfirming(true)}>Remove from collection</button>}
+      {removeFailed && <FlashNotice tone="error" onClose={() => setRemoveFailed(false)}>Couldn't remove it. Try again.</FlashNotice>}
     </section>
   </main>;
 }

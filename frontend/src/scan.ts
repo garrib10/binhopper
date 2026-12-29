@@ -69,3 +69,19 @@ export function grades(copy: ScanMatch['owned'][number]): string | null {
   const parts = [copy.media_grade && `${copy.media_grade} media`, copy.sleeve_grade && `${copy.sleeve_grade} sleeve`].filter(Boolean);
   return parts.length ? parts.join(', ') : null;
 }
+
+/** The back camera, sharp enough to read a barcode from where a phone can focus (6 to 8 inches).
+    Phones give 640 x 480 unless asked. "ideal": a camera that can't still works. */
+export const BACK_CAMERA: MediaStreamConstraints = {
+  video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } };
+
+/** Keep refocusing as the record moves, on phones that let a page ask (mostly Android). */
+export async function keepFocusing(media: MediaStream): Promise<void> {
+  try {
+    const [track] = media.getVideoTracks();
+    const can = track.getCapabilities() as { focusMode?: string[] };
+    if (can.focusMode?.includes('continuous')) {
+      await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] });
+    }
+  } catch { /* the phone focuses its own way */ }
+}

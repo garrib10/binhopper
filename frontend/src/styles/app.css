@@ -371,6 +371,9 @@ a {
   background: transparent; color: var(--color-text-subtle); cursor: pointer; }
 .sidebar__toggle .brand-mark { color: var(--color-accent); }
 .sidebar__account { position: relative; padding-top: 12px; border-top: 1px solid var(--color-border); }
+/* The sign-in screens: the space stays, without the button or its divider (#250). */
+.sidebar__account--empty { border-top-color: transparent; }
+.sidebar__account--empty::after { content: ''; display: block; height: 44px; }
 .sidebar__item { width: 100%; padding: 4px 8px; color: var(--color-text); text-align: left; }
 .sidebar__item .sidebar__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar__chevron { flex: none; color: var(--color-text-muted); }
@@ -381,7 +384,7 @@ a {
 .avatar.avatar--small { width: 36px; height: 36px; font-size: 13px; }
 .account-menu { position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 7; width: 208px; padding: 6px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg);
   background: var(--color-surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--color-vinyl) 25%, transparent); }
-.account-menu__error { margin: 0 0 6px; padding: 8px 12px; border-radius: 8px; background: var(--color-danger-bg); color: var(--color-danger); font-size: var(--text-sm); font-weight: 600; }
+.account-menu .flash { margin-bottom: 6px; font-size: var(--text-sm); font-weight: 600; }
 .account-menu [role='menuitem'] { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px;
   background: transparent; color: var(--color-text); font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
 .account-menu [role='menuitem']:is(:hover, :focus-visible) { background: var(--color-chip-bg); }
@@ -491,11 +494,13 @@ a {
 .stock-map--unavailable { display: grid; place-items: center; padding: var(--space-5); color: var(--color-text-subtle); text-align: center; }
 .map-caption, .osm-credit { font-size: var(--text-sm); color: var(--color-text-muted); }
 .shop-marker { display: grid; place-items: center; border-radius: var(--radius-pill); border: 2px solid var(--color-surface); background: var(--color-accent); color: var(--color-on-accent); font: 700 var(--text-sm) var(--font-body); }
-.stock-map .search-radius { stroke: var(--color-accent); fill: var(--color-accent); fill-opacity: .06; stroke-dasharray: 7 7; }
+.stock-map .search-radius { stroke: var(--color-map-line); fill: var(--color-map-line); fill-opacity: .06; stroke-dasharray: 7 7; }
 .stock-map .zip-center { stroke: var(--color-surface); fill: var(--color-text); fill-opacity: 1; }
 .stock-map .leaflet-control-zoom a { min-width: var(--touch-target); min-height: var(--touch-target); display: grid; place-items: center; background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
 .stock-map .leaflet-control-attribution, .stock-map .leaflet-popup-content-wrapper, .stock-map .leaflet-popup-tip { background: var(--color-surface); color: var(--color-text); }
 .stock-map .leaflet-control-attribution a, .stock-map a.leaflet-popup-close-button { color: var(--color-link); }
+/* Leaflet drops the underline, but in dark mode color alone doesn't set the link apart. */
+.stock-map .leaflet-control-attribution a { text-decoration: underline; }
 .stock-map .leaflet-popup-close-button { min-width: var(--touch-target); min-height: var(--touch-target); }
 .stock-map .leaflet-popup-content { margin-right: 44px; }
 .store-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
@@ -543,6 +548,18 @@ a {
 .button--secondary { background: var(--color-surface); color: var(--color-text); border: 1.5px solid var(--color-border-strong); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .button:disabled { opacity: 0.7; cursor: progress; }
 .notice--ok { background: var(--color-ok-bg); color: var(--color-ok-text); }
+/* Timed messages (FlashNotice, SPEC › Messages): fade and close up, so what's below slides rather than jumps. */
+.flash { display: grid; grid-template-rows: 1fr; min-width: 0; }
+.flash__clip { min-height: 0; overflow: hidden; }
+.flash__body { display: flex; align-items: center; gap: var(--space-2); }
+.flash__body p { flex: 1; min-width: 0; margin: 0; }
+.flash__body--small { font-size: var(--text-sm); color: var(--color-danger); }
+.flash__close { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: -8px -8px -8px 0; padding: 0;
+  border: 0; border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }
+.flash__body--small .flash__close { margin: 0; }
+.flash__close:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.flash--leaving { grid-template-rows: 0fr; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .flash { transition: opacity 250ms ease-out, grid-template-rows 250ms ease-out; } }
 .notice .text-button { min-height: 0; margin-left: var(--space-1); color: inherit; text-decoration: underline; }
 .auth-links { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; margin: 0; }
 .auth-links a { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--color-link); font-weight: 700; }
@@ -589,6 +606,8 @@ a {
 .collection-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: var(--space-2); margin: 0; }
 .collection-stats div { padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface); border: 1px solid var(--color-border); }
 .collection-stats dt { font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
+.collection-paid { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.collection-paid strong { color: var(--color-text); }
 .collection-stats dd { margin: 2px 0 0; font-family: var(--font-display); font-weight: 800; font-stretch: 85%; font-size: 26px; }
 .collection-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* Phones: sort labels stay on one line ("Artist A–Z" never splits); the row scrolls if it must (#180). */
@@ -605,11 +624,28 @@ a {
 .collection-table th, .collection-table td { padding: 12px 10px; text-align: left; border-bottom: 1px solid var(--color-border); }
 .collection-table th { font-size: 12px; color: var(--color-text-muted); }
 .collection-table a { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--color-link); font-weight: 700; }
+/* The list on phones: one row per record, all of it the link to your copy. */
+.collection-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border); }
+.collection-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 14px 2px; border-bottom: 1px solid var(--color-border); color: var(--color-text); text-decoration: none; }
+.collection-row__title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; overflow-wrap: anywhere; }
+.collection-row__title .tag { margin: 0; }
+.collection-row__grade { align-self: start; padding: 3px 9px; border-radius: var(--radius-sm); background: var(--color-chip-bg); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.collection-row__grade--missing { padding-inline: 0; background: none; color: var(--color-link); text-decoration: underline; }
+.collection-row__detail { grid-column: 1 / -1; font-size: var(--text-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
 .copy-page { max-width: 640px; }
 .back-link { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--color-link); font-weight: 700; }
 .copy-header { display: flex; gap: var(--space-4); align-items: center; }
 .copy-header p { margin: 4px 0 0; }
 .copy-header__cover { flex: none; width: 96px; }
+/* Estimated value (#55, Owned.dc.html). The least height is the finished card's, so nothing moves when the price arrives. */
+.copy-value { display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); min-height: 172px; box-sizing: border-box; padding: 14px 16px; border-radius: 16px;
+  background: var(--color-inverse-bg); color: var(--color-inverse-text); }
+@media (min-width: 600px) { .copy-value { min-height: 150px; } }
+.copy-value h2 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.copy-value p { margin: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.copy-value .copy-value__amount { font-family: var(--font-display); font-weight: 800; font-stretch: 85%; font-size: 30px; line-height: 1.1; }
+.copy-value a, .copy-value button { align-self: flex-start; display: inline-flex; align-items: center; min-height: var(--touch-target); padding: 0; border: 0;
+  background: none; color: inherit; font: inherit; font-size: var(--text-sm); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .copy-form { display: flex; flex-direction: column; gap: var(--space-5); }
 .copy-form__group { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .copy-form__group legend { margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 700; }
@@ -846,3 +882,11 @@ a.text-button { display: inline-flex; align-items: center; text-decoration: none
 /* B1: on a preview or per-deployment address, point to the real one. */
 .address-banner { margin: 0; padding: 4px 20px; background: var(--color-warn-bg); color: var(--color-warn-text); font-size: var(--text-sm); text-align: center; }
 .address-banner a { display: inline-flex; align-items: center; min-height: var(--touch-target); color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* Nearby before any album has been opened (#258) */
+.nearby-shops { max-width: 760px; }
+.nearby-shops__search { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
+.nearby-shops__search label { font-weight: 700; font-size: var(--text-sm); }
+.nearby-shops__row { display: flex; gap: var(--space-2); }
+.nearby-shops__row input { flex: 1; min-width: 0; min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; }
+.nearby-shop a { display: flex; flex-direction: column; gap: 2px; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); text-decoration: none; }

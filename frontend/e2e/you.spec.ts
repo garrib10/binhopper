@@ -58,7 +58,7 @@ test('AC-15 deleting the account asks first, then signs you out', async ({ page 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Delete forever' }).click();
   await expect(page).toHaveURL(/\/search$/);
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
   expect(state.deleted).toBe(true);
 });
 
@@ -82,4 +82,22 @@ test('#238: each You tab is in full view when opened by its own link', async ({ 
     await page.goto(`/you/${name.toLowerCase()}`);
     await expect(page.getByRole('tab', { name, selected: true })).toBeInViewport({ ratio: 0.99 });
   }
+});
+
+test('#268 signing out from You › Account: a failure says so and stays; success goes to Search, not Sign in', async ({ page }) => {
+  await fakeApi(page);
+  let fail = true;
+  await page.route('**/api/auth/sign-out', (route) => (fail ? route.abort() : route.fulfill({ status: 204 })));
+  const visited: string[] = [];
+  page.on('framenavigated', (frame) => visited.push(new URL(frame.url()).pathname));
+  await page.goto('/you/account');
+  const signOut = page.getByRole('main').getByRole('button', { name: 'Sign out' });
+  await signOut.click();
+  await expect(page.getByRole('alert')).toHaveText("Couldn't sign out. Try again.");
+  await expect(page).toHaveURL(/\/you\/account$/);
+  fail = false;
+  await signOut.click();
+  await expect(page).toHaveURL(/\/search$/);
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+  expect(visited).not.toContain('/sign-in');
 });

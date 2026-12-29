@@ -29,9 +29,98 @@ export interface CopyChange {
   pressing_id: number;
 }
 
+export interface CopyValue {
+  status: "ok" | "no_condition" | "none" | "unavailable" | "off";
+  amount?: number | null;
+  media_grade?: string | null;
+  pressing_note?: string | null;
+  discogs_url?: string | null;
+}
+
+export interface CrateRoute {
+  zip: string;
+  radius_mi: number;
+  start_lat: number;
+  start_lng: number;
+  wishlist_count: number;
+  fewest: RoutePlan | null;
+  most: RoutePlan | null;
+  missing: string[];
+  nearest: RouteNearest | null;
+}
+
 export interface Credentials {
   email: string;
   password: string;
+}
+
+export interface DropDayAnswer {
+  drop_day: DropDayView | null;
+}
+
+export interface DropDayView {
+  name: string;
+  day: string;
+  releases: number;
+}
+
+export interface DropNearest {
+  name: string;
+  distance_mi: number;
+  radius_mi: number | null;
+}
+
+export interface DropPlan {
+  drop_day: DropDayView | null;
+  zip: string;
+  radius_mi: number;
+  releases: DropReleaseView[];
+  picks: number[];
+  shops: DropShopView[];
+  nearest: DropNearest | null;
+}
+
+export interface DropReleaseView {
+  id: number;
+  artist: string;
+  title: string;
+  format: string | null;
+  details: string | null;
+}
+
+export interface DropRoute {
+  drop_day: DropDayView | null;
+  zip: string;
+  radius_mi: number;
+  start_lat: number;
+  start_lng: number;
+  total_mi: number;
+  stops: DropStop[];
+  unplaced: string[];
+  nearest: DropNearest | null;
+}
+
+export interface DropShopView {
+  store_id: number;
+  name: string;
+  phone: string | null;
+  lat: number;
+  lng: number;
+  distance_mi: number;
+  doors: string | null;
+  expects: number[] | null;
+}
+
+export interface DropStop {
+  store_id: number;
+  name: string;
+  phone: string | null;
+  lat: number;
+  lng: number;
+  leg_mi: number;
+  doors: string | null;
+  stock_shared: boolean;
+  picks: string[];
 }
 
 export interface EmailBody {
@@ -94,6 +183,7 @@ export interface HoldView {
   price_now: number | null;
   wishlist_item_id: number | null;
   copy_id: number | null;
+  extensions_left: number;
 }
 
 export interface ImportChoice {
@@ -109,6 +199,20 @@ export interface Inbox {
 export interface ListingReport {
   result: "present" | "missing" | "different_price";
   reported_price?: number | null;
+}
+
+export interface NearbyShop {
+  store_id: number;
+  name: string;
+  area: string | null;
+  distance_mi: number;
+}
+
+export interface NearbyShops {
+  zip: string;
+  radius_mi: number;
+  total: number;
+  shops: NearbyShop[];
 }
 
 export interface NearbyStockResponse {
@@ -200,6 +304,50 @@ export interface ResetBody {
   password: string;
 }
 
+export interface RouteFind {
+  item_id: number;
+  album_id: number;
+  title: string;
+  artist: string;
+  listing_id: number;
+  price: number;
+  condition: string;
+  out_of_date: boolean;
+  discogs_url: string | null;
+}
+
+export interface RouteLeftOut {
+  item_id: number;
+  title: string;
+  reason: "elsewhere" | "missing" | "out_of_stock";
+  store_name?: string | null;
+  distance_mi?: number | null;
+}
+
+export interface RouteNearest {
+  title: string;
+  store_name: string;
+  distance_mi: number;
+  radius_mi: number | null;
+}
+
+export interface RoutePlan {
+  total_mi: number;
+  stops: RouteStop[];
+  left_out: RouteLeftOut[];
+}
+
+export interface RouteStop {
+  store_id: number;
+  name: string;
+  phone: string | null;
+  lat: number;
+  lng: number;
+  leg_mi: number;
+  hours_week: string[][][] | null;
+  finds: RouteFind[];
+}
+
 export interface ScanAlbum {
   id: number;
   title: string;
@@ -226,6 +374,7 @@ export interface ScanPressing {
 export interface ScanResult {
   code: string;
   matches: ScanMatch[];
+  discogs?: "none" | "unavailable" | "sign_in" | null;
 }
 
 export interface SettingsChange {

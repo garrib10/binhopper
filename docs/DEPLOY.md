@@ -208,7 +208,7 @@ Deploy retains frontend build/backend import checks, then:
 
 1. Waits up to 10 minutes for the exact promoted SHA at `API_URL/api/health`.
 2. Requires the same SHA at `APP_URL/api/health`, through the Vercel proxy.
-3. Requires HTTP 200 from `APP_URL/api/search`, a protected endpoint, through the proxy. A 403
+3. Requires HTTP 200 from `APP_URL/api/search?q=R`, a protected endpoint, through the proxy. A 403
    fails right away with "set the same ORIGIN_SECRET on Vercel and Railway"; `/api/health` is
    exempt from that check, so it can't catch a mismatch.
 4. Requires `APP_URL` to return HTTP 200.
@@ -351,13 +351,6 @@ spell can time out: run it again a minute later.
    put its URL in the worker's `HEARTBEAT_URL`, and send a test alert
    ([section 5](#5-better-stack-monitoring-84)).
 
-**Housekeeping**
-
-6. **Playwright 1.66+, on or after 2026-12-24.** Bump `@playwright/test` and set the same version on
-   the visual image in `.github/workflows/ci.yml` and `frontend/scripts/visual-docker.sh`. Remove the
-   `1.65.x` ignore in `.github/dependabot.yml` (#208). Then run `npm run visual:update` and
-   `npm run e2e:all`, and close Dependabot's #210.
-
 ## Origin secret: only the Vercel proxy reaches the API
 
 Since #122, the API rejects `/api` requests (403 `{"detail":"Forbidden"}`) that don't carry the
@@ -376,8 +369,8 @@ dev and tests, nothing is checked.
    checks it is harmless.
 3. **Then Railway:** add `ORIGIN_SECRET` with the same value to that environment's `api`
    service, and apply. From then on, direct calls get 403.
-4. Check: `curl -i <API_URL>/api/search` returns **403**, `curl -i <API_URL>/api/health`
-   returns **200**, and the next Deploy run passes its proxied `/api/search` step.
+4. Check: `curl -i <API_URL>/api/search?q=R` returns **403**, `curl -i <API_URL>/api/health`
+   returns **200**, and the next Deploy run passes its proxied `/api/search?q=R` step.
 
 Doing step 3 before step 2 makes every `/api` request through the app return 403 until Vercel
 redeploys. The Deploy check reports exactly that.
@@ -558,7 +551,9 @@ run load_shops ../data/shops/connecticut.csv              # verified shops only
 run import_discogs_dump --sample                         # the 30-release CC0 sample; or --path for the monthly dumps
 ```
 
-Never run `seed_sample` or `seed_test_data` against production. At the soft launch (2026-12-14) this
+Record Store Day is loaded once a year the same way: [DROP_DAY.md](DROP_DAY.md).
+
+Never run `seed_sample`, `seed_drop_day` or `seed_test_data` against production. At the soft launch (2026-12-14) this
 loaded 33,791 ZIPs, 25 shops and the 30-release sample catalog, with no stock until the worker runs.
 Remove the TCP proxy afterwards.
 
@@ -597,24 +592,57 @@ and never prefetch or bulk-download tiles; see the
 The built app **has no production default tile service**: without both variables
 below it shows a map-unavailable message and keeps the usable shop list.
 
-Configure separately for Vercel Production and Preview → staging, then rebuild:
+**Provider: Geoapify, Free plan** (#259; the owner holds the account). Terms checked 2026-12-28:
 
-- `VITE_MAP_TILE_URL`: the provider's HTTPS **XYZ raster** template with `{z}/{x}/{y}`.
-- `VITE_MAP_ATTRIBUTION`: the provider's full required credit. Text and HTTPS
-  links are supported; other markup and attributes are discarded.
+| | |
+| --- | --- |
+| Limit | [3,000 credits a day](https://www.geoapify.com/pricing/), shared by all free projects in the account. A tile is [0.25 credit](https://www.geoapify.com/pricing-details/), so up to 12,000 tiles a day |
+| Cost and use | No credit card; commercial use allowed |
+| Over the limit | Geoapify's pages differ: "soft" limits with a request to upgrade, or refused requests (HTTP 429). If tiles are refused, the shop list still works |
+| Credit | Geoapify, OpenMapTiles and OpenStreetMap, [all linked](https://apidocs.geoapify.com/docs/maps/map-tiles/) |
 
-Provider choices, checked 2026-10-25 (confirm current terms before activating):
+Set both in Vercel for Production and for Preview → `staging`, **before** the build that should show the map:
 
-| Provider | Free tier and limit | Fit |
-| --- | --- | --- |
-| [Geoapify](https://www.geoapify.com/pricing/) | 3,000 credits/day, up to 5 requests/second; [raster tiles cost 0.25 credit/request](https://apidocs.geoapify.com/docs/maps), hence up to 12,000 tiles/day if no other APIs consume credits | Recommended starting option; provide both Geoapify and OSM attribution, including the required followed Geoapify link. |
-| [Stadia Maps](https://stadiamaps.com/pricing) | 200,000 credits/month; Free excludes commercial use and has no overage. Credits are shared with other APIs; tile styles/sizes can have different costs. | Alternative for eligible personal/noncommercial deployments; commercial use needs a paid plan (Starter currently $20/month). |
+- `VITE_MAP_TILE_URL`: `https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=<key>`
+- `VITE_MAP_ATTRIBUTION`, exactly:
 
-Use the selected provider's dashboard-generated raster URL and attribution;
-do not paste a vector style JSON URL into Leaflet. A Geoapify-style attribution
-is `Powered by <a href="https://www.geoapify.com/">Geoapify</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>`.
-Restrict any browser-public tile credential to the app's exact domains and tile
-scope in the provider dashboard; frontend build values are public. Never place
+  ```html
+  Powered by <a href="https://www.geoapify.com/">Geoapify</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+  ```
+
+  Only text and HTTPS links are kept, so an `http://` link would lose its link.
+
+Restrict the key in [Geoapify › My projects](https://myprojects.geoapify.com/) › the project › **API keys** ›
+**Allowed HTTP referrers**. Entries are regular expressions. "Allowed origins" doesn't fit: browsers don't
+send an `Origin` header for map images.
+
+```
+^https://binhopper\.vercel\.app(/.*)?$
+^https://binhopper-git-staging-garrib11\.vercel\.app(/.*)?$
+```
+
+Then check that the key works for the app and nowhere else. Paste this, then paste the key and press Enter
+(it isn't shown or saved):
+
+```bash
+read -rs KEY
+check() { curl -s -o /dev/null -w "%{http_code} $1 (want $2)\n" -e "$1" \
+  "https://maps.geoapify.com/v1/tile/osm-bright/16/$((12000 + RANDOM % 4000))/$((24000 + RANDOM % 1500)).png?apiKey=$KEY"; }
+check https://example.com/ "401 or 403"
+check https://binhopper.vercel.app/ 200
+check https://binhopper-git-staging-garrib11.vercel.app/ 200
+unset KEY
+```
+
+It asks for random, out-of-the-way tiles on purpose. Geoapify serves tiles it has already cached to anyone,
+even without a key (seen 2026-12-28), so a popular tile answers 200 whatever the restriction is.
+
+Changing provider means changing both variables, this section and the Privacy Policy
+(`PrivacyPage.tsx` › Who helps run Binhopper). [Stadia Maps](https://stadiamaps.com/pricing) was the
+alternative; its free plan excludes commercial use (checked 2026-10-25). Use a raster XYZ URL, not a
+vector style JSON URL.
+
+The key is public (it's in every tile's address), so the restriction is what protects it. Never place
 DISCOGS_TOKEN or another private service credential in a VITE_ variable.
 Set quota alerts and keep a hard usage cap if available. Panning and zooming use
 more tiles, so tile quota is not the same as map views. A provider outage leaves
@@ -650,6 +678,19 @@ domain. Set its `DATABASE_URL` to that environment's MySQL reference, plus
 `DISCOGS_TOKEN` and `DISCOGS_USER_AGENT`. Do not run the worker inside uvicorn. Deploy the API/migrations
 first, then the worker. The MySQL advisory lease prevents overlapping workers and
 all catalog/inventory calls share durable rolling quota reservations.
+
+**Barcode scans (#247)** ask Discogs from the **API** service, so they need the same
+`DISCOGS_TOKEN` and `DISCOGS_USER_AGENT` there too. Without the token, scans check the catalog
+only. They share the worker's 60 calls a minute. Records a scan adds are hidden after six
+hours unless the worker is running to refresh them; scanning again brings them back.
+
+**Estimated value (#55) is off** on every environment, and the card isn't shown. Discogs gives price
+suggestions only to accounts with their **seller settings** filled in, which means a name, address,
+PayPal account and seller agreement (checked 2026-12-28: `HTTP 404`, "You must fill out your seller settings
+first."). To turn it on later, the account the token belongs to needs those settings, with **US dollars**
+as its currency; then set `DISCOGS_PRICE_ESTIMATES=true` on the **API**, next to the two variables
+above. Check it by opening one of your copies that has a media condition. If it always says "Couldn't
+get an estimate right now.", the API's logs give the reason after `Discogs price suggestion failed:`.
 
 **Discogs import (#44).** Users connect their own Discogs accounts, so the app needs a
 Discogs **application** (separate from `DISCOGS_TOKEN`, the app's own personal token):

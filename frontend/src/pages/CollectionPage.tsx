@@ -7,11 +7,13 @@ import { HoldsLink } from '../components/HoldForm';
 import { ListPlaceholder } from '../components/ListPlaceholder';
 import { useCachedList } from '../listCache';
 import { loadsOnIntent } from '../pageData';
+import { useMediaQuery } from '../useMediaQuery';
 
 /** A copy's page starts loading on hover, focus or touch, so it opens complete. */
 const opensCopy = (id: number) => loadsOnIntent(`copy:${id}`, () => fetchCopy(id));
 
 const SORTS: [CollectionSort, string][] = [['recent', 'Recently added'], ['artist', 'Artist A–Z'], ['genre', 'Genre'], ['year', 'Year']];
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const added = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 /** Collection (SPEC.md › Collection; mockups Collection.dc.html + DesktopCollection.dc.html). */
@@ -19,6 +21,7 @@ export function CollectionPage() {
   const [params, setParams] = useSearchParams();
   const sort = (SORTS.find(([key]) => key === params.get('sort'))?.[0] ?? 'recent') as CollectionSort;
   const view = params.get('view') === 'list' ? 'list' : 'grid';
+  const roomy = useMediaQuery('(min-width: 600px)');  // the list is a table here, simple rows on phones (rule 4)
   const { state: auth } = useAuth();
   // A return visit shows the last list at once while it refreshes.
   const { state, reload } = useCachedList<CollectionResponse>(auth.status === 'signed-in' ? auth.account.id : null,
@@ -49,6 +52,10 @@ export function CollectionPage() {
       <div><dt>Wishlist</dt><dd>{state.data.stats.wishlist}</dd></div>
       {state.data.stats.duplicates > 0 && <div><dt>Duplicates</dt><dd>{state.data.stats.duplicates}</dd></div>}
     </dl>}
+    {state.kind === 'loaded' && !!state.data.stats.paid_copies && <p className="collection-paid">
+      You paid <strong>{money.format(state.data.stats.paid_total ?? 0)}</strong> for {state.data.stats.paid_copies === state.data.stats.records
+        ? (state.data.stats.records === 1 ? 'your record' : `all ${state.data.stats.records} records`)
+        : `${state.data.stats.paid_copies} of ${state.data.stats.records} records`}. Only you can see this.</p>}
     <div className="collection-controls">
       <div className="segmented" role="group" aria-label="Sort">{SORTS.map(([key, label]) =>
         <button key={key} type="button" className="segmented__option" aria-pressed={sort === key} onClick={() => set('sort', key)}>{label}</button>)}</div>
@@ -78,6 +85,14 @@ export function CollectionPage() {
           <span className={`collection-tile__grade${gradePair(copy) ? '' : ' collection-tile__grade--missing'}`}>{gradePair(copy) ?? 'Add condition'}</span>
           <strong>{copy.album.title}</strong>
           <span className="muted">{copy.album.artist.name} · {copy.pressing.note}{copy.copy_number > 1 ? ` · copy ${copy.copy_number}` : ''}</span>
+        </Link></li>)}</ul>
+      : !roomy ? <ul className="collection-list" aria-busy={state.refreshing}>{state.data.items.map((copy) => <li key={copy.id}>
+        <Link className="collection-row" to={`/collection/${copy.id}`} {...opensCopy(copy.id)}>
+          <span className="collection-row__title"><strong>{copy.album.title}</strong>
+            {justAdded?.added === copy.id && <span className="tag tag--ok">Just added</span>}</span>
+          <span className={`collection-row__grade${gradePair(copy) ? '' : ' collection-row__grade--missing'}`}>{gradePair(copy) ?? 'Add condition'}</span>
+          <span className="collection-row__detail">{copy.album.artist.name} · {copy.pressing.note}{copy.copy_number > 1 ? ` · copy ${copy.copy_number}` : ''}</span>
+          <span className="collection-row__detail">Added {added.format(new Date(copy.added_at))}</span>
         </Link></li>)}</ul>
       : <div className="collection-table-wrap"><table className="collection-table" aria-busy={state.refreshing}>
         <thead><tr><th scope="col">Album</th><th scope="col">Artist</th><th scope="col">Pressing</th><th scope="col">Media / Sleeve</th><th scope="col">Added</th></tr></thead>

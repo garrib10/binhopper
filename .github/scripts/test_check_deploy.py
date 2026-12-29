@@ -23,7 +23,7 @@ def search():
 
 
 def forbidden():
-    return HTTPError('https://app.test/api/search', 403, 'Forbidden', {}, io.BytesIO(b'{"detail":"Forbidden"}'))
+    return HTTPError('https://app.test/api/search?q=R', 403, 'Forbidden', {}, io.BytesIO(b'{"detail":"Forbidden"}'))
 
 
 def urls(fetch):
@@ -38,7 +38,7 @@ class DeployCheckTests(unittest.TestCase):
                 patch('check_deploy.time.sleep'):
             check('https://api.test', 'https://app.test', 'new')
         self.assertEqual(urls(fetch), ['https://api.test/api/health'] * 4 + [
-            'https://app.test/api/health', 'https://app.test/api/search', 'https://app.test'])
+            'https://app.test/api/health', 'https://app.test/api/search?q=R', 'https://app.test'])
 
     def test_proxy_must_reach_the_same_commit(self):
         # e.g. Vercel's API_ORIGIN still points at another Railway environment.
@@ -60,7 +60,7 @@ class DeployCheckTests(unittest.TestCase):
                    URLError('reset'), search(), Response(b'html')]
         with patch('check_deploy.urlopen', side_effect=replies) as fetch, patch('check_deploy.time.sleep'):
             check('https://api.test', 'https://app.test', 'new')
-        self.assertEqual(urls(fetch)[2:5], ['https://app.test/api/search'] * 3)
+        self.assertEqual(urls(fetch)[2:5], ['https://app.test/api/search?q=R'] * 3)
 
     def test_proxy_timeout_never_checks_frontend(self):
         with patch('check_deploy.time.monotonic', side_effect=[0, 1, 601]), \
@@ -96,7 +96,7 @@ class DeployCheckTests(unittest.TestCase):
                 for call in fetch.call_args_list]
         self.assertEqual(sent, [('https://api.test/api/health', None),
                                 ('https://app.test/api/health', 's3cret'),
-                                ('https://app.test/api/search', 's3cret'),
+                                ('https://app.test/api/search?q=R', 's3cret'),
                                 ('https://app.test', 's3cret')])
 
     def test_no_bypass_header_without_a_secret(self):

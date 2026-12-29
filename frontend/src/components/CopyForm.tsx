@@ -5,13 +5,15 @@ import { GRADE_NAMES, GRADES, type Grade } from '../grades';
 export interface PressingChoice { id: number; note: string; detail?: string }
 
 /** Which pressing, media + sleeve grade, price paid, where bought, notes (mockup Owned.dc.html). */
-export function CopyForm({ pressings, initialPressing, initial, submitLabel, busy, onSubmit, children }: {
+export function CopyForm({ pressings, initialPressing, initial, submitLabel, busy, onSubmit, onEdit, children }: {
   pressings: PressingChoice[];
   initialPressing: number | null;
   initial?: Partial<CopyDetails>;
   submitLabel: string;
   busy?: boolean;
   onSubmit: (pressingId: number, details: CopyDetails) => void;
+  /** Something in the form changed: an error about the last try no longer applies (SPEC › Messages). */
+  onEdit?: () => void;
   children?: ReactNode;
 }) {
   const id = useId();
@@ -23,6 +25,8 @@ export function CopyForm({ pressings, initialPressing, initial, submitLabel, bus
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
 
+  const edited = () => { setError(null); onEdit?.(); };
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (pressing === null) { setError('Choose which pressing you have'); return; }
@@ -33,18 +37,18 @@ export function CopyForm({ pressings, initialPressing, initial, submitLabel, bus
       bought_at: boughtAt.trim() || null, notes: notes.trim() || null });
   }
 
-  return <form className="copy-form" onSubmit={submit} noValidate>
+  return <form className="copy-form" onSubmit={submit} onChange={edited} noValidate>
     <fieldset className="copy-form__group">
       <legend>Which pressing?</legend>
       {pressings.length === 0 && <p className="muted">No vinyl pressings listed for this album yet.</p>}
       <div className="pressing-choices">{pressings.map((p) =>
-        <button key={p.id} type="button" className="pressing-choice" aria-pressed={pressing === p.id} onClick={() => setPressing(p.id)}>
+        <button key={p.id} type="button" className="pressing-choice" aria-pressed={pressing === p.id} onClick={() => { setPressing(p.id); edited(); }}>
           <span className="pressing-choice__dot" aria-hidden="true" />
           <span><strong>{p.note}</strong>{p.detail && <span className="muted">{p.detail}</span>}</span>
         </button>)}</div>
     </fieldset>
-    <GradePicker legend="Media condition (the vinyl)" value={media} onChange={setMedia} />
-    <GradePicker legend="Sleeve condition" value={sleeve} onChange={setSleeve} />
+    <GradePicker legend="Media condition (the vinyl)" value={media} onChange={(g) => { setMedia(g); edited(); }} />
+    <GradePicker legend="Sleeve condition" value={sleeve} onChange={(g) => { setSleeve(g); edited(); }} />
     <div className="copy-form__pair">
       <div className="text-field"><label htmlFor={`${id}-paid`}>Paid ($)</label>
         <input id={`${id}-paid`} inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} /></div>

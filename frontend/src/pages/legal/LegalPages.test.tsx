@@ -22,6 +22,18 @@ describe('Privacy Policy and Terms of Use (#85)', () => {
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Terms of Use' })).toHaveAttribute('href', '/terms');
   });
 
+  it('says scanned barcodes can go to Discogs, with nothing about the person (#247)', () => {
+    signedOutAt('/privacy');
+    expect(screen.getByText(/asks Discogs for that barcode, without anything about you/)).toBeVisible();
+  });
+
+  it('names the map provider and what it sees (#259)', () => {
+    signedOutAt('/privacy');
+    expect(screen.getByText(/loads the map pictures from Geoapify, so it sees your\s+internet address and the area of the map/)).toBeVisible();
+    expect(screen.getByText(/the holds you note \(the record, shop, price, condition and\s+dates\), your alert settings, the shops you follow, and the messages in your inbox/)).toBeVisible();
+    expect(screen.getByText(/holds, alerts, followed shops, inbox and sign-ins are deleted at once/)).toBeVisible();
+  });
+
   it('shows the terms signed out: 18+, Connecticut law, stock is a guide', () => {
     signedOutAt('/terms');
     expect(screen.getByRole('heading', { level: 1, name: 'Terms of Use' })).toBeVisible();

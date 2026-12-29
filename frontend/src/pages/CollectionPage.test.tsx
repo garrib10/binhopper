@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Copy } from '../collection';
 import { ordinal } from '../collection';
 import { AddCopyPage } from './AddCopyPage';
@@ -41,8 +41,13 @@ function renderAt(path: string) {
   </Routes></MemoryRouter>);
 }
 
+/** Component tests render the phone layout; this one is a computer's. */
+const desktop = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: /min-width/.test(query), media: query, addEventListener() {}, removeEventListener() {} }));
+afterEach(() => vi.unstubAllGlobals());
+
 describe('Collection page', () => {
   it('shows stats, a grid by default, and switches sort and view', async () => {
+    desktop();
     const fetch = api({ 'GET /api/me/collection': () => ({ body: { items: [copy, { ...copy, id: 6, copy_number: 2 }],
       stats: { records: 2, artists: 1, duplicates: 1, wishlist: 4 } } }) });
     renderAt('/collection');
@@ -57,6 +62,19 @@ describe('Collection page', () => {
     expect(screen.getByRole('row', { name: /Rumours Fleetwood Mac 180g reissue \(copy 2\)/ })).toBeVisible();
   });
 
+  it('Collection rule 4: on phones the list is one row per record, not a table', async () => {
+    api({ 'GET /api/me/collection': () => ({ body: { items: [copy, { ...copy, id: 6, copy_number: 2, media_grade: null, sleeve_grade: null }],
+      stats: { records: 2, artists: 1, duplicates: 1, wishlist: 0 } } }) });
+    renderAt('/collection?view=list');
+    const [first, second] = await screen.findAllByRole('link', { name: /Rumours/ });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(first).toHaveAttribute('href', '/collection/5');
+    for (const text of ['Rumours', 'NM / VG+', 'Fleetwood Mac · 180g reissue', 'Added Oct 22, 2026']) expect(within(first).getByText(text)).toBeVisible();
+    expect(second).toHaveAttribute('href', '/collection/6');
+    expect(within(second).getByText('Fleetwood Mac · 180g reissue · copy 2')).toBeVisible();
+    expect(within(second).getByText('Add condition')).toBeVisible();
+  });
+
   it('shows placeholder tiles in the chosen view while loading', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
     renderAt('/collection?view=list');
@@ -68,6 +86,26 @@ describe('Collection page', () => {
     api({ 'GET /api/me/collection': () => ({ body: { items: [], stats: { records: 0, artists: 0, duplicates: 0, wishlist: 0 } } }) });
     renderAt('/collection');
     expect(await screen.findByRole('heading', { name: 'No records yet' })).toBeVisible();
+  });
+});
+
+describe('You paid (#55)', () => {
+  const stats = { records: 20, artists: 3, duplicates: 0, wishlist: 0 };
+  it.each([
+    [{ paid_total: 1312.5, paid_copies: 12 }, 'You paid $1,312.50 for 12 of 20 records. Only you can see this.'],
+    [{ paid_total: 400, paid_copies: 20 }, 'You paid $400.00 for all 20 records. Only you can see this.'],
+    [{ records: 1, paid_total: 0, paid_copies: 1 }, 'You paid $0.00 for your record. Only you can see this.'],
+  ])('AC-59 adds up what you wrote down and says how much of the collection it covers', async (paid, text) => {
+    api({ 'GET /api/me/collection': () => ({ body: { items: [copy], stats: { ...stats, ...paid } } }) });
+    renderAt('/collection');
+    expect(await screen.findByText((_, el) => el?.className === 'collection-paid' && el.textContent === text)).toBeVisible();
+  });
+
+  it.each([{ paid_total: 0, paid_copies: 0 }, {}])('AC-59 says nothing when no copy has a price', async (paid) => {
+    api({ 'GET /api/me/collection': () => ({ body: { items: [copy], stats: { ...stats, ...paid } } }) });
+    renderAt('/collection');
+    await screen.findByText('Records');
+    expect(screen.queryByText(/You paid/)).not.toBeInTheDocument();
   });
 });
 
@@ -160,6 +198,7 @@ describe('Rule 6 and the condition nudges', () => {
   });
 
   it('nudges copies without a condition, in grid and list', async () => {
+    desktop();
     api({ 'GET /api/me/collection': () => ({ body: { items: [{ ...copy, media_grade: null, sleeve_grade: null }],
       stats: { records: 1, artists: 1, duplicates: 0, wishlist: 0 } } }) });
     renderAt('/collection');

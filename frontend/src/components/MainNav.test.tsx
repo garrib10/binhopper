@@ -34,10 +34,25 @@ describe('Main navigation (#174)', () => {
     expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it.each(['/genres', '/years?decade=1970', '/browse?genre=Rock&decade=1970'])('keeps Search current while browsing (%s)', (path) => {
+  it.each(['/search?genre=Rock', '/search?year_from=1970&year_to=1979'])('keeps Search current while browsing (%s)', (path) => {
     render(<Shell path={path} />);
     expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Collection' })).not.toHaveAttribute('aria-current');
+  });
+
+  it.each([
+    ['/sign-in?return_to=%2Fwishlist', 'Wishlist'], ['/sign-in?return_to=%2Fwishlist%2F3%2Falert', 'Wishlist'],
+    ['/sign-in?return_to=%2Fcollection%3Fsort%3Dartist', 'Collection'], ['/create-account?return_to=%2Fcollection%2Fadd', 'Collection'],
+    ['/sign-in?return_to=%2Falbums%2F1', null], ['/sign-in', null], ['/albums/1?return_to=%2Fwishlist', null],
+  ])('#250 on %s, the current section is %s', (path, current) => {
+    render(<Shell path={path} />);
+    const marked = screen.getAllByRole('link').filter((l) => l.hasAttribute('aria-current')).map((l) => l.textContent);
+    expect(marked).toEqual(current ? [current] : []);
+  });
+
+  it.each(['/record-store-day', '/record-store-day/route', '/search'])('#57 Search is the current section on %s', (path) => {
+    render(<MemoryRouter initialEntries={[path]}><MainNav /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('collapses and expands the sidebar, and remembers the choice', async () => {

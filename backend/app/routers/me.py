@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.db import delete_where, get_session
 from app.models import (
-    Album, AuthToken, CollectionItem, DiscogsAccount, ImportJob, Pressing, AlertListing, Hold, Notification, ProfilePhoto, StockReport, StoreFollow, User, UserSession,
+    Album, AuthToken, CollectionItem, DiscogsAccount, DropDay, DropPick, DropRelease, ImportJob, Pressing, AlertListing, Hold, Notification, ProfilePhoto, StockReport, StoreFollow, User, UserSession,
     UserSettings, WishlistItem, ZipCode,
 )
 from app.routers.discogs_import import forget_discogs
@@ -162,6 +162,9 @@ def download_data(user: Me, db: DB, now: Now):
                                .order_by(Notification.created_at)).all()
     follows = db.scalars(select(StoreFollow).where(StoreFollow.user_id == user.id)
                          .options(joinedload(StoreFollow.store))).all()
+    picks = db.execute(select(DropPick, DropRelease, DropDay).join(DropPick.release)
+                       .join(DropDay, DropDay.id == DropRelease.drop_day_id)
+                       .where(DropPick.user_id == user.id).order_by(DropPick.id)).all()
     photo = db.get(ProfilePhoto, user.id)
     holds = db.scalars(select(Hold).where(Hold.user_id == user.id).order_by(Hold.created_at)
                        .options(joinedload(Hold.store), joinedload(Hold.pressing))).all()
@@ -195,6 +198,8 @@ def download_data(user: Me, db: DB, now: Now):
                         "bought_at": i.bought_at, "notes": i.notes, "added": when(i.added_at)}
                        for i in collection_rows(db, user)],
         "following": [{"shop": f.store.name, "area": f.store.area, "since": when(f.created_at)} for f in follows],
+        "record_store_day": [{"day": d.day.isoformat(), "title": r.title, "artist": r.artist, "added": when(p.created_at)}
+                             for p, r, d in picks],
         "stock_reports": [{"listing_id": r.listing_id, "result": r.result,
                            "reported_price": float(r.reported_price) if r.reported_price is not None else None,
                            "created_at": when(r.created_at)} for r in reports],
@@ -215,7 +220,7 @@ def delete_account(user: Me, request: Request, db: DB):
     """Delete the account and its data (AC-15). Stock reports stay, anonymized, for listing
     accuracy (SPEC › Privacy › Account deletion)."""
     db.execute(update(StockReport).where(StockReport.user_id == user.id).values(user_id=None))
-    for model in (WishlistItem, CollectionItem, StoreFollow, Notification, AlertListing, Hold, UserSession, AuthToken):
+    for model in (WishlistItem, CollectionItem, StoreFollow, DropPick, Notification, AlertListing, Hold, UserSession, AuthToken):
         delete_where(db, model, model.user_id == user.id)
     if (photo := db.get(ProfilePhoto, user.id)) is not None:
         db.delete(photo)

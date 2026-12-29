@@ -35,7 +35,7 @@ export function HoldForm({ listingId, storeName, onHeld }: { listingId: number; 
   return <div className="hold-form">
     <fieldset className="alert-group"><legend>How long will {storeName} hold it?</legend>
       <div className="alert-chips">{HOLD_LENGTHS.map(([value, label]) =>
-        <button key={value} type="button" className="alert-chip" aria-pressed={hours === value} onClick={() => setHours(value)}>{label}</button>)}</div>
+        <button key={value} type="button" className="alert-chip" aria-pressed={hours === value} onClick={() => { setHours(value); setError(null); }}>{label}</button>)}</div>
     </fieldset>
     {error && <p role="alert" className="notice notice--danger">{error}{error.includes('already') && <> <Link to="/holds">See your holds</Link></>}</p>}
     <div className="got-it__buttons">

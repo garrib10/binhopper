@@ -17,7 +17,7 @@ const hold = (id: number, state: string, hoursLeft: number, extra: Record<string
   id, state, album: { id: 1, title: 'Rumours', artist: 'Fleetwood Mac', cover_url: null }, pressing_note: '180g reissue',
   store: { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', phone: '(212) 555-0101', lat: 40.75, lng: -74 },
   price: 26, condition: 'New', held_until: iso(Date.now() + hoursLeft * 3_600_000 + 60_000), created_at: iso(Date.now() - 86_400_000),
-  closed_at: null, listing_id: 3, still_listed: true, price_now: 26, wishlist_item_id: 7, copy_id: null, ...extra });
+  closed_at: null, listing_id: 3, still_listed: true, price_now: 26, wishlist_item_id: 7, copy_id: null, extensions_left: 11, ...extra });
 const record = { listing_id: 3, album: { id: 1, title: 'Rumours', year: 1977, artist: 'Fleetwood Mac', cover_url: null },
   pressing: { id: 12, note: '180g reissue', label: 'Warner Bros.', format: 'LP' },
   store: { id: 1, name: 'Spin Cycle Records', area: 'Chelsea', address: null, phone: null, website: null, lat: 40.75, lng: -74 },
@@ -55,12 +55,14 @@ function renderAt(path: string) {
 }
 
 describe('Holds times', () => {
-  it('reads like the mockup: "Fri 6 pm" and "1 day 4 hr left"', () => {
+  it('says which day, with the date, and how long is left', () => {
     const now = Date.parse('2026-12-17T12:00:00Z');
     expect(timeLeft('2026-12-18T16:00:00', now)).toBe('1 day 4 hr left');
     expect(timeLeft('2026-12-17T15:30:00', now)).toBe('3 hr left');
     expect(timeLeft('2026-12-17T12:20:00', now)).toBe('Under an hour left');
-    expect(heldUntil('2026-12-18T23:00:00')).toMatch(/^[A-Z][a-z]{2} \d{1,2}(:\d{2})? (am|pm)$/);
+    const local = (iso: string) => new Date(iso).toISOString();  // the collector's own time zone
+    expect(heldUntil(local('2026-12-18T18:00'))).toBe('Fri, Dec 18, 6 pm');
+    expect(heldUntil(local('2027-01-01T18:30'))).toBe('Fri, Jan 1, 6:30 pm');
   });
 });
 
@@ -117,15 +119,27 @@ describe('Holds page (Holds rules 3, 4 and 6)', () => {
   });
 
   it('AC-30 extends a day, and cancel asks first', async () => {
-    const fetch = api({ 'GET /api/me/holds': list, 'POST /api/me/holds/1/extend': () => hold(1, 'held', 52),
+    const fetch = api({ 'GET /api/me/holds': list, 'POST /api/me/holds/1/extend': () => hold(1, 'held', 52, { extensions_left: 10 }),
       'POST /api/me/holds/1/cancel': () => hold(1, 'cancelled', 52) });
     renderAt('/holds');
-    await userEvent.click(await screen.findByRole('button', { name: 'Extend a day' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Extend a day (11 left)' }));
     expect(await screen.findByText(/2 days 4 hr left/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Extend a day (10 left)' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(fetch.mock.calls.some(([url]) => url === '/api/me/holds/1/cancel')).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'Cancel hold' }));
     expect(await screen.findByText(/Hold cancelled/)).toBeVisible();
+  });
+
+  it('AC-30 no Extend once two weeks are used up; a refusal says why (#249)', async () => {
+    const refusal = 'A hold can last up to two weeks from when you made it. Ask the shop if you need longer.';
+    api({ 'GET /api/me/holds': () => ({ waiting: [hold(1, 'held', 28, { extensions_left: 1 }), hold(4, 'held', 40, { extensions_left: 0 })], past: [] }),
+      'POST /api/me/holds/1/extend': () => ({ status: 422, body: { detail: refusal } }) });
+    renderAt('/holds');
+    await userEvent.click(await screen.findByRole('button', { name: 'Extend a day (1 left)' }));  // used up in another tab
+    expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+    expect(screen.getAllByRole('button', { name: /Extend a day/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(2);
   });
 
   it('AC-31 "I picked it up" adds the copy, asking first when it would be a second one', async () => {

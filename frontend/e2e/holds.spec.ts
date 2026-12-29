@@ -30,6 +30,28 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { level: 1, name: 'Holds' })).toBeVisible();
   });
 
+  test(`AC-30 Extend a day counts down, says why it's refused, and goes away at the limit (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await fakeApi(page);
+    await page.route('**/api/me/holds', (route) => route.fulfill({ json: { waiting: [hold(1, 'held', 28, { extensions_left: 12 })], past: [] } }));
+    let reply: object = { json: hold(1, 'held', 52, { extensions_left: 1 }) };
+    await page.route('**/api/me/holds/1/extend', (route) => route.fulfill(reply));
+    await page.goto('/holds');
+    await page.getByRole('button', { name: 'Extend a day (12 left)' }).click();
+    const extend = page.getByRole('button', { name: 'Extend a day (1 left)' });
+    await expect(extend).toBeVisible();
+    expect((await extend.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    reply = { status: 422, json: { detail: 'A hold can last up to two weeks from when you made it. Ask the shop if you need longer.' } };
+    await extend.click();
+    await expect(page.getByRole('alert')).toContainText('two weeks from when you made it');
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    reply = { json: hold(1, 'held', 76, { extensions_left: 0 }) };
+    await extend.click();
+    await expect(page.getByText(/3 days \d+ hr left/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Extend a day/ })).toHaveCount(0);
+  });
+
   test(`AC-30 an expired hold: hold it again or look elsewhere (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await fakeApi(page);
@@ -52,7 +74,9 @@ test('AC-31 picked up: the copy goes into the collection', async ({ page }) => {
       pressing: { id: 12, note: '180g reissue', label: null, format: 'LP' }, media_grade: null, sleeve_grade: null, price_paid: 26,
       bought_at: 'Spin Cycle Records', notes: null, added_at: '2026-12-15T12:00:00', removed_from_wishlist: true, album_on_wishlist: false } } }));
   await page.goto('/holds');
-  await page.getByRole('button', { name: 'I picked it up' }).click();
+  const pickedUp = page.getByRole('button', { name: 'I picked it up' });
+  await expect(pickedUp, 'a solid button, not plain text').toHaveCSS('background-color', 'rgb(27, 24, 20)');
+  await pickedUp.click();
   await expect(page.getByText(/Picked up · added to your collection and off your wishlist/)).toBeVisible();
   await page.getByRole('link', { name: 'Add its condition' }).click();
   await expect(page).toHaveURL(/\/collection\/5$/);

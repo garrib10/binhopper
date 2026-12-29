@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api';
 import { useAuth } from '../AuthContext';
 import { ordinal } from '../collection';
 import { Cover } from '../components/AlbumTile';
-import { cameraAvailable, chooseReader, grades, lookupBarcode, type Detector, type ScanMatch, type ScanResult } from '../scan';
+import { BACK_CAMERA, cameraAvailable, chooseReader, grades, keepFocusing, lookupBarcode, type Detector, type ScanMatch, type ScanResult } from '../scan';
 import '../styles/scan.css';
 
 // blocked: camera permission refused or no camera; no-reader: the barcode reader couldn't load (#233).
@@ -38,6 +38,16 @@ export function ScanPage() {
     }
   }
 
+  // Back from signing in to look it up on Discogs: carry on with the same barcode (rule 5), once.
+  const [params, setParams] = useSearchParams();
+  const waiting = useRef(params.get('code')?.replace(/\D/g, '') ?? '');
+  useEffect(() => {
+    if (params.has('code')) setParams({}, { replace: true });
+    const code = waiting.current;
+    waiting.current = '';
+    if (code.length >= 8 && code.length <= 14) { setTyped(code); look(code); }
+  }, []);
+
   async function startCamera() {
     if (!hasCamera) return;
     setCamera('starting'); setResult({ kind: 'none' });
@@ -47,7 +57,7 @@ export function ScanPage() {
     reader.catch(() => {});  // handled below, once the camera has answered
     let media: MediaStream;
     try {
-      media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      media = await navigator.mediaDevices.getUserMedia(BACK_CAMERA);
     } catch {
       setCamera('blocked');
       return;
@@ -60,6 +70,7 @@ export function ScanPage() {
       return;
     }
     stream.current = media;
+    void keepFocusing(media);
     setCamera('on');
   }
 
@@ -97,7 +108,7 @@ export function ScanPage() {
       <div className={`scan-viewfinder${camera === 'on' ? ' scan-viewfinder--on' : ''}`}>
         <video ref={video} muted playsInline aria-hidden="true" />
         <span className="scan-frame" aria-hidden="true" />
-        <p className="scan-hint">{camera === 'on' ? 'Line up the barcode on the back sleeve'
+        <p className="scan-hint">{camera === 'on' ? "Hold your phone 6 to 8 inches away. The barcode doesn't need to fill the box."
           : camera === 'starting' ? 'Starting the camera…' : 'The camera is off'}</p>
       </div>
       {camera === 'blocked' && <p role="alert" className="notice notice--warn">Binhopper can't use the camera. Allow it in your browser's settings, or type the number below.</p>}
@@ -111,7 +122,7 @@ export function ScanPage() {
       <label htmlFor="barcode">{hasCamera ? 'Or type the barcode' : 'Barcode'}</label>
       <div className="scan-type__row">
         <input id="barcode" ref={input} inputMode="numeric" autoComplete="off" maxLength={20} placeholder="0 12345 67890 5"
-          value={typed} onChange={(e) => setTyped(e.target.value)} />
+          value={typed} onChange={(e) => { setTyped(e.target.value); setResult((r) => r.kind === 'error' ? { kind: 'none' } : r); }} />
         <button type="submit" className="button button--primary">Look up</button>
       </div>
     </form>
@@ -124,7 +135,7 @@ export function ScanPage() {
           {result.result.matches.map((m) => <MatchCard key={m.pressing.id} match={m} />)}
           <button type="button" className="button button--secondary button--block" onClick={again}>Scan another</button>
         </section>
-        : <NoMatch onAgain={again} />)}
+        : <NoMatch result={result.result} onAgain={again} onRetry={() => look(result.result.code)} />)}
     </div>
   </main>;
 }
@@ -158,16 +169,23 @@ function MatchCard({ match }: { match: ScanMatch }) {
   </article>;
 }
 
-function NoMatch({ onAgain }: { onAgain: () => void }) {
+function NoMatch({ result, onAgain, onRetry }: { result: ScanResult; onAgain: () => void; onRetry: () => void }) {
   return <section className="scan-nomatch" aria-labelledby="nomatch-h">
     <h2 id="nomatch-h" className="scan-nomatch__title">No match for that barcode</h2>
+    {result.discogs === 'unavailable' && <div className="notice notice--warn scan-nomatch__discogs">
+      <p>Couldn't check Discogs right now. Try again, or search by text.</p>
+      <button type="button" className="button button--secondary" onClick={onRetry}>Try again</button></div>}
+    {result.discogs === 'sign_in' && <div className="scan-nomatch__discogs">
+      <p>It isn't in our catalog yet, but Discogs may have it.</p>
+      <Link className="button button--primary" to={`/sign-in?return_to=${encodeURIComponent(`/scan?code=${result.code}`)}`}>Sign in to look it up on Discogs</Link></div>}
+    {result.discogs === 'none' && <p>Discogs has no official vinyl for it either.</p>}
     <p>Older pressings often have no barcode, or one we haven't seen. A few things to try:</p>
     <ul>
       <li>Search the catalog number on the spine or label</li>
       <li>Search the artist or album title</li>
     </ul>
     <div className="scan-match__actions">
-      <Link className="button button--primary" to="/search">Search by text</Link>
+      <Link className={`button ${result.discogs === 'sign_in' ? 'button--secondary' : 'button--primary'}`} to="/search">Search by text</Link>
       <button type="button" className="button button--secondary" onClick={onAgain}>Scan another</button>
     </div>
     <Link className="text-link" to="/collection/add?from=collection">Add it by hand</Link>

@@ -8,7 +8,9 @@ test('AC-13 AC-15 a new account is private; deleting it removes the data and the
     await expect(page.getByRole('group', { name: area }).getByRole('button', { name: 'Only me' })).toHaveAttribute('aria-pressed', 'true');
   }
   await page.goto('/albums/1');
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/me/wishlist') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Add to wishlist' }).click();
+  await saved;  // the heart changes at once; wait for the save before leaving the page
   await expect(page.getByRole('button', { name: 'On wishlist' })).toBeVisible();
 
   await page.goto('/you/privacy');
@@ -25,7 +27,7 @@ test('AC-13 AC-15 a new account is private; deleting it removes the data and the
   await page.getByRole('tab', { name: 'Account' }).click();
   await page.getByRole('button', { name: 'Delete account…' }).click();
   await page.getByRole('button', { name: 'Delete forever' }).click();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(email);

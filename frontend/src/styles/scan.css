@@ -7,7 +7,8 @@
 .scan-viewfinder video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .scan-viewfinder--on video { opacity: 1; }
 .scan-frame { position: relative; width: 72%; height: 42%; border: 3px solid var(--color-brass); border-radius: 12px; }
-.scan-hint { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font-size: var(--text-sm);
+.scan-hint { position: absolute; bottom: 8px; max-width: calc(100% - 16px); margin: 0; padding: 4px 10px; border-radius: var(--radius-md);
+  background: var(--color-vinyl); /* readable over any camera picture */ text-align: center; font-size: var(--text-sm);
   font-weight: 600; color: var(--color-brass); /* on the dark viewfinder, in both themes */ }
 .scan-type { display: flex; flex-direction: column; gap: var(--space-2); }
 .scan-type label { font-weight: 700; font-size: var(--text-sm); }
@@ -31,3 +32,5 @@
 .scan-nomatch__title { margin: 0; font-family: var(--font-display); font-weight: 800; font-stretch: 75%; font-size: 28px; text-transform: uppercase; }
 .scan-nomatch p, .scan-nomatch ul { margin: 0; }
 .scan-nomatch ul { padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
+.scan-nomatch__discogs { display: flex; flex-direction: column; gap: var(--space-3); }
+.scan-nomatch__discogs .button { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }

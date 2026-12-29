@@ -4,6 +4,7 @@ import { ApiError } from '../api';
 import { useAuth } from '../AuthContext';
 import { AlreadyOwned, ordinal } from '../collection';
 import { forgetHandoff, gotIt, type Handoff } from '../handoff';
+import { FlashNotice } from './FlashNotice';
 import { useWishlist } from '../WishlistContext';
 
 type State = { kind: 'ask' } | { kind: 'duplicate'; copies: number } | { kind: 'added'; copyId: number; leftWishlist: boolean };
@@ -46,7 +47,7 @@ export function GotItPrompt({ handoff, onDone, onAdded }: { handoff: Handoff; on
     <p>You contacted {handoff.storeName}. If it's yours now, add it to your collection.</p>
     {state.kind === 'duplicate' && <p className="notice notice--warn" role="alert">
       <strong>You already own this pressing</strong> ({state.copies} {state.copies === 1 ? 'copy' : 'copies'}).</p>}
-    {error && <p role="alert" className="notice notice--danger">{error}</p>}
+    {error && <FlashNotice tone="error" onClose={() => setError(null)}>{error}</FlashNotice>}
     <div className="got-it__buttons">
       {auth.status !== 'signed-in'
         ? <Link className="button button--primary" to={`/sign-in?return_to=${encodeURIComponent(location.pathname)}`}>Sign in to add it to your collection</Link>

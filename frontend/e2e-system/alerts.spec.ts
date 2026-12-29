@@ -20,7 +20,9 @@ test('AC-25 an alert on a wishlist record lands in the inbox, and reading it cle
 
   await page.getByRole('link', { name: /^Inbox, \d+ new$/ }).click();
   await expect(page.getByRole('link', { name: /Rumours is in stock nearby/ }).first()).toBeVisible();
+  const read = page.waitForResponse((r) => r.url().endsWith('/api/me/notifications/read') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Mark all read' }).click();
+  await read;  // the count clears at once; wait for the save before reloading
   await page.reload();
   await expect(page.getByText('All caught up')).toBeVisible();
 });

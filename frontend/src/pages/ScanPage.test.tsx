@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../AuthContext';
 import { ScanPage } from './ScanPage';
@@ -31,8 +31,9 @@ function api(barcode: (code: string) => unknown, signedIn = true) {
   });
 }
 
-function renderPage() {
-  render(<MemoryRouter initialEntries={['/scan']}><AuthProvider><Routes><Route path="/scan" element={<ScanPage />} /></Routes></AuthProvider></MemoryRouter>);
+function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname + l.search}</output>; }
+function renderPage(path = '/scan') {
+  render(<MemoryRouter initialEntries={[path]}><AuthProvider><Routes><Route path="/scan" element={<><ScanPage /><Where /></>} /></Routes></AuthProvider></MemoryRouter>);
 }
 
 describe('Barcode scan (#50)', () => {
@@ -70,6 +71,44 @@ describe('Barcode scan (#50)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Scan another' }));
     expect(screen.queryByRole('heading', { name: 'No match for that barcode' })).toBeNull();
     expect(screen.getByLabelText('Barcode')).toHaveFocus();
+  });
+
+  it('AC-43 when Discogs has none either, it says so', async () => {
+    api((code) => ({ code, matches: [], discogs: 'none' }));
+    renderPage();
+    await userEvent.type(screen.getByLabelText('Barcode'), '000000000000{Enter}');
+    expect(await screen.findByRole('heading', { name: 'No match for that barcode' })).toBeVisible();
+    expect(screen.getByText("Discogs has no official vinyl for it either.")).toBeVisible();
+  });
+
+  it("AC-44 when Discogs couldn't be asked, it says so, and Try again asks again", async () => {
+    let tries = 0;
+    const fetch = api((code) => (++tries === 1 ? { code, matches: [], discogs: 'unavailable' } : { code, matches: [match()], discogs: null }));
+    renderPage();
+    await userEvent.type(screen.getByLabelText('Barcode'), '093624979357{Enter}');
+    expect(await screen.findByText("Couldn't check Discogs right now. Try again, or search by text.")).toBeVisible();
+    expect(screen.queryByText(/either/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Match found')).toBeVisible();
+    expect(fetch.mock.calls.filter(([url]) => url === '/api/barcode/093624979357')).toHaveLength(2);
+  });
+
+  it('AC-42 signed out, it offers to sign in and come back with the barcode', async () => {
+    api((code) => ({ code, matches: [], discogs: 'sign_in' }), false);
+    renderPage();
+    await userEvent.type(screen.getByLabelText('Barcode'), '0 93624 97935 7{Enter}');
+    expect(await screen.findByRole('link', { name: 'Sign in to look it up on Discogs' }))
+      .toHaveAttribute('href', '/sign-in?return_to=%2Fscan%3Fcode%3D093624979357');
+  });
+
+  it('AC-42 back from signing in, it looks the barcode up by itself, once', async () => {
+    const fetch = api((code) => ({ code, matches: [match()], discogs: null }));
+    renderPage('/scan?code=093624979357');
+    expect(await screen.findByText('Match found')).toBeVisible();
+    expect(screen.getByLabelText('Barcode')).toHaveValue('093624979357');
+    expect(screen.getByTestId('where')).toHaveTextContent('/scan');
+    expect(screen.getByTestId('where')).not.toHaveTextContent('code');
+    expect(fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/barcode/'))).toHaveLength(1);
   });
 
   it('checks the length before asking', async () => {
@@ -141,7 +180,7 @@ describe('Barcode scan (#50)', () => {
       const fetch = api(() => ({ matches: [] }));
       renderPage();
       await userEvent.click(screen.getByRole('button', { name: 'Start camera' }));
-      expect(await screen.findByText('Line up the barcode on the back sleeve')).toBeVisible();
+      expect(await screen.findByText("Hold your phone 6 to 8 inches away. The barcode doesn't need to fill the box.")).toBeVisible();
       await new Promise((r) => setTimeout(r, 600));  // two or three frames
       expect(inPage.detect.mock.calls.length).toBeGreaterThan(1);
       expect(fetch.mock.calls.some(([u]) => String(u).startsWith('/api/barcode/'))).toBe(false);

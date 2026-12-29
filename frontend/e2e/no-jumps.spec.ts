@@ -117,7 +117,7 @@ test('You opens complete from the header', async ({ page }) => {
   await slowFromNowOn(page, /\/api\/me\/settings$/);
   await openYou(page);
   await opensComplete(page, 'You');
-  await expect(page.getByRole('tab', { name: 'Profile' })).toBeVisible({ timeout: 500 });
+  await expect(page.getByRole('region', { name: 'Profile' })).toBeVisible({ timeout: 500 });
 });
 
 test('coming back to Nearby from Hold or buy shows its results at once', async ({ page }) => {

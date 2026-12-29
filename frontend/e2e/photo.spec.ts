@@ -41,7 +41,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     const state = await fakeApi(page);
     await page.goto('/you/profile');
-    const panel = page.getByRole('tabpanel', { name: 'Profile' });
+    const panel = page.getByRole('region', { name: 'Profile' });
     await expect(panel.getByRole('button', { name: 'Upload photo' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Remove photo' })).toHaveCount(0);
 

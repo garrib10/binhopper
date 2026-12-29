@@ -35,7 +35,7 @@ Version 1 ships the core loop plus account settings; everything that depends on 
 | Locate, hold, buy (hand-off to shop) | v1 | Core loop |
 | Collection with pressing + condition | v1 | Core loop |
 | Discogs import | v1 | Collectors won't start from zero |
-| Account settings ("You": 4 tabs mobile, 5 desktop) | v1 | Privacy controls, sign-in and account management |
+| Account settings ("You": one page, five sections) | v1 | Privacy controls, sign-in and account management |
 | Light + dark mode | v1 | Already designed; cheap with theme tokens |
 | Empty and error states | v1 | Needed the moment real data is involved |
 | Stock confirmation ("I saw it here") | v1 | Part of the launch data plan |
@@ -67,9 +67,9 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
    - From 1200 px it shows icons and labels. It can be collapsed to icons only, and the choice is remembered per browser. Collapsed, the record mark turns into "Expand sidebar" on hover or keyboard focus; on touch screens it always shows as the expand button.
    - From 900 to 1199 px, and on phones turned sideways, it is always icons only, with no expand button.
    - When labels are hidden, each item keeps its name for screen readers and shows it as a tooltip on hover or focus.
-   - The account shows the photo or initials and the username, and opens a menu: You, Settings, Sign out. If signing out fails, the menu says so and you stay signed in. Signed out, it is "Sign in", except on the sign-in screens (Sign in, Create account, Check your email, Verify, Forgot password, Reset password): there the space stays empty, without its divider, because the page has its own button (#250).
+   - The account shows the photo or initials and the username, and opens a menu: You, Settings, Dark mode (a switch; the menu stays open), Sign out. If signing out fails, the menu says so and you stay signed in. Signed out, it is "Sign in", except on the sign-in screens (Sign in, Create account, Check your email, Verify, Forgot password, Reset password): there the space stays empty, without its divider, because the page has its own button (#250).
    - Signed out, Wishlist and Collection open Sign in. That section shows as current there, in the sidebar and the bottom bar, so it's clear why (#250).
-4. **Header:** with the bottom bar: BINHOPPER, the search bar, the inbox and You (or Sign in; neither on the sign-in screens when signed out, #250). With the sidebar: the search bar and the inbox only.
+4. **Header:** with the bottom bar: BINHOPPER, the search bar, the inbox and You (or, signed out, the Dark mode switch and Sign in; no Sign in on the sign-in screens, #250). With the sidebar: the search bar and the inbox only.
    - Under 600 px the search bar has its own row.
    - From 600 px they share one row.
    - The search bar shows on every page (owner to confirm; the alternative is the Search section only).
@@ -204,10 +204,10 @@ Mockups: `design/mockups/rsd/` (#57). Works signed out, except your own list.
 2. Each copy records pressing, media grade and sleeve grade (M, NM, VG+, VG, G+, G, P), price paid, where bought, notes. Only the pressing is required; the rest can be added or changed anytime, and copies without a condition show an "Add condition" nudge in the grid and list.
 3. Adding a pressing you already own warns "You already own this pressing" and offers "Add as 2nd copy."
 4. Views: grid or list. On phones the list is one row per record (title and condition, then artist and pressing, then the date added) and the whole row opens your copy; from 600 px it's a table. Sort by recently added, artist A–Z, genre, year.
-5. The collection belongs to a signed-in account and shows records, artists, wishlist and duplicate counts, plus what it's worth to you (v1.2, #55):
+5. The collection belongs to a signed-in account and shows records, artists, wishlist and duplicate counts (a dash until they load, so the sort and view buttons never move, #300), plus what it's worth to you (v1.2, #55):
    - **Estimated value** (mockup `Owned.dc.html`) is on each copy's own page: Discogs' suggested price, in US dollars, for that pressing in the copy's saved media condition, with what you paid. It's asked for when the page opens, never saved, and asked again before it's six hours old. "Data provided by Discogs." links to the release. Only the release's number is sent to Discogs.
    - **When there's no estimate** the card says why: no media condition yet ("Add the media condition below and save to see an estimate."), Discogs has none for that pressing in that condition, or it couldn't be asked ("Couldn't get an estimate right now." with "Try again"). An answer that isn't a price in US dollars counts as couldn't be asked. The page never waits for Discogs' rate limit, and each account can ask 60 times an hour. The card is shown only when the API has `DISCOGS_TOKEN` and `DISCOGS_PRICE_ESTIMATES=true`. It's **off by default** (decided 2026-12-28): Discogs gives price suggestions only to accounts set up to sell.
-   - **You paid** on Collection adds up the prices written on your copies and says how many have one ("You paid $312.50 for 12 of 20 records."). There's no total estimated value: that would mean keeping Discogs' prices, or asking about every record on each visit.
+   - **You paid** on Collection, just above the records, adds up the prices written on your copies and says how many have one ("You paid $312.50 for 12 of 20 records."). There's no total estimated value: that would mean keeping Discogs' prices, or asking about every record on each visit.
    - Only the copy's owner ever sees either one, whatever the collection's privacy setting.
 6. Adding a copy, by any route, or changing a copy to another pressing, takes the album off the wishlist when the wish is for any pressing or for that pressing. A wish for a different specific pressing stays, so a user can keep hunting for a particular version.
 
@@ -257,7 +257,7 @@ Shops aren't in the app, so a hold is the collector's own record of what a shop 
    - **When the camera can't be used,** the page says why and keeps typing available: permission refused ("Allow it in your browser's settings"), the reader didn't load within 20 seconds ("Check your connection and try again"), or no camera at all ("This browser can't use a camera here").
    - **Typing the numbers under the bars** is always offered as a second way. Signed out works too.
 2. **Matching:** the barcode's digits (8 to 14) against the pressings' barcodes from the Discogs data, compared as digits only, with a 12-digit UPC and its 13-digit EAN form ("0" + UPC) counted as the same. Bootlegs (Discogs' "Unofficial Release") copy the real record's barcode, so scans leave them out. Up to 10 pressings, and catalog rows past their six-hour freshness never match. When none match, rule 5 asks Discogs.
-3. **Match found:** cover, title (to the album page), artist, pressing and label. Signed in: if you own that pressing, "You already own this pressing" with your copy's grades, "View my copy" and "Add as 2nd copy"; otherwise "Not in your collection" (and "· on your wishlist" when it is), "Compare prices" (Nearby stock) and "Add to collection", which opens the add form with this pressing chosen. "Scan another" starts over.
+3. **Match found:** cover, title (to the album page), artist, pressing and label. Signed in: if you own that pressing, "You already own this pressing" with your copy's grades, "View my copy" and "Add as 2nd copy"; otherwise "Not in your collection" (and "· on your wishlist" when it is), "Compare prices" (Nearby stock) and "Add to collection", which opens the add form with this pressing chosen. "Scan another" starts over. Back from any of these shows the same result, without scanning again; it's kept in the tab's memory for that visit only, and dropped on sign-out (#301).
 4. **No match** (mockup `ScanNoMatch.dc.html`): "No match for that barcode", why (older pressings often have none), what to try (the catalog number, the artist or title), "Search by text", "Scan another" and "Add it by hand". When Discogs was asked (rule 5), it also says what came of it: "Discogs has no official vinyl for it either.", or "Couldn't check Discogs right now. Try again, or search by text." with "Try again".
 5. **Asking Discogs** (#247): when the catalog has no pressing for the barcode, the API searches Discogs for it. Only the barcode's digits are sent.
    - **What it saves:** up to 10 official vinyl releases become albums and pressings, by the same rules as the monthly import. They are API data, so they go stale after six hours and the worker refreshes them. The scan then shows Match found as usual.
@@ -269,12 +269,17 @@ Shops aren't in the app, so a hold is the collector's own record of what a shop 
 
 ### Account settings ("You")
 
+Mockups: `design/mockups/you/` (#308).
+
 1. Opened from the profile button on every main screen: in the header on phones, in the account menu at the bottom of the sidebar on desktop (Navigation rules 3 and 4).
-2. Tabs: Profile, Settings, Privacy, Account (side tabs on desktop). A Notifications tab came with alerts in v1.1 (Alerts and notifications rule 4).
+2. One page with five sections, each in its own card: Profile, Settings, Notifications (Alerts and notifications rule 4), Privacy, Account (#308; tabs before v1.3).
+   - Jump links go to each section: a row under the name on phones, a list on the left on computers that stays in view. The one you're looking at is marked.
+   - Each section has its own address (`/you/privacy`), so links from before v1.3 still open the right place. Coming Back keeps your place on the page.
+   - A message about a setting shows with that setting.
 3. Profile: avatar (an uploaded photo, or initials without one; Profile photo rules), username, favorite genres, connected accounts (Discogs in v1; Spotify and Apple Music listen links need no account).
-4. Settings: home ZIP, default radius, current-location toggle (off by default), appearance (Light, Dark, Match system; default Match system). Appearance is chosen only here, not in the header; signed-out visitors follow their device.
+4. Settings: home ZIP, default radius, current-location toggle (off by default), appearance (Light, Dark, Match system; default Match system). A **Dark mode** switch flips between light and dark from anywhere (#309): in the account menu on computers (Navigation rule 3), and at the top of You on phones. It changes this same setting; on Match system it starts from what's showing. If saving to the account fails, the look still changes on this device and a message says so. Signed-out visitors get the switch in the phone header or the sidebar, kept on their device; until they use it they follow their device.
 5. Privacy: profile, collection and wishlist each set to Everyone or Only me (default Only me); a Friends option comes with the social features (Later). Export collection (CSV) and download all data.
-6. Account: email, sign-in method, password (reset by email), sign out, delete account with confirmation. Signing out goes to Search once the server confirms it; if it fails, you stay on the page, signed in, and it says so (Messages). Help pages, terms and privacy policy links arrive with the policies before launch.
+6. Account: email, sign-in method, password (reset by email), sign out, delete account with confirmation. Signing out goes to Search once the server confirms it; if it fails, you stay on the page, signed in, and it says so right under Sign out. A failed deletion says so right under the delete buttons. Only the latest of the two shows (#299, Messages). Help pages, terms and privacy policy links arrive with the policies before launch.
 
 ### Profile photo (v1.1)
 

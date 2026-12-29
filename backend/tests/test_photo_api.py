@@ -257,3 +257,33 @@ def test_uploads_are_rate_limited(client, sign_in):
     response = put(client, small)
     assert response.status_code == 429
     assert "Retry-After" in response.headers
+
+
+def test_AC_36_a_photo_sent_without_its_size_still_stops_at_10_mb(client, sign_in):  # #305
+    sign_in()
+    put(client, picture())
+
+    def pieces():
+        for _ in range(MAX_UPLOAD_BYTES // 1_000_000 + 2):
+            yield b"x" * 1_000_000
+    response = client.put(URL, content=pieces(), headers={"Content-Type": "image/jpeg"})
+    assert response.status_code == 413 and "over 10 MB" in response.json()["detail"]
+    assert client.get(URL).status_code == 200  # the old photo stays
+
+
+def test_AC_35_two_first_uploads_at_once_keep_one_photo(client, sign_in, session, monkeypatch):  # #305
+    sign_in()
+    put(client, picture(color=(200, 0, 0)))
+    real, missed = session.get, []
+
+    def not_there_yet(model, key, **kwargs):  # what the slower upload sees: no photo yet
+        if model is ProfilePhoto and not missed:
+            missed.append(True)
+            session.expunge(real(model, key))
+            return None
+        return real(model, key, **kwargs)
+    monkeypatch.setattr(session, "get", not_there_yet)
+    assert put(client, picture(color=(0, 0, 200))).status_code == 200
+    assert missed and session.scalar(select(func.count()).select_from(ProfilePhoto)) == 1
+    red, _, blue = stored(client).convert("RGB").getpixel((50, 50))
+    assert blue > red  # the later one

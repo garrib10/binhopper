@@ -42,8 +42,9 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | AddRecord.dc.html | Add a record: "Which record?" search, then the form (#187) | Collection rule 1 | v1.1 |
 | Import.dc.html | Import from Discogs | Discogs import | v1 |
 | Report.dc.html | Confirm stock + rate a shop | Nearby stock (reports) | v1 |
-| You.dc.html | Account settings, 4 tabs | Account settings | v1 |
-| NotifySettings.dc.html | Notification settings | Account settings | v1.1 |
+| you/*.dc.html | **You: one page, a card per section, with jump links** (#308), and where the sign-out and delete errors show (#299) | Account settings | v1.3 |
+| You.dc.html | Account settings, 4 tabs; replaced by you/ | Account settings | v1 |
+| NotifySettings.dc.html | Notification settings; replaced by you/ | Account settings | v1.1 |
 | EmptyRadius.dc.html | Empty: no stores in radius | Nearby stock rule 7 | v1 |
 | LocationDenied.dc.html | Error: location off, use ZIP | Onboarding | v1 |
 | StaleStock.dc.html | Warning: stale stock data | Nearby stock rule 5 | v1 |
@@ -67,5 +68,5 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | DesktopSearch.dc.html | Desktop: search + filters | Search | v1 |
 | DesktopAlbum.dc.html | Desktop: album | Album page | v1 |
 | DesktopCollection.dc.html | Desktop: collection | Collection | v1 |
-| DesktopYou.dc.html | Desktop: account settings, 5 tabs | Account settings | v1 |
+| DesktopYou.dc.html | Desktop: account settings, 5 tabs; replaced by you/ | Account settings | v1 |
 | Navigation.dc.html | Bottom bar, header and desktop sidebar (#174) | Navigation (app shell) | v1.1 |

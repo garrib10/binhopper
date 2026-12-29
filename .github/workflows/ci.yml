@@ -31,7 +31,13 @@ jobs:
           cache-dependency-path: backend/pyproject.toml
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: pytest
+      # Coverage is shown on the run's Summary page; it never fails a PR (#305).
+      - run: pytest --cov --cov-report=
+      - name: Show coverage
+        if: always()
+        continue-on-error: true
+        run: |
+          { echo "## Backend coverage (lines and branches)"; coverage report --format=markdown --skip-covered; } >> "$GITHUB_STEP_SUMMARY"
       - name: Test deployment verifier
         run: python -m unittest discover -s ../.github/scripts -p 'test_*.py'
 
@@ -86,7 +92,11 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm test
+      - run: npm run coverage
+      - name: Show coverage
+        if: always()
+        continue-on-error: true
+        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
       - run: npm run build
 
   e2e:

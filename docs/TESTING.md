@@ -105,11 +105,15 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 | Rule | Tests |
 | --- | --- |
 | Nearby stock rule 11 (#291): the chosen shop's card, outlines, keyboard, pins apart at every zoom, tiles while dragging; long names stay inside the card from 320 to 1920 px | `spreadPins.test.ts`, `StockMap.test.tsx`, `e2e/map-popup.spec.ts`, `e2e/nearby-stock.spec.ts` |
+| Account settings rule 2 (#308): one page, jump links, old links, Back, messages beside their setting; nothing cut off or overlapping from 320 to 1920 px, with long names and every error | `YouPage.test.tsx`, `e2e/you.spec.ts`, `e2e/a11y.spec.ts` |
+| Account settings rule 6 (#299): sign-out and delete errors under their own buttons, only the latest | `YouPage.test.tsx`, `e2e/you.spec.ts` |
+| Account settings rule 4, Dark mode switch (#309): both directions, from Match system, a failed save, quick flips, after a reload, signed in and out | `ThemeSwitch.test.tsx`, `e2e/theme-switch.spec.ts` |
 | Collection rule 1 (#187): Add a record searches, then fills in the form; the pencil changes the record | `CollectionPage.test.tsx`, `e2e/collection.spec.ts`, `e2e-system/collection.spec.ts` |
 | Collection rule 1, after adding (#180 B2): back to the album or to Collection with "Just added", and a link to the copy | `CollectionPage.test.tsx`, `e2e/collection.spec.ts` (B2), `e2e/lists.spec.ts`, `e2e-system/collection.spec.ts` |
 | UI audit picks (#180): Collection "+" and Import banner on phones (Q10), grades in one row (Q11), narrow headings (Q12, Q13), preview-address banner (B1) | `CollectionPage.test.tsx`, `AddressBanner.test.tsx`, `test_hosting.py`, `e2e/collection.spec.ts` (UI audit picks), `e2e/states.spec.ts` (Q13) |
 | Collection rule 2: only the pressing is required; "Add condition" nudge; every grade saves and lists | `test_collection_api.py` (all 7 × 7 grade pairs, pressing-only add), `CollectionPage.test.tsx`, `e2e-system/collection.spec.ts` (each grade through the UI) |
 | Collection rule 4: the list is a table on computers and one row per record on phones, with nothing cut off | `CollectionPage.test.tsx`, `e2e/collection.spec.ts` |
+| Collection rule 5 (#300): the sort and view buttons stay put when a slow first load finishes: full, empty, no prices, or an error | `CollectionPage.test.tsx`, `e2e/no-jumps.spec.ts` |
 | Collection rule 6: adding a copy, or switching one to another pressing, takes the album off the wishlist unless the wish is for another pressing | `test_collection_api.py` (add and edit), `test_handoff_api.py`, `test_discogs_import.py`, `CollectionPage.test.tsx`, `RecordPage.test.tsx`, `e2e-system/collection.spec.ts` (add, and the owner's edit steps) |
 | Discogs import rule 1: disconnect at any time, including during an import, which stops it | `test_discogs_import.py`, `ImportPage.test.tsx` |
 | Search rule 1: "Browse <genre or style> →" from the search box | `test_search_api.py`, `SearchPage.test.tsx`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts` |
@@ -118,7 +122,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 | Store profiles rules 1–4 (#53): shop page, stock summary, hours, new arrivals, wishlist matches, follow | `test_stores_api.py`, `StorePage.test.tsx`, `e2e/stores.spec.ts`, `e2e/a11y.spec.ts` (/stores/1 signed in and out), `e2e-system/stores.spec.ts` |
 | Alerts and notifications rules 1–6 (#51): Alert me, inbox, unread count, You › Notifications | `test_alerts_api.py`, `AlertsInbox.test.tsx`, `YouPage.test.tsx`, `e2e/alerts.spec.ts`, `e2e/a11y.spec.ts` (/inbox, alert, notifications), `e2e-system/alerts.spec.ts` |
 | Holds rules 1–8 (#52): I asked them to hold it, Holds, Hold expired, reminders | `test_holds_api.py`, `Holds.test.tsx`, `e2e/holds.spec.ts`, `e2e/a11y.spec.ts` (/holds, /holds/1, /holds/2), `e2e-system/holds.spec.ts` |
-| Barcode scan rules 1–4 (#50): camera (BarcodeDetector) and typed barcode, match, no match | `test_scan_api.py`, `ScanPage.test.tsx` (camera mocked), `e2e/scan.spec.ts`, `e2e/a11y.spec.ts` (/scan signed in and out), `e2e-system/scan.spec.ts` |
+| Barcode scan rules 1–4 (#50): camera (BarcodeDetector) and typed barcode, match, no match; Back keeps the result (#301) | `test_scan_api.py`, `ScanPage.test.tsx` (camera mocked), `e2e/scan.spec.ts`, `e2e/a11y.spec.ts` (/scan signed in and out), `e2e-system/scan.spec.ts` |
 | Privacy › Policies: both pages signed out, 18+, linked from the footer, You › Account, sign-up and sign-in | `LegalPages.test.tsx`, `YouPage.test.tsx`, `e2e/a11y.spec.ts` (both pages, axe + 44 px), `visual/screens.spec.ts` (privacy) |
 
 ## Test data
@@ -174,10 +178,49 @@ and Labeler. Required before merging:
 `integration` (#94) and `system` (#95) run on every PR once merged. Add them to the rulesets
 after they have run once (see [BRANCHING.md › One-time GitHub settings](BRANCHING.md#one-time-github-settings)).
 
+## Test coverage
+
+Coverage shows which lines the tests run, so gaps are easy to spot. Every PR's CI run lists it on
+the run's **Summary** page, lowest first. It never fails a PR: a number is a poor reason to
+merge or not (#305).
+
+Run it yourself: `pytest --cov` in `backend/`, `npm run coverage` in `frontend/`.
+
+| | Before #305 | After |
+| --- | ---: | ---: |
+| Backend, lines and branches | 95% | 98% |
+| Frontend, lines | 93% | 95% |
+| Frontend, branches | 82% | 84% |
+
+The frontend numbers count unit tests only. Browser tests (`e2e/`) aren't counted, so a low
+number there can still be well tested.
+
+**Filled in #305,** the paths where a miss would hurt most:
+
+- Every `/api/me` route refuses signed-out visitors, and another person's things answer 404 and don't change (`test_private_routes.py`; new routes are picked up by themselves)
+- Google sign-in and email links that go wrong, account deletion, photos (`test_auth_google.py`, `test_auth_api.py`, `test_account_api.py`, `test_photo_api.py`, `AuthPages.test.tsx`)
+- The worker and monitoring (`test_worker.py`, `test_monitoring.py`)
+- Saving or removing a copy, holds and the Discogs import when the server refuses or is down (`CollectionPage.test.tsx`, `Holds.test.tsx`, `ImportPage.test.tsx`)
+
+**Known gaps, left on purpose:**
+
+| Where | Why |
+| --- | --- |
+| `StockMap.tsx`, `RouteMap.tsx`, `OnlineSellers.tsx` | They need a real browser: covered by `e2e/nearby-stock.spec.ts` and the route tests instead |
+| `rate_limit.py`, `db.py` | MySQL deadlock retries and clean-up that runs at random: hard to cause on demand |
+| `discogs.py` | Waiting and retrying against the real Discogs, which tests never call |
+
 ## Performance baseline
 
-k6 load tests for nearby stock and search (`perf/`, #71), run on demand with Actions ›
-Performance baseline. 10 virtual users for a minute each, against MySQL with the sample seed.
+k6 load tests for nearby stock and search (`perf/`, #71). They run on every pull request into
+`staging` and `main` (#310), so a slowdown shows before it reaches people, and by hand with
+Actions › Performance baseline. They don't run on pull requests into `develop`: about four minutes
+each for little gain. 10 virtual users for a minute each, against MySQL with the sample seed. Any
+answer other than 200 is printed in the log.
+
+It isn't a required check yet: a red run doesn't block merging, but look at it before you do.
+Making it required is the owner's choice, once it has run on a few promotions.
+
 Baseline recorded 2026-10-29 on a local Mac (API with 2 workers, MySQL 8.4 in Docker):
 
 | Endpoint | Median | p95 | Threshold (fails the run) |
@@ -189,6 +232,15 @@ Baseline recorded 2026-10-29 on a local Mac (API with 2 workers, MySQL 8.4 in Do
 Zero errors across 2,621 requests. Thresholds sit about 4–5× above the baseline to absorb
 slower CI runners; if a change legitimately needs more, record the new numbers here and raise
 the threshold in the same PR.
+
+**On GitHub's machines** (six runs in a row on 2026-12-29, no failed requests, #310), p95 was 10–15 ms for stock and 16–104 ms for search and
+browse, so the limits don't fail a good pull request on a slow machine. With half a second added to
+every answer on purpose, p95 was about 515 ms and the run failed.
+
+**Page load speed: not tested, on purpose (2026-12-29, #310).** Timing a real page on GitHub's
+shared machines swings too much to trust, and it wouldn't include Vercel's network. The main script
+is 183 KB compressed, and the barcode reader loads only on Scan. Look at it again if the app starts
+to feel slow, or if that script grows past about 250 KB.
 
 ### Search on a large catalog (#260)
 

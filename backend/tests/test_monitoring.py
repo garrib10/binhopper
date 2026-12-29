@@ -125,3 +125,41 @@ def test_monitors_reach_the_database_check_without_the_proxy_secret(client, monk
     monkeypatch.setattr(settings, "origin_secret", "s3cret")
     assert client.get("/api/health/db").status_code == 200
     assert client.get("/api/search?q=ru").status_code == 403
+
+
+@pytest.fixture
+def quiet_logging(monkeypatch):
+    """setup_logging() changes Python's shared loggers: put them back afterwards."""
+    loggers = [logging.getLogger(name) for name in ("", "uvicorn")]
+    before = [(logger, list(logger.handlers), logger.level) for logger in loggers]
+    monkeypatch.setattr(monitoring, "_listener", None)
+    # Alembic's logging setup (the migration tests) switches off every logger that already exists.
+    for name in ("uvicorn", "uvicorn.error", "app.test"):
+        monkeypatch.setattr(logging.getLogger(name), "disabled", False)
+    yield
+    if monitoring._listener is not None:
+        monitoring._listener.stop()
+    for logger, handlers, level in before:
+        logger.handlers[:], logger.level = handlers, level
+
+
+def test_with_both_settings_only_warnings_and_errors_ship_once_each(monkeypatch, quiet_logging):  # #305
+    sent = []
+
+    class Recorder(logging.Handler):
+        def __init__(self, *_):
+            super().__init__(logging.WARNING)
+
+        def emit(self, record):
+            sent.append(record.getMessage())
+    monkeypatch.setattr(monitoring, "BetterStackHandler", Recorder)
+    monkeypatch.setattr(monitoring.settings, "logs_ingest_url", "https://in.example.betterstackdata.com")
+    monkeypatch.setattr(monitoring.settings, "logs_source_token", "src-token")
+    monitoring.setup_logging("api")
+    monitoring.setup_logging("api")  # a second call must not send everything twice
+    logging.getLogger("app.test").info("just chatter")
+    logging.getLogger("app.test").warning("shelf is wobbly")
+    logging.getLogger("uvicorn.error").error("request failed")
+    monitoring._listener.stop()
+    monitoring._listener = None
+    assert sent == ["shelf is wobbly", "request failed"]

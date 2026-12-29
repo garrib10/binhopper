@@ -86,6 +86,29 @@ describe('Profile photo', () => {
     expect(typeof decoded === 'object' && decoded.close).toHaveBeenCalled();  // the decoded photo is freed
   });
 
+  it('AC-35 arrow keys and dragging move the photo, never past its edge (#305)', async () => {
+    const fetch = api();
+    renderProfile();
+    await screen.findByRole('button', { name: 'Upload photo' });
+    await user().upload(screen.getByLabelText('Choose a photo'), png());
+    await photoLoads();
+    const frame = screen.getByRole('group', { name: 'Photo position' });
+    const crop = async () => {
+      fetch.mockClear();
+      await userEvent.click(screen.getByRole('button', { name: 'Save photo' }));
+      await waitFor(() => expect(fetch.mock.calls.some(([, i]) => i?.method === 'PUT')).toBe(true));
+      return new URL(String(fetch.mock.calls.find(([, i]) => i?.method === 'PUT')![0]), 'http://x').searchParams;
+    };
+    for (let i = 0; i < 40; i++) fireEvent.keyDown(frame, { key: 'ArrowLeft' });  // far past the left edge
+    fireEvent.keyDown(frame, { key: 'a' });  // any other key does nothing
+    fireEvent.pointerDown(frame, { clientX: 160, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(frame, { clientX: 100, clientY: 100, pointerId: 1 });  // 60 px back
+    fireEvent.pointerUp(frame, { pointerId: 1 });
+    fireEvent.pointerMove(frame, { clientX: 0, clientY: 0, pointerId: 1 });  // let go: no longer moves
+    const sent = Object.fromEntries(await crop());
+    expect(sent).toEqual({ x: '0.1667', y: '0.0000', size: '1.0000' });  // 60 of the 360 px it's drawn at
+  });
+
   it('AC-36 a GIF is refused before uploading, with the reason', async () => {
     const fetch = api();
     renderProfile();

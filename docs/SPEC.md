@@ -217,6 +217,7 @@ Mockups: `design/mockups/rsd/` (#57). Works signed out, except your own list.
 2. Wantlist items go to the wishlist, unless the user already owns that pressing. Collection items keep the pressing only and follow Collection rule 6. Discogs' condition grades and notes are restricted user data under Discogs' API terms and aren't copied; the user adds their own condition afterwards. This stays until Discogs agrees in writing to more (#119).
 3. Records already in the app are matched by Discogs release ID and skipped. The summary shows added, wishlisted and skipped counts.
 4. The import runs in the worker, through the same 60-per-minute Discogs queue as the catalog and inventory sync; the Import screen shows progress. Releases not in the catalog yet are looked up by the worker and land when found ("being looked up"); ones still unknown after a day are left out and counted. Two copies of a release in the Discogs collection come in as two copies; a pressing the user owned before the import is skipped.
+5. **If something goes wrong** (#320), it stays with that import: other people's imports and the catalog lookups carry on. When Discogs can't be reached, the import tries again on the next pass. An answer that can't be read is tried five passes in a row (about 25 minutes); then the import stops, says why on the Import screen, and keeps what came in. Starting it again adds nothing twice.
 
 ### Store profiles (v1.1)
 

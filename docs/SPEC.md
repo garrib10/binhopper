@@ -295,7 +295,7 @@ Mockups: `You.dc.html` (Photo row) and `DesktopYou.dc.html` (avatar with "Upload
 
 ## Data model
 
-Twenty-seven tables cover v1 to v1.2 so far in MySQL 8: the fourteen below, the album\_genres join table, four sign-in tables (sessions, auth\_tokens, oauth\_states, rate\_limit\_hits) and three Discogs import tables (discogs\_accounts, import\_jobs, import\_pending), plus four for Record Store Day (drop\_days, drop\_releases, drop\_shops, drop\_picks). Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
+Thirty-one tables cover v1 to v1.3 in MySQL 8: the twenty-two below, and nine supporting ones: album\_genres (genres and styles of each album), oauth\_states and rate\_limit\_hits (sign-in), discogs\_accounts, import\_jobs and import\_pending (Discogs import), catalog\_jobs and discogs\_calls (the worker's queue and its call limit), and zip\_codes. Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
 
 | Table | Key fields | Relates to |
 | --- | --- | --- |

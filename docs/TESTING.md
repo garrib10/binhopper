@@ -109,6 +109,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 | Account settings rule 6 (#299): sign-out and delete errors under their own buttons, only the latest | `YouPage.test.tsx`, `e2e/you.spec.ts` |
 | Account settings rule 4, Dark mode switch (#309): both directions, from Match system, a failed save, quick flips, after a reload, signed in and out | `ThemeSwitch.test.tsx`, `e2e/theme-switch.spec.ts` |
 | Collection rule 1 (#187): Add a record searches, then fills in the form; the pencil changes the record | `CollectionPage.test.tsx`, `e2e/collection.spec.ts`, `e2e-system/collection.spec.ts` |
+| Alerts and notifications rules 1 to 5 (#311): every kind, everything that must stay quiet, digests at 6 pm Eastern all year, the bell and the inbox asking at once, the longest names, a late count | `test_alerts_api.py`, `test_concurrency.py`, `test_seed_notifications.py`, `InboxLink.test.tsx` |
 | Collection rule 1, after adding (#180 B2): back to the album or to Collection with "Just added", and a link to the copy | `CollectionPage.test.tsx`, `e2e/collection.spec.ts` (B2), `e2e/lists.spec.ts`, `e2e-system/collection.spec.ts` |
 | Messages rule 1, sending the sign-up link again (#321): refusals and no connection are errors, one message at a time, on all three pages that offer it | `AuthPages.test.tsx`, `e2e/auth.spec.ts` |
 | UI audit picks (#180): Collection "+" and Import banner on phones (Q10), grades in one row (Q11), narrow headings (Q12, Q13), preview-address banner (B1) | `CollectionPage.test.tsx`, `AddressBanner.test.tsx`, `test_hosting.py`, `e2e/collection.spec.ts` (UI audit picks), `e2e/states.spec.ts` (Q13) |
@@ -320,3 +321,18 @@ link evidence and private-address rejection. AC-01 tests exclude inactive shops
 from nearby stock and search/album/artist summaries and inventory scheduling.
 `test_migrations.py` checks legacy-key backfill. The system suite checks public
 OSM attribution at both widths. No tests/CI read data/raw or fetch real services.
+
+## Checking notifications by hand on staging (#311)
+
+`backend/scripts/seed_notifications.py` gives one account one of each notification, plus stock that
+must *not* notify (too far, too expensive, too worn, sold; all named WRONG). Staging and local only:
+it refuses in production.
+
+1. Set a home ZIP in You › Settings on staging, and note your username.
+2. In Railway › staging › `api` › Settings, add `&& python -m scripts.seed_notifications <username>` to the
+   end of the pre-deploy command, and redeploy.
+3. Open the app. The inbox should have five notifications: in stock, price drop, two new arrivals,
+   a hold that ends soon and a hold that has ended. Nothing should say WRONG.
+4. Open each one: it should lead to the right shop, album or hold, and the bell should count down.
+5. To check a setting (a kind turned off, Daily, Weekly), change it in You › Notifications and redeploy: each run starts over.
+6. When you're done, run it once with `--remove` after the username, then take it out of the pre-deploy command.

@@ -176,8 +176,14 @@ test('#291 the route map has the same card, and outlines the stop', async ({ pag
   await expect(page.locator('.route-stop[aria-current]')).toContainText(stop.name);
   expect(await jumbled(page)).toEqual([]);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await pin(page, 2).click();
+  // With the first card open and the map at rest, the next stop can still be reached.
+  await page.waitForTimeout(400);  // longer than the map's slide
+  await pin(page, 2).click({ timeout: 5000 });
   await expect(page.getByRole('dialog')).toContainText('from the last stop');
+  // A card can cover a pin above it; closing it uncovers that pin.
+  await page.getByRole('button', { name: 'Close' }).click();
+  await pin(page, 1).click({ timeout: 5000 });
+  await expect(page.getByRole('dialog')).toContainText('from the start');
 });
 
 test('#291 on computers the map slides so the whole card shows, even for a pin at the very edge', async ({ page }) => {

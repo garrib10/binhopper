@@ -40,8 +40,10 @@ export function ShopMap({ pins, center, radiusMi, route = false, chosen, onChoos
     const made = L.map(container.current, { scrollWheelZoom: false, fadeAnimation: false, zoomAnimation: false });
     if (route) {
       const points = [start, ...shops.map((s): L.LatLngTuple => [s.lat, s.lng])];
-      // Room for the pins, and for the zoom buttons at the top left.
-      made.fitBounds(L.latLngBounds(points), { paddingTopLeft: [84, 32], paddingBottomRight: [32, 32], maxZoom: 14, animate: false });
+      // Room for the pins, the zoom buttons at the top left and the credits at the bottom. A tall map (computers)
+      // also has room for a card above the top stop: sliding to fit it would push the last stop out of reach.
+      const top = made.getSize().y >= 480 ? 220 : 32;
+      made.fitBounds(L.latLngBounds(points), { paddingTopLeft: [84, top], paddingBottomRight: [32, 48], maxZoom: 14, animate: false });
       L.polyline(points, { className: 'route-line', interactive: false }).addTo(made);
     } else {
       made.setView(start, 10);

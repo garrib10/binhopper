@@ -3,8 +3,7 @@
 .stock-map .shop-marker { display: grid; place-items: center; }
 .shop-marker > span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); font: 700 var(--text-sm) var(--font-body); }
 .shop-marker--chosen > span { box-shadow: 0 0 0 2.5px var(--color-map-halo); }  /* only the chosen one has an outline */
-.shop-marker:focus-visible { outline: none; }
-.shop-marker:focus-visible > span { outline: 3px solid var(--color-map-ink); outline-offset: 3px; }
+.shop-marker:focus-visible { border-radius: 50%; outline: 3px solid var(--color-map-ink); outline-offset: -1px; }
 .stock-map .zip-center { border: 3px solid var(--color-map-halo); border-radius: 50%; background: var(--color-map-ink); }
 .stock-map .pin-spot { border-radius: 50%; background: var(--color-map-ink); }
 .stock-map .pin-line { stroke: var(--color-map-ink); stroke-width: 2; }

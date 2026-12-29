@@ -67,9 +67,9 @@ Mockup: `design/mockups/Navigation.dc.html` (#174).
    - From 1200 px it shows icons and labels. It can be collapsed to icons only, and the choice is remembered per browser. Collapsed, the record mark turns into "Expand sidebar" on hover or keyboard focus; on touch screens it always shows as the expand button.
    - From 900 to 1199 px, and on phones turned sideways, it is always icons only, with no expand button.
    - When labels are hidden, each item keeps its name for screen readers and shows it as a tooltip on hover or focus.
-   - The account shows the photo or initials and the username, and opens a menu: You, Settings, Sign out. If signing out fails, the menu says so and you stay signed in. Signed out, it is "Sign in", except on the sign-in screens (Sign in, Create account, Check your email, Verify, Forgot password, Reset password): there the space stays empty, without its divider, because the page has its own button (#250).
+   - The account shows the photo or initials and the username, and opens a menu: You, Settings, Dark mode (a switch; the menu stays open), Sign out. If signing out fails, the menu says so and you stay signed in. Signed out, it is "Sign in", except on the sign-in screens (Sign in, Create account, Check your email, Verify, Forgot password, Reset password): there the space stays empty, without its divider, because the page has its own button (#250).
    - Signed out, Wishlist and Collection open Sign in. That section shows as current there, in the sidebar and the bottom bar, so it's clear why (#250).
-4. **Header:** with the bottom bar: BINHOPPER, the search bar, the inbox and You (or Sign in; neither on the sign-in screens when signed out, #250). With the sidebar: the search bar and the inbox only.
+4. **Header:** with the bottom bar: BINHOPPER, the search bar, the inbox and You (or, signed out, the Dark mode switch and Sign in; no Sign in on the sign-in screens, #250). With the sidebar: the search bar and the inbox only.
    - Under 600 px the search bar has its own row.
    - From 600 px they share one row.
    - The search bar shows on every page (owner to confirm; the alternative is the Search section only).
@@ -265,7 +265,7 @@ Shops aren't in the app, so a hold is the collector's own record of what a shop 
 1. Opened from the profile button on every main screen: in the header on phones, in the account menu at the bottom of the sidebar on desktop (Navigation rules 3 and 4).
 2. Tabs: Profile, Settings, Privacy, Account (side tabs on desktop). A Notifications tab came with alerts in v1.1 (Alerts and notifications rule 4).
 3. Profile: avatar (an uploaded photo, or initials without one; Profile photo rules), username, favorite genres, connected accounts (Discogs in v1; Spotify and Apple Music listen links need no account).
-4. Settings: home ZIP, default radius, current-location toggle (off by default), appearance (Light, Dark, Match system; default Match system). Appearance is chosen only here, not in the header; signed-out visitors follow their device.
+4. Settings: home ZIP, default radius, current-location toggle (off by default), appearance (Light, Dark, Match system; default Match system). A **Dark mode** switch flips between light and dark from anywhere (#309): in the account menu on computers (Navigation rule 3), and at the top of You on phones. It changes this same setting; on Match system it starts from what's showing. If saving to the account fails, the look still changes on this device and a message says so. Signed-out visitors get the switch in the phone header or the sidebar, kept on their device; until they use it they follow their device.
 5. Privacy: profile, collection and wishlist each set to Everyone or Only me (default Only me); a Friends option comes with the social features (Later). Export collection (CSV) and download all data.
 6. Account: email, sign-in method, password (reset by email), sign out, delete account with confirmation. Signing out goes to Search once the server confirms it; if it fails, you stay on the page, signed in, and it says so (Messages). Help pages, terms and privacy policy links arrive with the policies before launch.
 

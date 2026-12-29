@@ -43,6 +43,7 @@ import { InboxPage } from './pages/InboxPage';
 import { ScanPage } from './pages/ScanPage';
 import { AddressBanner } from './components/AddressBanner';
 import { ProfileLink } from './components/Account';
+import { VisitorThemeSwitch } from './components/ThemeSwitch';
 import { ScrollToTop } from './components/ScrollToTop';
 import { BrandMark, MainNav, Sidebar, useSidebar } from './components/MainNav';
 
@@ -125,6 +126,7 @@ export function AppShell() {
     {phone && <Link className="app-header__brand" to="/search"><BrandMark />Binhopper</Link>}
     <SearchEntry />
     <InboxLink />
+    {phone && <VisitorThemeSwitch />}
     {phone && <ProfileLink />}
   </div></header>;
   return <ThemeContext.Provider value={{ theme, setTheme }}>

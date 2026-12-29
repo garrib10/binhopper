@@ -406,6 +406,7 @@ class ImportJob(Base):
     wishlisted: Mapped[int] = mapped_column(Integer, default=0)
     skipped: Mapped[int] = mapped_column(Integer, default=0)
     unmatched: Mapped[int] = mapped_column(Integer, default=0)
+    bad_passes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # in a row that couldn't be read
     error: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)

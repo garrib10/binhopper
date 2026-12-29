@@ -10,7 +10,8 @@ from sqlalchemy import func, select
 
 from app.config import settings
 from app.discogs import RequestQueue
-from app.discogs_import import drain_imports
+from app import worker
+from app.discogs_import import MAX_BAD_PASSES, drain_imports
 from app.main import app
 from app.models import (
     Album, Artist, CatalogJob, CollectionItem, DiscogsAccount, ImportJob, ImportPending, Pressing, User,
@@ -360,3 +361,147 @@ def test_an_outage_pauses_the_import_and_the_next_pass_finishes_it(client, sign_
     session.refresh(job)
     assert job.status == "done"
     assert session.scalar(select(func.count()).select_from(CollectionItem)) == 2  # and not doubled
+
+
+# --- One import's problem stays its own (#320) -------------------------------------------------
+
+def page_of(*items):
+    return {"pagination": {"page": 1, "pages": 1}, "releases": list(items)}
+
+
+NOT_READABLE = {
+    "a web page instead of JSON": httpx.Response(200, text="<html>Down for maintenance</html>"),
+    "JSON that isn't a page": httpx.Response(200, json=["surprise"]),
+    "a page with no list": httpx.Response(200, json={"pagination": {"page": 1, "pages": 1}}),
+    "a page with no page count": httpx.Response(200, json={"releases": [{"id": 101}]}),
+    "a release with no ID": httpx.Response(200, json=page_of({"id": 101}, {"title": "No ID"})),
+    "a release with an empty ID": httpx.Response(200, json=page_of({"id": 101}, {"id": None})),
+    "a release with ID 0": httpx.Response(200, json=page_of({"id": 101}, {"id": 0})),
+}
+
+
+class Mixed(FakeDiscogs):
+    """bad_user's collection answers `bad` (when set); everyone else's, and the catalog, work."""
+
+    bad = None
+
+    def handler(self, request):
+        if self.bad is not None and "/users/bad_user/" in request.url.path:
+            return httpx.Response(self.bad.status_code, content=self.bad.content)
+        if request.url.path == "/masters/7":
+            return httpx.Response(200, json={"id": 7, "title": "Blue", "year": 1971, "genres": ["Folk"], "styles": [],
+                                             "artists": [{"id": 9, "name": "Joni Mitchell"}]})
+        return super().handler(request)
+
+
+def two_imports(session, sign_in, client):
+    """An import that will go wrong, queued before one that won't, and a catalog lookup after both."""
+    jobs = []
+    for name in ("bad_user", "good_user"):
+        user = User(username=name, email=f"{name}@example.com")
+        session.add(user)
+        session.flush()
+        session.add(DiscogsAccount(user_id=user.id, username=name, token_enc=encrypt("t"), secret_enc=encrypt("s"), connected_at=NOW))
+        jobs.append(ImportJob(user_id=user.id, status="queued", created_at=NOW, added=0, wishlisted=0, skipped=0, unmatched=0,
+                              collection_page=1, wantlist_page=None))
+    session.add_all([*jobs, CatalogJob(kind="masters", discogs_id=7, next_fetch=NOW)])
+    session.commit()
+    return jobs
+
+
+def copies(session, job):
+    return session.scalar(select(func.count()).select_from(CollectionItem).where(CollectionItem.user_id == job.user_id))
+
+
+@pytest.mark.parametrize("bad", NOT_READABLE.values(), ids=NOT_READABLE.keys())
+def test_320_an_answer_that_cannot_be_read_stops_nothing_else(client, sign_in, session, catalog, bad):
+    broken, fine = two_imports(session, sign_in, client)
+    discogs = Mixed(collection=[collection_item(101), collection_item(102)])
+    discogs.bad = bad
+    worker.drain(queue_for(session, discogs), now=lambda: NOW)
+    session.expire_all()
+    assert (fine.status, fine.added) == ("done", 2)
+    assert session.scalar(select(Album.id).where(Album.discogs_master_id == 7)) is not None  # the lookup after them ran
+    assert broken.status in ("queued", "running") and broken.error is None  # tried again next pass
+    assert (broken.added, copies(session, broken), broken.collection_page) == (0, 0, 1)  # nothing from half a page
+
+
+def test_320_it_recovers_when_discogs_does_and_the_count_starts_over(client, sign_in, session, catalog):
+    broken, _ = two_imports(session, sign_in, client)
+    discogs = Mixed(collection=[collection_item(101), collection_item(999), collection_item(102)])
+    # An unknown release saves the page so far, so an entry after it could double what came before.
+    discogs.bad = httpx.Response(200, json=page_of({"id": 101}, {"id": 999}, {"title": "No ID"}))
+    for n in range(MAX_BAD_PASSES - 1):
+        drain_imports(queue_for(session, discogs), now=lambda n=n: NOW + timedelta(minutes=5 * n))
+    session.expire_all()
+    assert broken.status in ("queued", "running") and broken.bad_passes == MAX_BAD_PASSES - 1
+    discogs.bad = None
+    drain_imports(queue_for(session, discogs), now=lambda: NOW + timedelta(hours=1))
+    session.expire_all()
+    assert (broken.status, broken.added, copies(session, broken), broken.bad_passes) == ("running", 2, 2, 0)  # 999 is being looked up
+    session.add(Pressing(album_id=catalog[101].album_id, discogs_release_id=999))
+    session.commit()
+    drain_imports(queue_for(session, discogs), now=lambda: NOW + timedelta(hours=2))
+    session.expire_all()
+    assert (broken.status, copies(session, broken)) == ("done", 3)
+
+
+def test_320_it_gives_up_says_why_keeps_what_came_in_and_a_new_try_adds_nothing_twice(client, sign_in, session, catalog):
+    user = sign_in()
+    connect(client, session, user)
+
+    class SecondPageBroken(FakeDiscogs):
+        broken = True
+
+        def handler(self, request):
+            if self.broken and request.url.params.get("page") == "2":
+                return httpx.Response(200, text="<html>")
+            return super().handler(request)
+
+    discogs = SecondPageBroken(collection=[collection_item(r) for r in (101, 102, 103)], per_page=2)
+    job = run(session, discogs, user, wantlist=False)
+    for n in range(MAX_BAD_PASSES - 1):
+        assert client.get("/api/me/import/discogs").json()["job"]["status"] in ("queued", "running")
+        drain_imports(queue_for(session, discogs), now=lambda n=n: NOW + timedelta(minutes=5 * n))
+    view = client.get("/api/me/import/discogs").json()["job"]
+    assert (view["status"], view["added"]) == ("failed", 2)
+    assert "couldn't read" in view["error"] and "Try again" in view["error"] and view["finished_at"]
+    asked = len(discogs.requests)
+    drain_imports(queue_for(session, discogs), now=lambda: NOW + timedelta(hours=1))
+    assert len(discogs.requests) == asked  # it really stopped
+
+    discogs.broken = False
+    again = run(session, discogs, user, wantlist=False, created=NOW + timedelta(hours=2))
+    assert (again.status, again.added, again.skipped) == ("done", 1, 2)  # AC-11
+    session.expire_all()
+    assert copies(session, job) == 3
+
+
+def test_320_no_connection_is_tried_again_for_as_long_as_it_takes(client, sign_in, session, catalog):
+    broken, fine = two_imports(session, sign_in, client)
+    discogs = Mixed(collection=[collection_item(101)])
+    discogs.bad = httpx.Response(503)
+    for n in range(MAX_BAD_PASSES + 2):
+        drain_imports(queue_for(session, discogs), now=lambda n=n: NOW + timedelta(minutes=5 * n))
+    session.expire_all()
+    assert broken.status in ("queued", "running") and broken.bad_passes == 0 and fine.status == "done"
+
+
+def test_320_disconnecting_while_a_bad_answer_is_on_its_way_stays_disconnected(client, sign_in, session, catalog):
+    broken, fine = two_imports(session, sign_in, client)
+    discogs = Mixed(collection=[collection_item(101)])
+    discogs.bad = httpx.Response(200, text="<html>")
+    plain = discogs.handler
+
+    def handler(request):
+        if "bad_user" in request.url.path:
+            job = session.get(ImportJob, broken.id)
+            job.status, job.error = "failed", "Discogs was disconnected"
+            session.commit()
+        return plain(request)
+
+    discogs.handler = handler
+    drain_imports(queue_for(session, discogs), now=lambda: NOW)
+    session.expire_all()
+    assert (broken.status, broken.error, broken.bad_passes) == ("failed", "Discogs was disconnected", 0)
+    assert fine.status == "done"

@@ -186,17 +186,17 @@ test('#291 the route map has the same card, and outlines the stop', async ({ pag
   await expect(page.getByRole('dialog')).toContainText('from the start');
 });
 
-test('#291 on computers the map slides so the whole card shows, even for a pin at the very edge', async ({ page }) => {
-  test.skip(phone(page), 'phones show the card under the map');
-  await open(page);
-  const map = (await page.locator('.stock-map').boundingBox())!;
-  for (const edge of ['top', 'left', 'right', 'bottom'] as const) {
-    await page.reload();
+for (const edge of ['top', 'left', 'right', 'bottom'] as const) {
+  test('#291 on computers the map slides so the whole card shows, even for a pin at the ' + edge, async ({ page }) => {
+    test.skip(phone(page), 'phones show the card under the map');
+    await open(page);
+    const map = (await page.locator('.stock-map').boundingBox())!;
     const at = (await pin(page, 3).boundingBox())!;
     const x = at.x + 22, y = at.y + 22;
     const to = { top: [map.x + map.width / 2, map.y + 26], left: [map.x + 26, map.y + map.height / 2],
       right: [map.x + map.width - 26, map.y + map.height / 2], bottom: [map.x + map.width / 2, map.y + map.height - 40] }[edge];
-    const from = [map.x + map.width / 2 + 60, map.y + map.height - 60];  // an empty spot to drag from
+    // An empty spot to drag from, with room to go: Firefox loses the mouse once it leaves the window.
+    const from = [map.x + map.width / 2 + 60, edge === 'bottom' ? map.y + 60 : map.y + map.height - 60];
     await page.mouse.move(from[0], from[1]);
     await page.mouse.down();
     await page.mouse.move(from[0] + to[0] - x, from[1] + to[1] - y, { steps: 5 });
@@ -206,8 +206,8 @@ test('#291 on computers the map slides so the whole card shows, even for a pin a
     await pin(page, 3).click();
     await expect.poll(() => inside(page, '.shop-popup__card', '.stock-map'), `the card for a pin at the ${edge}`).toBe(true);
     expect(await inside(page, '.shop-marker--chosen', '.stock-map'), `the pin at the ${edge}`).toBe(true);
-  }
-});
+  });
+}
 
 test('#291 the Record Store Day route has the same card, and outlines the stop', async ({ page }) => {
   await fakeApi(page);

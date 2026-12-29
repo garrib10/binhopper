@@ -17,6 +17,7 @@ dependencies = [
     "argon2-cffi>=25.1",
     "PyJWT[crypto]>=2.15",
     "pillow>=13,<14",
+    "tzdata>=2026.1",
 ]
 
 [project.optional-dependencies]

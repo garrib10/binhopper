@@ -104,6 +104,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 
 | Rule | Tests |
 | --- | --- |
+| Alerts and notifications rules 1 to 5 (#311): every kind, everything that must stay quiet, digests at 6 pm Eastern all year, the bell and the inbox asking at once, the longest names, a late count | `test_alerts_api.py`, `test_concurrency.py`, `test_seed_notifications.py`, `InboxLink.test.tsx` |
 | Account settings rule 2 (#308): one page, jump links, old links, Back, messages beside their setting; nothing cut off or overlapping from 320 to 1920 px, with long names and every error | `YouPage.test.tsx`, `e2e/you.spec.ts`, `e2e/a11y.spec.ts` |
 | Account settings rule 6 (#299): sign-out and delete errors under their own buttons, only the latest | `YouPage.test.tsx`, `e2e/you.spec.ts` |
 | Account settings rule 4, Dark mode switch (#309): both directions, from Match system, a failed save, quick flips, after a reload, signed in and out | `ThemeSwitch.test.tsx`, `e2e/theme-switch.spec.ts` |
@@ -317,3 +318,18 @@ link evidence and private-address rejection. AC-01 tests exclude inactive shops
 from nearby stock and search/album/artist summaries and inventory scheduling.
 `test_migrations.py` checks legacy-key backfill. The system suite checks public
 OSM attribution at both widths. No tests/CI read data/raw or fetch real services.
+
+## Checking notifications by hand on staging (#311)
+
+`backend/scripts/seed_notifications.py` gives one account one of each notification, plus stock that
+must *not* notify (too far, too expensive, too worn, sold; all named WRONG). Staging and local only:
+it refuses in production.
+
+1. Set a home ZIP in You › Settings on staging, and note your username.
+2. In Railway › staging › `api` › Settings, add `&& python -m scripts.seed_notifications <username>` to the
+   end of the pre-deploy command, and redeploy.
+3. Open the app. The inbox should have five notifications: in stock, price drop, two new arrivals,
+   a hold that ends soon and a hold that has ended. Nothing should say WRONG.
+4. Open each one: it should lead to the right shop, album or hold, and the bell should count down.
+5. To check a setting (a kind turned off, Daily, Weekly), change it in You › Notifications and redeploy: each run starts over.
+6. When you're done, run it once with `--remove` after the username, then take it out of the pre-deploy command.

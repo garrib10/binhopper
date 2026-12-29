@@ -104,6 +104,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 
 | Rule | Tests |
 | --- | --- |
+| Messages rule 1, sending the sign-up link again (#321): refusals and no connection are errors, one message at a time, on all three pages that offer it | `AuthPages.test.tsx`, `e2e/auth.spec.ts` |
 | Account settings rule 2 (#308): one page, jump links, old links, Back, messages beside their setting; nothing cut off or overlapping from 320 to 1920 px, with long names and every error | `YouPage.test.tsx`, `e2e/you.spec.ts`, `e2e/a11y.spec.ts` |
 | Account settings rule 6 (#299): sign-out and delete errors under their own buttons, only the latest | `YouPage.test.tsx`, `e2e/you.spec.ts` |
 | Account settings rule 4, Dark mode switch (#309): both directions, from Match system, a failed save, quick flips, after a reload, signed in and out | `ThemeSwitch.test.tsx`, `e2e/theme-switch.spec.ts` |

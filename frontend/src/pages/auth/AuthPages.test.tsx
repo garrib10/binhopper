@@ -175,6 +175,85 @@ describe('Emailed links that go wrong (#305)', () => {
     expect(fetch).toHaveBeenCalledWith('/api/auth/resend-verification', expect.objectContaining({ body: JSON.stringify({ email: 'a@example.com' }) }));
   });
 
+  // #321: every page that sends the link again, and the button that does it.
+  const expired = { '/api/auth/verify': { status: 400, body: { detail: 'This link has expired or was already used' } } };
+  const RESEND: [string, () => Promise<HTMLElement>][] = [
+    ['Link didn\'t work', async () => {
+      window.history.replaceState(null, '', '/verify#token=old');
+      renderAt('/verify', <VerifyPage />);
+      await userEvent.type(await screen.findByLabelText('Email'), 'a@example.com');
+      return screen.getByRole('button', { name: 'Send a new link' });
+    }],
+    ['Sign in', async () => {
+      renderAt('/sign-in', <SignInPage />);
+      await userEvent.type(screen.getByLabelText('Email'), 'a@example.com');
+      await userEvent.type(screen.getByLabelText('Password'), 'long-enough-1');
+      await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      return screen.findByRole('button', { name: 'Send a new link' });
+    }],
+    ['Check your email', async () => {
+      render(<MemoryRouter initialEntries={[{ pathname: '/check-email', state: { email: 'a@example.com' } }]}><CheckEmailPage /></MemoryRouter>);
+      return screen.getByRole('button', { name: 'Resend email' });
+    }],
+  ];
+  const unverified = { '/api/auth/sign-in': { status: 403, body: { detail: 'verify_email' } } };
+  const answers = (resend: () => Response | Promise<Response>) => {
+    const others = api({ ...expired, ...unverified }).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation((input, init) => String(input).includes('resend-verification') ? Promise.resolve().then(resend) : others(input, init));
+  };
+  const reply = (status: number, detail: string) => new Response(JSON.stringify({ detail }), { status });
+
+  it.each(RESEND)('#321 %s: a refusal is an error, never green', async (_, open) => {
+    answers(() => reply(429, 'Too many tries. Wait a minute.'));
+    await userEvent.click(await open());
+    const said = await screen.findByText('Too many tries. Wait a minute.');
+    expect(said).toHaveAttribute('role', 'alert');
+    expect(said).toHaveClass('notice--danger');
+    expect(document.querySelector('.notice--ok')).toBeNull();
+  });
+  it.each(RESEND)('#321 %s: no connection, or a server fault, says so as an error', async (_, open) => {
+    let down = true;
+    answers(() => { if (down) throw new TypeError('Failed to fetch'); return reply(500, 'stack trace'); });
+    const button = await open();
+    await userEvent.click(button);
+    expect(await screen.findByText("Can't reach Binhopper right now.")).toHaveClass('notice--danger');
+    down = false;
+    await userEvent.click(button);
+    expect(await screen.findByText("Can't reach Binhopper right now.")).toHaveClass('notice--danger');
+    expect(screen.queryByText('stack trace')).toBeNull();
+  });
+  it.each(RESEND)('#321 %s: an error then a success, and back, never show together', async (_, open) => {
+    let refused = true;
+    answers(() => refused ? reply(429, 'Too many tries. Wait a minute.') : reply(202, 'We sent a new link.'));
+    const button = await open();
+    await userEvent.click(button);
+    await screen.findByText('Too many tries. Wait a minute.');
+    refused = false;
+    await userEvent.click(button);
+    const sent = await screen.findByText('We sent a new link.');
+    expect(sent).toHaveAttribute('role', 'status');
+    expect(sent).toHaveClass('notice--ok');
+    expect(screen.queryByText('Too many tries. Wait a minute.')).toBeNull();
+    refused = true;
+    await userEvent.click(button);
+    await screen.findByText('Too many tries. Wait a minute.');
+    expect(screen.queryByText('We sent a new link.')).toBeNull();
+  });
+  it('#321 the old message goes, and the button waits, while a new link is on its way', async () => {
+    let answer!: (r: Response) => void;
+    const replies = [Promise.resolve(reply(429, 'Too many tries. Wait a minute.')), new Promise<Response>((r) => { answer = r; })];
+    answers(() => replies.shift()!);
+    const button = await RESEND[0][1]();
+    await userEvent.click(button);
+    await screen.findByText('Too many tries. Wait a minute.');
+    await userEvent.click(button);
+    expect(screen.queryByText('Too many tries. Wait a minute.')).toBeNull();
+    expect(button).toBeDisabled();
+    answer(reply(202, 'We sent a new link.'));
+    expect(await screen.findByText('We sent a new link.')).toBeVisible();
+    expect(button).toBeEnabled();
+  });
+
   it('AC-19 a server fault while confirming is not blamed on the link', async () => {
     window.history.replaceState(null, '', '/verify#token=tok-2');
     api({ '/api/auth/verify': { status: 500, body: { detail: 'stack trace' } } });

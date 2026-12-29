@@ -68,10 +68,32 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('link', { name: /Rumours.*copy 2/ })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.getByRole('button', { name: 'List' }).click();
-    await expect(page.getByRole('columnheader', { name: 'Media / Sleeve' })).toBeVisible();
+    // Collection rule 4: a table on computers, one row per record on phones.
+    if (page.viewportSize()!.width >= 600) await expect(page.getByRole('columnheader', { name: 'Media / Sleeve' })).toBeVisible();
+    else await expect(page.getByRole('link', { name: /Rumours.*copy 2.*Added Oct 28, 2026/ })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 }
+
+test('Collection rule 4: nothing in the list is cut off, and a phone row opens the copy wherever you tap it', async ({ page }) => {
+  await fakeApi(page);
+  await addOriginalPress(page);
+  await expect(page.getByText(/^Added Rumours to your collection/)).toBeVisible();
+  const phone = page.viewportSize()!.width < 600;
+  for (const width of phone ? [320, 390, 599, 600] : [600, 900, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/collection?view=list');
+    const list = page.locator(width < 600 ? '.collection-list' : '.collection-table');
+    await expect(list).toBeVisible();
+    const box = (await list.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(await list.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  if (!phone) return;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByText('Added Oct 28, 2026').click();  // not the title
+  await expect(page).toHaveURL(/\/collection\/1$/);
+});
 
 test('grade chips and pressing choices meet the 44 px touch target', async ({ page }) => {
   await fakeApi(page);

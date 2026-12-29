@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Copy } from '../collection';
 import { ordinal } from '../collection';
 import { AddCopyPage } from './AddCopyPage';
@@ -41,8 +41,13 @@ function renderAt(path: string) {
   </Routes></MemoryRouter>);
 }
 
+/** Component tests render the phone layout; this one is a computer's. */
+const desktop = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: /min-width/.test(query), media: query, addEventListener() {}, removeEventListener() {} }));
+afterEach(() => vi.unstubAllGlobals());
+
 describe('Collection page', () => {
   it('shows stats, a grid by default, and switches sort and view', async () => {
+    desktop();
     const fetch = api({ 'GET /api/me/collection': () => ({ body: { items: [copy, { ...copy, id: 6, copy_number: 2 }],
       stats: { records: 2, artists: 1, duplicates: 1, wishlist: 4 } } }) });
     renderAt('/collection');
@@ -55,6 +60,19 @@ describe('Collection page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'List' }));
     expect(screen.getByRole('columnheader', { name: 'Media / Sleeve' })).toBeVisible();
     expect(screen.getByRole('row', { name: /Rumours Fleetwood Mac 180g reissue \(copy 2\)/ })).toBeVisible();
+  });
+
+  it('Collection rule 4: on phones the list is one row per record, not a table', async () => {
+    api({ 'GET /api/me/collection': () => ({ body: { items: [copy, { ...copy, id: 6, copy_number: 2, media_grade: null, sleeve_grade: null }],
+      stats: { records: 2, artists: 1, duplicates: 1, wishlist: 0 } } }) });
+    renderAt('/collection?view=list');
+    const [first, second] = await screen.findAllByRole('link', { name: /Rumours/ });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(first).toHaveAttribute('href', '/collection/5');
+    for (const text of ['Rumours', 'NM / VG+', 'Fleetwood Mac · 180g reissue', 'Added Oct 22, 2026']) expect(within(first).getByText(text)).toBeVisible();
+    expect(second).toHaveAttribute('href', '/collection/6');
+    expect(within(second).getByText('Fleetwood Mac · 180g reissue · copy 2')).toBeVisible();
+    expect(within(second).getByText('Add condition')).toBeVisible();
   });
 
   it('shows placeholder tiles in the chosen view while loading', async () => {
@@ -180,6 +198,7 @@ describe('Rule 6 and the condition nudges', () => {
   });
 
   it('nudges copies without a condition, in grid and list', async () => {
+    desktop();
     api({ 'GET /api/me/collection': () => ({ body: { items: [{ ...copy, media_grade: null, sleeve_grade: null }],
       stats: { records: 1, artists: 1, duplicates: 0, wishlist: 0 } } }) });
     renderAt('/collection');

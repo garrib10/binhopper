@@ -1,4 +1,5 @@
 import { expect, test } from '../test/fixtures';
+import { collectionRows } from '../test/collection-rows';
 import { signUp } from '../test/system-account';
 
 test('AC-09 adding an owned pressing warns, and "Add as 2nd copy" creates copy 2', async ({ page }, testInfo) => {
@@ -18,8 +19,8 @@ test('AC-09 adding an owned pressing warns, and "Add as 2nd copy" creates copy 2
 
   await page.goto('/collection?view=list');
   await expect(page.getByText('You paid $64.00 for all 2 records. Only you can see this.')).toBeVisible();  // AC-59
-  await expect(page.getByRole('row', { name: /Rumours/ })).toHaveCount(2);
-  await expect(page.getByRole('cell', { name: 'Original press (copy 2)' })).toBeVisible();
+  await expect(collectionRows(page, 'Rumours')).toHaveCount(2);
+  await expect(collectionRows(page, /Original press( · | \()copy 2/)).toBeVisible();
   await page.goto('/albums/1');
   await expect(page.getByText('In your collection · 2 copies')).toBeVisible();
 });
@@ -42,7 +43,7 @@ test('Collection rule 6: adding a copy takes the album off the wishlist; rule 2:
   await page.goto('/wishlist');
   await expect(page.getByRole('heading', { name: 'Nothing on your wishlist yet' })).toBeVisible();
   await page.goto('/collection?view=list');
-  await expect(page.getByRole('link', { name: 'Add condition: Rumours' })).toBeVisible();
+  await expect(collectionRows(page, 'Rumours').getByRole('link', { name: /Add condition/ })).toBeVisible();
 });
 
 test('every media and sleeve grade saves, edits and shows in the collection', async ({ page }, testInfo) => {
@@ -67,7 +68,7 @@ test('every media and sleeve grade saves, edits and shows in the collection', as
     await page.getByRole('button', { name: 'Save my copy' }).click();
     await expect(page).toHaveURL(/\/collection$/);
     await page.goto('/collection?view=list');
-    await expect(page.getByRole('row', { name: /Rumours/ }).getByRole('cell', { name: `${media} / ${sleeve}`, exact: true })).toBeVisible();
+    await expect(collectionRows(page, 'Rumours').getByText(`${media} / ${sleeve}`, { exact: true })).toBeVisible();
   }
 });
 
@@ -115,5 +116,5 @@ test('Collection rule 1 (#187): Add a record from Collection searches the real c
   await expect(page).toHaveURL(/\/collection$/);                             // back on Collection (#180 B2)
   await expect(page.getByText('Just added')).toBeVisible();
   await page.goto('/collection?view=list');
-  await expect(page.getByRole('row', { name: /Rumours/ })).toHaveCount(1);
+  await expect(collectionRows(page, 'Rumours')).toHaveCount(1);
 });

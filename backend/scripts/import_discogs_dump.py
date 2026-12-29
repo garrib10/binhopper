@@ -7,9 +7,11 @@ full month), and the releases file is streamed. Safe to run again: only what cha
 import argparse
 import gzip
 import json
+import re
 import sqlite3
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -116,6 +118,32 @@ def descriptions(node):
     formats = node.findall("formats/format")
     found = [d.text for f in formats for d in f.findall("descriptions/description") if d.text]
     return found + [f.get("text") for f in formats if f.get("text")]
+
+
+def places(country):
+    """The places in a Discogs country: "USA, Canada & Europe" is US, Canada and Europe."""
+    found = {part.strip() for part in re.split("[,&]", country or "")} - {""}
+    return {"US" if place in ("USA", "North America (inc Mexico)") else place for place in found}
+
+
+@dataclass(frozen=True)
+class Filter:
+    """Which vinyl releases to import. The full files don't fit a small database (docs/CATALOG.md)."""
+
+    lps_only: bool = False
+    countries: frozenset[str] = frozenset()  # none = everywhere; "Worldwide" releases always count
+    bootlegs: bool = True
+
+    def takes(self, node):
+        found = descriptions(node)
+        if self.lps_only and not {"LP", "Album"} & set(found):
+            return False
+        if not self.bootlegs and "Unofficial Release" in found:
+            return False
+        return not self.countries or bool(places(node.findtext("country")) & (self.countries | {"Worldwide"}))
+
+
+EVERYTHING = Filter()
 
 
 def release_type(node):
@@ -346,8 +374,8 @@ class Importer:
                                        new.get("release_type", known[3])]
 
 
-def import_path(s, path: Path, limit: int | None = None, say=lambda _: None):
-    """Import a folder with one artists, masters and releases dump. `limit`: only the first N vinyl releases."""
+def import_path(s, path: Path, limit: int | None = None, say=lambda _: None, only: Filter = EVERYTHING):
+    """Import a folder with one artists, masters and releases dump. `limit`: only the first N releases taken."""
     files = {}
     for kind in ("artists", "masters", "releases"):
         found = sorted(path.glob(f"*{kind}.xml*"))
@@ -361,12 +389,15 @@ def import_path(s, path: Path, limit: int | None = None, say=lambda _: None):
             staged.fill("artists", artist_rows(files["artists"]))
             say("Reading albums")
             staged.fill("masters", master_rows(files["masters"]))
-            importer, batch, taken, began = Importer(s, staged), [], 0, time.monotonic()
+            importer, batch, taken, left_out, began = Importer(s, staged), [], 0, 0, time.monotonic()
             for node in records(files["releases"], "release", containing=b'"Vinyl"'):
                 if node is None:
                     importer.skipped += 1
                     continue
                 if not is_vinyl(node):
+                    continue
+                if not only.takes(node):
+                    left_out += 1
                     continue
                 batch.append(node)
                 taken += 1
@@ -381,6 +412,8 @@ def import_path(s, path: Path, limit: int | None = None, say=lambda _: None):
                 importer.add(batch)
         finally:
             staged.db.close()
+    if left_out:
+        say(f"Left out {left_out:,} vinyl releases you didn't ask for")
     if importer.skipped:
         say(f"Skipped {importer.skipped:,} releases that can't be read or have no artist id")
     return importer.counts
@@ -391,12 +424,17 @@ def main():
     parser.add_argument("--path", type=Path)
     parser.add_argument("--sample", action="store_true")
     parser.add_argument("--limit", type=int, help="only the first N vinyl releases, for a trial")
+    parser.add_argument("--lps-only", action="store_true", help="leave out singles and EPs")
+    parser.add_argument("--countries", default="", metavar="LIST",
+                        help='only releases from these, as Discogs names them, e.g. "US, Canada, UK, Europe"')
+    parser.add_argument("--no-bootlegs", action="store_true", help="leave out Discogs' \"Unofficial Release\"")
     args = parser.parse_args()
     if bool(args.path) == args.sample or (args.limit is not None and args.limit < 1):
         parser.error("Choose --path DIR or --sample, with optional positive --limit")
     path = Path(__file__).resolve().parents[1] / "tests/fixtures/discogs_cc0" if args.sample else args.path
     with SessionLocal() as session:
-        print(import_path(session, path, args.limit, say=lambda text: print(text, flush=True)))
+        print(import_path(session, path, args.limit, say=lambda text: print(text, flush=True),
+                          only=Filter(args.lps_only, frozenset(places(args.countries)), not args.no_bootlegs)))
 
 
 if __name__ == "__main__":

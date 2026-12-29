@@ -4,7 +4,7 @@ import { ApiError } from '../api';
 import { useAuth } from '../AuthContext';
 import { ordinal } from '../collection';
 import { Cover } from '../components/AlbumTile';
-import { cameraAvailable, chooseReader, grades, lookupBarcode, type Detector, type ScanMatch, type ScanResult } from '../scan';
+import { BACK_CAMERA, cameraAvailable, chooseReader, grades, keepFocusing, lookupBarcode, type Detector, type ScanMatch, type ScanResult } from '../scan';
 import '../styles/scan.css';
 
 // blocked: camera permission refused or no camera; no-reader: the barcode reader couldn't load (#233).
@@ -57,7 +57,7 @@ export function ScanPage() {
     reader.catch(() => {});  // handled below, once the camera has answered
     let media: MediaStream;
     try {
-      media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      media = await navigator.mediaDevices.getUserMedia(BACK_CAMERA);
     } catch {
       setCamera('blocked');
       return;
@@ -70,6 +70,7 @@ export function ScanPage() {
       return;
     }
     stream.current = media;
+    void keepFocusing(media);
     setCamera('on');
   }
 
@@ -107,7 +108,7 @@ export function ScanPage() {
       <div className={`scan-viewfinder${camera === 'on' ? ' scan-viewfinder--on' : ''}`}>
         <video ref={video} muted playsInline aria-hidden="true" />
         <span className="scan-frame" aria-hidden="true" />
-        <p className="scan-hint">{camera === 'on' ? 'Line up the barcode on the back sleeve'
+        <p className="scan-hint">{camera === 'on' ? "Hold your phone 6 to 8 inches away. The barcode doesn't need to fill the box."
           : camera === 'starting' ? 'Starting the camera…' : 'The camera is off'}</p>
       </div>
       {camera === 'blocked' && <p role="alert" className="notice notice--warn">Binhopper can't use the camera. Allow it in your browser's settings, or type the number below.</p>}

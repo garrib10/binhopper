@@ -47,6 +47,7 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
     return seen ? { kind: 'loaded', data: seen, refreshing: true } : { kind: 'loading' };
   });
   const [attempt, setAttempt] = useState(0);
+  const [chosen, setChosen] = useState<number | null>(null);  // the shop picked on the map, by listing
   const [online, setOnline] = useState<OnlineResult | null>(null);
   const [onlineError, setOnlineError] = useState(false);
   useEffect(() => {
@@ -72,7 +73,8 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
     fetchNearbyStock(albumId, zip, radius, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
-        setState({ kind: 'loaded', data });
+        // The same answer again keeps the same map on screen, and the shop chosen on it.
+        setState((prev) => ({ kind: 'loaded', data: prev.kind === 'loaded' && JSON.stringify(prev.data) === JSON.stringify(data) ? prev.data : data }));
         share(`nearby:${albumId}:${zip}:${radius}`, data);
         // Most visits go on to Hold or buy: have those pages ready (a handful of small reads).
         for (const store of data.stores.slice(0, 6)) void prefetch(`listing:${store.listing_id}`, () => fetchListing(store.listing_id));
@@ -100,7 +102,7 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
       <LocationControls zip={zip} radius={radius} onZip={setZip} onRadius={setRadius} />
 
       <div className="nearby-layout">
-      {state.kind === 'loaded' && <StockMap data={state.data} />}
+      {state.kind === 'loaded' && <StockMap data={state.data} chosen={chosen} onChoose={setChosen} />}
       {/* First load: the map's and the shop cards' shapes, so nothing moves when they arrive. */}
       {state.kind === 'loading' && <div className="stock-map-panel" aria-hidden="true">
         <div className="stock-map stock-map--placeholder" /><p className="map-caption">&nbsp;</p></div>}
@@ -127,7 +129,7 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
             </h2>
             <ol className="store-list" aria-labelledby="stock-heading">
               {state.data.stores.map((s, i) => (
-                <StoreCard key={s.listing_id} store={s} index={i} />
+                <StoreCard key={s.listing_id} store={s} index={i} chosen={s.listing_id === chosen} />
               ))}
             </ol>
             <p className="muted store-list__note">Stores are ranked by how fresh their stock data is, then distance.</p>

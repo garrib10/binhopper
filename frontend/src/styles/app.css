@@ -508,20 +508,18 @@ a {
 /* Nearby stock: ZIP-centered map, list and search-only online sellers. */
 .nearby-page { max-width: 1240px; }
 .nearby-layout { display: grid; gap: var(--space-5); min-width: 0; }
+.nearby-layout > * { min-width: 0; }
+.store-card { overflow-wrap: anywhere; }  /* a long shop name wraps instead of widening its card */
 .stock-map-panel { min-width: 0; }
 .stock-map { height: 230px; width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-sunken); z-index: 0; }
 .stock-map--unavailable { display: grid; place-items: center; padding: var(--space-5); color: var(--color-text-subtle); text-align: center; }
 .map-caption, .osm-credit { font-size: var(--text-sm); color: var(--color-text-muted); }
-.shop-marker { display: grid; place-items: center; border-radius: var(--radius-pill); border: 2px solid var(--color-surface); background: var(--color-accent); color: var(--color-on-accent); font: 700 var(--text-sm) var(--font-body); }
 .stock-map .search-radius { stroke: var(--color-map-line); fill: var(--color-map-line); fill-opacity: .06; stroke-dasharray: 7 7; }
-.stock-map .zip-center { stroke: var(--color-surface); fill: var(--color-text); fill-opacity: 1; }
 .stock-map .leaflet-control-zoom a { min-width: var(--touch-target); min-height: var(--touch-target); display: grid; place-items: center; background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
 .stock-map .leaflet-control-attribution, .stock-map .leaflet-popup-content-wrapper, .stock-map .leaflet-popup-tip { background: var(--color-surface); color: var(--color-text); }
-.stock-map .leaflet-control-attribution a, .stock-map a.leaflet-popup-close-button { color: var(--color-link); }
+.stock-map .leaflet-control-attribution a { color: var(--color-link); }
 /* Leaflet drops the underline, but in dark mode color alone doesn't set the link apart. */
 .stock-map .leaflet-control-attribution a { text-decoration: underline; }
-.stock-map .leaflet-popup-close-button { min-width: var(--touch-target); min-height: var(--touch-target); }
-.stock-map .leaflet-popup-content { margin-right: 44px; }
 .store-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 .store-card__actions .button { display: flex; align-items: center; justify-content: center; flex: 1 1 auto; white-space: nowrap; text-align: center; border: 1px solid var(--color-border); text-decoration: none; background: var(--color-surface); color: var(--color-text); }
 .online-sellers { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px dashed var(--color-border); }

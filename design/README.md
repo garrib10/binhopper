@@ -35,6 +35,7 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | Album.dc.html | Album page: tracklist, pressings, listen links | Album page | v1 |
 | Wishlist.dc.html | Wishlist | Wishlist | v1 |
 | Stores.dc.html | Nearby stock: ZIP + radius, map, list, online sellers | Nearby stock | v1 |
+| map/*.dc.html | **Map: the card for a chosen pin**, on Nearby and the routes (#291) | Nearby stock rule 11 | v1.3 |
 | Record.dc.html | Locate, hold, buy, add to collection | Locate, hold, buy | v1 |
 | Collection.dc.html | Collection grid | Collection | v1 |
 | Owned.dc.html | Your copy: pressing, condition, notes | Collection | v1 |

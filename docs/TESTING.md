@@ -104,11 +104,12 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 
 | Rule | Tests |
 | --- | --- |
-| Alerts and notifications rules 1 to 5 (#311): every kind, everything that must stay quiet, digests at 6 pm Eastern all year, the bell and the inbox asking at once, the longest names, a late count | `test_alerts_api.py`, `test_concurrency.py`, `test_seed_notifications.py`, `InboxLink.test.tsx` |
+| Nearby stock rule 11 (#291): the chosen shop's card, outlines, keyboard, pins apart at every zoom, tiles while dragging; long names stay inside the card from 320 to 1920 px | `spreadPins.test.ts`, `StockMap.test.tsx`, `e2e/map-popup.spec.ts`, `e2e/nearby-stock.spec.ts` |
 | Account settings rule 2 (#308): one page, jump links, old links, Back, messages beside their setting; nothing cut off or overlapping from 320 to 1920 px, with long names and every error | `YouPage.test.tsx`, `e2e/you.spec.ts`, `e2e/a11y.spec.ts` |
 | Account settings rule 6 (#299): sign-out and delete errors under their own buttons, only the latest | `YouPage.test.tsx`, `e2e/you.spec.ts` |
 | Account settings rule 4, Dark mode switch (#309): both directions, from Match system, a failed save, quick flips, after a reload, signed in and out | `ThemeSwitch.test.tsx`, `e2e/theme-switch.spec.ts` |
 | Collection rule 1 (#187): Add a record searches, then fills in the form; the pencil changes the record | `CollectionPage.test.tsx`, `e2e/collection.spec.ts`, `e2e-system/collection.spec.ts` |
+| Alerts and notifications rules 1 to 5 (#311): every kind, everything that must stay quiet, digests at 6 pm Eastern all year, the bell and the inbox asking at once, the longest names, a late count | `test_alerts_api.py`, `test_concurrency.py`, `test_seed_notifications.py`, `InboxLink.test.tsx` |
 | Collection rule 1, after adding (#180 B2): back to the album or to Collection with "Just added", and a link to the copy | `CollectionPage.test.tsx`, `e2e/collection.spec.ts` (B2), `e2e/lists.spec.ts`, `e2e-system/collection.spec.ts` |
 | UI audit picks (#180): Collection "+" and Import banner on phones (Q10), grades in one row (Q11), narrow headings (Q12, Q13), preview-address banner (B1) | `CollectionPage.test.tsx`, `AddressBanner.test.tsx`, `test_hosting.py`, `e2e/collection.spec.ts` (UI audit picks), `e2e/states.spec.ts` (Q13) |
 | Collection rule 2: only the pressing is required; "Add condition" nudge; every grade saves and lists | `test_collection_api.py` (all 7 × 7 grade pairs, pressing-only add), `CollectionPage.test.tsx`, `e2e-system/collection.spec.ts` (each grade through the UI) |

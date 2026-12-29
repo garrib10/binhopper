@@ -1,10 +1,13 @@
 """The background worker's passes (#305): what one bad answer from Discogs does, and doesn't, stop."""
+import os
 import sys
+import time
 from datetime import timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.exc import OperationalError
 
 from app import worker
 from app.discogs import RequestQueue, enqueue
@@ -50,27 +53,27 @@ def run_main(monkeypatch, session):
         def close(self):
             closed.append(True)
 
-    class Lease:
+    class Connection:
         lock = 1
         released = 0
 
-        def __enter__(self):
+        def execution_options(self, **_):
             return self
 
-        def __exit__(self, *_):
-            return False
-
-        def scalar(self, _):
+        def scalar(self, *_):
             return self.lock
 
-        def execute(self, _):
-            Lease.released += 1
+        def invalidate(self):
+            Connection.released += 1  # MySQL lets go of the lock with the connection
+
+        def close(self):
+            pass
 
     class Database:
         class dialect:
             name = "mysql"
 
-        connect = staticmethod(Lease)
+        connect = staticmethod(Connection)
 
     class Scope:
         def __enter__(self):
@@ -85,10 +88,10 @@ def run_main(monkeypatch, session):
     monkeypatch.setattr(worker, "tick", lambda queue: passes.append(queue))
 
     def run(*args, lock=1):
-        Lease.lock, Lease.released = lock, 0
+        Connection.lock, Connection.released = lock, 0
         monkeypatch.setattr(sys, "argv", ["worker", *args])
         worker.main()
-        return Lease.released
+        return Connection.released
     return run, passes, closed
 
 
@@ -114,3 +117,110 @@ def test_a_bad_request_still_lets_go_of_the_lock(run_main):
         run("--once", "--enqueue", "posters:1")
     assert passes == []
     assert worker.engine.connect.released == 1
+
+
+@pytest.fixture
+def scheduled(monkeypatch, run_main):
+    """Runs main() with the five-minute timer replaced: each item is what hold() finds before that pass."""
+    run, passes, _ = run_main
+    beats, stopped = [], []
+
+    def go(*finds):
+        class Timer:
+            def __init__(self, **_):
+                pass
+
+            def add_job(self, job, *_, **__):
+                self.job = job
+
+            def start(self):
+                for _ in finds:
+                    if not stopped:
+                        self.job()
+
+            def shutdown(self, wait):
+                stopped.append(True)
+
+        answers = iter([True, *finds])
+
+        def hold(self, wait=0):
+            answer = next(answers)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        monkeypatch.setattr(worker, "BlockingScheduler", Timer)
+        monkeypatch.setattr(worker.Lease, "hold", hold)
+        monkeypatch.setattr(worker, "beat", lambda ok=True: beats.append(ok))
+        run()
+    return go, passes, beats
+
+
+def test_the_lock_is_checked_before_every_pass(scheduled):  # #215
+    go, passes, _ = scheduled
+    go(True, True)
+    assert len(passes) == 3
+
+
+def test_a_worker_that_lost_the_lock_to_another_stops(scheduled):  # #215
+    go, passes, _ = scheduled
+    with pytest.raises(SystemExit, match="Another catalog worker"):
+        go(True, False, True)
+    assert len(passes) == 2
+
+
+def test_a_pass_with_no_database_is_skipped_and_the_next_one_runs(scheduled):  # #215
+    go, passes, beats = scheduled
+    go(OperationalError("SELECT", {}, Exception("gone")), True)
+    assert (len(passes), beats) == (2, [False])
+
+
+def test_no_transaction_stays_open_between_passes(monkeypatch, session):  # #215
+    monkeypatch.setattr(worker, "beat", lambda ok=True: None)
+    worker.tick(queue_for(session, lambda _: httpx.Response(404)), now=lambda: NOW)
+    assert not session.in_transaction()
+
+
+@pytest.fixture
+def leases(monkeypatch):
+    """Two workers' leases on a real MySQL, under a name of their own."""
+    engine = create_engine(os.environ["TEST_DATABASE_URL"])
+    monkeypatch.setattr(worker, "engine", engine)
+    monkeypatch.setattr(worker.Lease, "NAME", "binhopper-test-lease")
+    mine, theirs = worker.Lease(), worker.Lease()
+    yield mine, theirs
+    mine.drop()
+    theirs.drop()
+    engine.dispose()
+
+
+mysql_only = pytest.mark.skipif(not os.environ.get("TEST_DATABASE_URL"), reason="MySQL only")
+
+
+@mysql_only
+def test_one_worker_at_a_time_holds_the_real_lock(leases):  # #215
+    mine, theirs = leases
+    assert mine.hold() and mine.hold()
+    assert not theirs.hold()
+    mine.drop()
+    assert theirs.hold()
+
+
+@mysql_only
+def test_the_lock_is_taken_again_after_mysql_drops_an_idle_connection(leases):  # #215
+    mine, theirs = leases
+    assert mine.hold()
+    mine.connection.execute(text("SET SESSION wait_timeout = 1"))  # eight hours, in one second
+    time.sleep(2)
+    assert mine.hold()
+    assert not theirs.hold()
+
+
+@mysql_only
+def test_a_lock_another_worker_took_meanwhile_is_not_taken_back(leases):  # #215
+    mine, theirs = leases
+    assert mine.hold()
+    mine.connection.execute(text("SET SESSION wait_timeout = 1"))
+    time.sleep(2)
+    assert theirs.hold()
+    assert not mine.hold()

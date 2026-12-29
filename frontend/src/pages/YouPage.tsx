@@ -8,6 +8,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { Avatar } from '../components/Avatar';
 import { FormMessage } from '../components/AuthForm';
+import { YouThemeSwitch } from '../components/ThemeSwitch';
 import { FlashNotice } from '../components/FlashNotice';
 import { PhotoEditor } from '../components/PhotoEditor';
 import { photoProblem, removePhoto } from '../photo';
@@ -83,6 +84,7 @@ export function YouPage() {
       <div className="you-identity">
         <Avatar username={settings.username} photo={settings.photo} />
         <div><h1 className="display">You</h1><p className="muted">{settings.username}</p></div>
+        <YouThemeSwitch />
       </div>
       <div role="tablist" aria-label="Settings sections" className="you-tabs" onKeyDown={arrows}>
         {TABS.map(([key, label]) => <button key={key} ref={(el) => { tabRefs.current[key] = el; }} type="button" role="tab"

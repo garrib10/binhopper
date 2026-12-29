@@ -385,9 +385,28 @@ a {
 .account-menu { position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 7; width: 208px; padding: 6px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg);
   background: var(--color-surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--color-vinyl) 25%, transparent); }
 .account-menu .flash { margin-bottom: 6px; font-size: var(--text-sm); font-weight: 600; }
-.account-menu [role='menuitem'] { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px;
+.account-menu [role^='menuitem'] { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px;
   background: transparent; color: var(--color-text); font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
-.account-menu [role='menuitem']:is(:hover, :focus-visible) { background: var(--color-chip-bg); }
+.account-menu [role^='menuitem']:is(:hover, :focus-visible) { background: var(--color-chip-bg); }
+
+/* Light/dark switch (#309): in the account menu, in the sidebar and phone header when signed out, and on You on phones. */
+.account-menu [role='menuitemcheckbox'] { justify-content: space-between; }
+.switch-track { flex: none; display: flex; align-items: center; width: 40px; height: 24px; padding: 2px; border: 1.5px solid var(--color-text-muted); border-radius: var(--radius-pill); background: transparent; }
+.switch-track span { width: 16px; height: 16px; border-radius: 50%; background: var(--color-text-muted); }
+[aria-checked='true'] > .switch-track { justify-content: flex-end; border-color: var(--color-accent); background: var(--color-accent); }
+[aria-checked='true'] > .switch-track span { background: var(--color-on-accent); }
+.theme-button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-text); cursor: pointer; }
+.theme-button:hover { background: var(--color-surface-sunken); }
+.you-theme { margin-left: auto; }
+.you-theme__switch { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--color-text); font: 600 var(--text-sm) var(--font-body); cursor: pointer; }
+.shell-layout:not(.shell-layout--bottom-bar) .you-theme { display: none; }  /* the account menu has it there */
+/* A message about the switch goes under the name, not squeezed beside it. */
+.you-identity { flex-wrap: wrap; }
+.you-theme:has(.flash) { display: contents; }
+.you-theme:has(.flash) .you-theme__switch { margin-left: auto; }
+.you-theme .flash { flex-basis: 100%; }
+:is(.shell-layout--collapsed, .shell-layout--rail) .sidebar .switch-track { display: none; }
+:is(.shell-layout--collapsed, .shell-layout--rail) .account-menu .switch-track { display: flex; }
 
 /* Icons only (collapsed, or the rail). Names stay for screen readers and show as tooltips. */
 :is(.shell-layout--collapsed, .shell-layout--rail) .sidebar__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -18,7 +18,7 @@
     "visual:update": "sh scripts/visual-docker.sh --update-snapshots"
   },
   "dependencies": {
-    "@vercel/functions": "3.11.4",
+    "@vercel/functions": "4.0.8",
     "barcode-detector": "3.2.6",
     "leaflet": "^1.9.4",
     "react": "^19.3.1",

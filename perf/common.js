@@ -15,3 +15,8 @@ export const load = {
     { duration: '10s', target: 0 },
   ],
 };
+
+// Any answer that isn't 200, in the log, so a failed run says what went wrong (#310).
+export function report(res) {
+  if (res.status !== 200) console.error(`${res.status} ${res.error || ''} ${res.request.url} ${String(res.body).slice(0, 200)}`);
+}

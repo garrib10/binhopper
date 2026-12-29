@@ -64,6 +64,7 @@ jobs:
       - name: Search and browse
         if: success() || failure()
         run: docker run --rm --network host -v "$PWD/perf:/perf:ro" -e BASE_URL=http://127.0.0.1:8000 grafana/k6:2.2.0 run /perf/search.js
-      - name: API log
-        if: failure()
-        run: tail -n 100 backend/api.log
+      - name: API errors
+        if: always()
+        run: |
+          grep -vE '" 200' backend/api.log | tail -n 150 || true

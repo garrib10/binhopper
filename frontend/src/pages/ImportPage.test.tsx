@@ -71,6 +71,25 @@ describe('Import from Discogs', () => {
     expect(await screen.findByRole('link', { name: 'Connect Discogs' })).toBeVisible();
   });
 
+  it.each([[409, 'An import is already running', 'An import is already running'], [500, 'stack trace', "Couldn't start the import. Try again."]])(
+    'an import that could not start says why (server answers %i, #305)', async (status, detail, shown) => {
+      api([{ configured: true, connected: true, username: 'crate_digger', job: null }], () => new Response(JSON.stringify({ detail }), { status }));
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Import' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(shown);
+      expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
+    });
+
+  it('a failed disconnect says so and stays connected (#305)', async () => {
+    const fetch = api([{ configured: true, connected: true, username: 'crate_digger', job: null }]);
+    const usual = fetch.getMockImplementation()!;
+    fetch.mockImplementation(async (input, init) => init?.method === 'DELETE' ? new Response('{}', { status: 500 }) : usual(input, init));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    expect(await screen.findByText("Couldn't disconnect. Try again.")).toBeVisible();
+    expect(screen.getByText('crate_digger')).toBeVisible();
+  });
+
   it('asks for at least one list', async () => {
     api([{ configured: true, connected: true, username: 'crate_digger', job: null }]);
     renderPage();

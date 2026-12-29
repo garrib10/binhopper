@@ -8,6 +8,8 @@ import { SignInPage } from './SignInPage';
 import { CreateAccountPage } from './CreateAccountPage';
 import { VerifyPage } from './VerifyPage';
 import { ResetPasswordPage } from './ResetPasswordPage';
+import { ForgotPasswordPage } from './ForgotPasswordPage';
+import { CheckEmailPage } from './CheckEmailPage';
 
 const account = { id: 1, username: 'collector-abc123', email: 'a@example.com', email_verified: true,
   sign_in_methods: ['password'] };
@@ -149,6 +151,104 @@ describe('Emailed links', () => {
     expect(await screen.findByRole('heading', { name: 'Password changed' })).toBeVisible();
     expect(fetch).toHaveBeenCalledWith('/api/auth/reset-password', expect.objectContaining({
       body: JSON.stringify({ token: 'reset-1', password: 'a-brand-new-pass' }) }));
+  });
+});
+
+describe('Emailed links that go wrong (#305)', () => {
+  const offline = "Can't reach Binhopper right now.";
+  it.each([['/verify', <VerifyPage />], ['/reset-password', <ResetPasswordPage />]])('%s without its code says so and asks the server nothing', async (path, page) => {
+    window.history.replaceState(null, '', path);
+    const fetch = api({});
+    renderAt(path, page);
+    expect(await screen.findByRole('alert')).toHaveTextContent('This link is incomplete. Open it straight from the email.');
+    expect(fetch.mock.calls.filter(([url]) => /verify|reset-password/.test(String(url)))).toEqual([]);
+  });
+
+  it('AC-19 "Send a new link" sends one to the address typed', async () => {
+    window.history.replaceState(null, '', '/verify#token=old');
+    const fetch = api({ '/api/auth/verify': { status: 400, body: { detail: 'This link has expired or was already used' } },
+      '/api/auth/resend-verification': { status: 202, body: { detail: 'We sent a new link.' } } });
+    renderAt('/verify', <VerifyPage />);
+    await userEvent.type(await screen.findByLabelText('Email'), 'a@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Send a new link' }));
+    expect(await screen.findByText('We sent a new link.')).toBeVisible();
+    expect(fetch).toHaveBeenCalledWith('/api/auth/resend-verification', expect.objectContaining({ body: JSON.stringify({ email: 'a@example.com' }) }));
+  });
+
+  it('AC-19 a server fault while confirming is not blamed on the link', async () => {
+    window.history.replaceState(null, '', '/verify#token=tok-2');
+    api({ '/api/auth/verify': { status: 500, body: { detail: 'stack trace' } } });
+    renderAt('/verify', <VerifyPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(offline);
+  });
+
+  const openReset = async (reply: Reply, password: string) => {
+    window.history.replaceState(null, '', '/reset-password#token=reset-2');
+    const fetch = api({ '/api/auth/reset-password': reply });
+    renderAt('/reset-password', <ResetPasswordPage />);
+    await userEvent.type(screen.getByLabelText('New password'), password);
+    await userEvent.click(screen.getByRole('button', { name: 'Save password' }));
+    return fetch.mock.calls.filter(([url]) => url === '/api/auth/reset-password');
+  };
+  it('AC-21 a short new password is refused before anything is sent', async () => {
+    const sent = await openReset({ status: 200, body: account }, 'short');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Use at least 10 characters');
+    expect(sent).toEqual([]);
+  });
+  it('AC-21 a used reset link offers a new one instead of the form', async () => {
+    await openReset({ status: 400, body: { detail: 'This link has expired or was already used' } }, 'a-brand-new-pass');
+    expect(await screen.findByRole('alert')).toHaveTextContent('expired or was already used');
+    expect(screen.getByRole('link', { name: 'Send a new link' })).toHaveAttribute('href', '/forgot-password');
+    expect(screen.queryByLabelText('New password')).toBeNull();
+  });
+  it('AC-21 a server fault keeps the form and what was typed, to try again', async () => {
+    await openReset({ status: 500 }, 'a-brand-new-pass');
+    expect(await screen.findByRole('alert')).toHaveTextContent(offline);
+    expect(screen.getByLabelText('New password')).toHaveValue('a-brand-new-pass');
+    expect(screen.getByRole('button', { name: 'Save password' })).toBeEnabled();
+  });
+});
+
+describe('Asking for an email (#305)', () => {
+  const ask = async (reply: Reply) => {
+    const fetch = api({ '/api/auth/forgot-password': reply });
+    renderAt('/forgot-password', <ForgotPasswordPage />);
+    await userEvent.type(screen.getByLabelText('Email'), 'a@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    return fetch;
+  };
+  it('AC-21 Forgot password sends the address and shows the server\'s one answer', async () => {
+    const fetch = await ask({ status: 202, body: { detail: 'If that email has an account, we sent a link.' } });
+    expect(await screen.findByRole('status')).toHaveTextContent('If that email has an account, we sent a link.');
+    expect(fetch).toHaveBeenCalledWith('/api/auth/forgot-password', expect.objectContaining({ body: JSON.stringify({ email: 'a@example.com' }) }));
+  });
+  it.each([[429, 'Too many tries. Wait a minute.', 'Too many tries. Wait a minute.'], [500, 'stack trace', "Can't reach Binhopper right now."]])(
+    'Forgot password, server answers %i: says why, and you can try again', async (status, detail, shown) => {
+      await ask({ status, body: { detail } });
+      expect(await screen.findByRole('alert')).toHaveTextContent(shown);
+      expect(screen.getByRole('button', { name: 'Send reset link' })).toBeEnabled();
+    });
+
+  const checkEmail = (state?: object) => render(<MemoryRouter initialEntries={[{ pathname: '/check-email', state }]}><CheckEmailPage /></MemoryRouter>);
+  it('AC-19 Check your email names the address and sends again', async () => {
+    const fetch = api({ '/api/auth/resend-verification': { status: 202, body: { detail: 'We sent a new link.' } } });
+    checkEmail({ email: 'a@example.com' });
+    expect(screen.getByText('a@example.com')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Resend email' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('We sent a new link.');
+    expect(fetch).toHaveBeenCalledWith('/api/auth/resend-verification', expect.objectContaining({ body: JSON.stringify({ email: 'a@example.com' }) }));
+  });
+  it('says so when sending again fails', async () => {
+    api({ '/api/auth/resend-verification': { status: 429, body: { detail: 'Too many tries. Wait a minute.' } } });
+    checkEmail({ email: 'a@example.com' });
+    await userEvent.click(screen.getByRole('button', { name: 'Resend email' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many tries');
+  });
+  it('opened directly, with no address known, it offers no Resend', () => {
+    checkEmail();
+    expect(screen.getByText(/We sent a link to your email/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Resend email' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Use a different email' })).toBeVisible();
   });
 });
 

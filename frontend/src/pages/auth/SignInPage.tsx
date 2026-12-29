@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api';
-import { resendVerification, safeReturnTo, signIn } from '../../auth';
+import { safeReturnTo, signIn } from '../../auth';
 import { useAuth } from '../../AuthContext';
 import { AuthLayout, FormMessage, GoogleButton, PasswordField, TextField } from '../../components/AuthForm';
 import { LegalNotice } from '../../components/LegalNotice';
+import { useResend } from './useResend';
 
 export function SignInPage() {
   const [params] = useSearchParams();
@@ -16,12 +17,12 @@ export function SignInPage() {
   const [error, setError] = useState<string | null>(
     params.get('error') === 'google' ? "Google sign-in didn't finish. Try again." : null);
   const [unverified, setUnverified] = useState(false);
-  const [resent, setResent] = useState<string | null>(null);
+  const { message: resent, busy: resending, resend, clear: clearResent } = useResend();
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setBusy(true); setError(null); setUnverified(false); setResent(null);
+    setBusy(true); setError(null); setUnverified(false); clearResent();
     try {
       setAccount(await signIn(email, password));
       navigate(returnTo, { replace: true });
@@ -30,12 +31,6 @@ export function SignInPage() {
       else setError(err instanceof ApiError && err.status < 500 ? err.message : "Can't reach Binhopper right now.");
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function resend() {
-    try { setResent((await resendVerification(email)).detail); } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Can't reach Binhopper right now.");
     }
   }
 
@@ -49,8 +44,8 @@ export function SignInPage() {
         onChange={(e) => setPassword(e.target.value)} />
       {error && <FormMessage tone="error">{error}</FormMessage>}
       {unverified && <FormMessage tone="error">Confirm your email first: open the link we sent when you
-        signed up. <button type="button" className="text-button" onClick={resend}>Send a new link</button></FormMessage>}
-      {resent && <FormMessage tone="ok">{resent}</FormMessage>}
+        signed up. <button type="button" className="text-button" disabled={resending} onClick={() => void resend(email)}>Send a new link</button></FormMessage>}
+      {resent && <FormMessage tone={resent.tone}>{resent.text}</FormMessage>}
       <button className="button button--primary button--block" type="submit" disabled={busy}>
         {busy ? 'Signing in…' : 'Sign in'}</button>
     </form>

@@ -2,9 +2,18 @@ name: Performance baseline
 
 # k6 load tests for the hot paths (#71): nearby stock and search/browse, 10 virtual users for
 # a minute each, against a fresh MySQL with the fictional sample seed. Fails when a p95
-# threshold in perf/*.js is crossed. Manual only; never touches staging, Discogs or Places.
+# threshold in perf/*.js is crossed. Runs on promotion PRs (into staging and main), and by hand
+# (#310). Not on PRs into develop: it would slow each one down for little gain. Never touches
+# staging, Discogs or Places.
 on:
+  pull_request:
+    branches: [staging, main]
   workflow_dispatch:
+
+# A newer push to the same PR replaces the older run.
+concurrency:
+  group: perf-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'pr' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

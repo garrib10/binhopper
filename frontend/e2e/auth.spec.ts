@@ -73,7 +73,7 @@ test('AC-20 a wrong password shows one message; protected pages return after sig
     sign_in_methods: ['password'], home_zip: null, default_radius_mi: 25, theme: 'system', use_current_location: false,
     privacy_profile: 'private', privacy_collection: 'private', privacy_wishlist: 'private', favorite_genres: [], genres: ['Rock'] } }));
   await openYou(page);
-  await page.getByRole('tab', { name: 'Account' }).click();
+  await page.getByRole('link', { name: 'Account', exact: true }).click();
   await expect(page.getByText('collector@example.com')).toBeVisible();
 });
 

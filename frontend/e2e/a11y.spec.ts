@@ -121,16 +121,12 @@ test('keyboard only: skip link, then search → album → nearby → hold or buy
   await expect(page.getByRole('heading', { name: 'Added to your collection' })).toBeVisible();
 });
 
-test('keyboard only: You tabs move with the arrow keys and the delete dialog can be cancelled', async ({ page }) => {
+test('keyboard only: a jump link on You goes to its section, and the delete dialog can be cancelled', async ({ page }) => {
   await fakeApi(page);
   await page.goto('/you/profile');
-  await tabTo(page, 'link', 'Skip to content').catch(() => undefined);
-  await page.getByRole('tab', { name: 'Profile' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: 'Settings' })).toBeFocused();
-  await page.keyboard.press('End').catch(() => undefined);
-  await page.getByRole('tab', { name: 'Account' }).focus();
+  await tabTo(page, 'link', /^Account$/);
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Account' })).toBeFocused();
   await tabTo(page, 'button', 'Delete account…');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('alertdialog', { name: 'Delete your account?' })).toBeVisible();

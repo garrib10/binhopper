@@ -35,7 +35,7 @@ Version 1 ships the core loop plus account settings; everything that depends on 
 | Locate, hold, buy (hand-off to shop) | v1 | Core loop |
 | Collection with pressing + condition | v1 | Core loop |
 | Discogs import | v1 | Collectors won't start from zero |
-| Account settings ("You": 4 tabs mobile, 5 desktop) | v1 | Privacy controls, sign-in and account management |
+| Account settings ("You": one page, five sections) | v1 | Privacy controls, sign-in and account management |
 | Light + dark mode | v1 | Already designed; cheap with theme tokens |
 | Empty and error states | v1 | Needed the moment real data is involved |
 | Stock confirmation ("I saw it here") | v1 | Part of the launch data plan |
@@ -262,12 +262,17 @@ Shops aren't in the app, so a hold is the collector's own record of what a shop 
 
 ### Account settings ("You")
 
+Mockups: `design/mockups/you/` (#308).
+
 1. Opened from the profile button on every main screen: in the header on phones, in the account menu at the bottom of the sidebar on desktop (Navigation rules 3 and 4).
-2. Tabs: Profile, Settings, Privacy, Account (side tabs on desktop). A Notifications tab came with alerts in v1.1 (Alerts and notifications rule 4).
+2. One page with five sections, each in its own card: Profile, Settings, Notifications (Alerts and notifications rule 4), Privacy, Account (#308; tabs before v1.3).
+   - Jump links go to each section: a row under the name on phones, a list on the left on computers that stays in view. The one you're looking at is marked.
+   - Each section has its own address (`/you/privacy`), so links from before v1.3 still open the right place. Coming Back keeps your place on the page.
+   - A message about a setting shows with that setting.
 3. Profile: avatar (an uploaded photo, or initials without one; Profile photo rules), username, favorite genres, connected accounts (Discogs in v1; Spotify and Apple Music listen links need no account).
 4. Settings: home ZIP, default radius, current-location toggle (off by default), appearance (Light, Dark, Match system; default Match system). A **Dark mode** switch flips between light and dark from anywhere (#309): in the account menu on computers (Navigation rule 3), and at the top of You on phones. It changes this same setting; on Match system it starts from what's showing. If saving to the account fails, the look still changes on this device and a message says so. Signed-out visitors get the switch in the phone header or the sidebar, kept on their device; until they use it they follow their device.
 5. Privacy: profile, collection and wishlist each set to Everyone or Only me (default Only me); a Friends option comes with the social features (Later). Export collection (CSV) and download all data.
-6. Account: email, sign-in method, password (reset by email), sign out, delete account with confirmation. Signing out goes to Search once the server confirms it; if it fails, you stay on the page, signed in, and it says so (Messages). Help pages, terms and privacy policy links arrive with the policies before launch.
+6. Account: email, sign-in method, password (reset by email), sign out, delete account with confirmation. Signing out goes to Search once the server confirms it; if it fails, you stay on the page, signed in, and it says so right under Sign out. A failed deletion says so right under the delete buttons. Only the latest of the two shows (#299, Messages). Help pages, terms and privacy policy links arrive with the policies before launch.
 
 ### Profile photo (v1.1)
 

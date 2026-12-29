@@ -61,6 +61,8 @@
   --color-danger-bg: #fbe3d9;
   --color-vinyl: #1b1814; /* the record disc on cover tiles */
   --color-map-line: #d2451e; /* lines drawn on the map: its tiles are light in both themes */
+  --color-map-ink: #1b1814; /* dots and pin lines on the map */
+  --color-map-halo: #fffdf8; /* the outline around the chosen pin and the ZIP's dot */
   --color-backdrop: rgb(20 12 12 / 0.55); /* dims the page behind a sheet, in both themes */
   color-scheme: light;
 }

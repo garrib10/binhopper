@@ -180,6 +180,13 @@ Mockups: `design/mockups/rsd/` (#57). Works signed out, except your own list.
    - With no album yet, or when that album is no longer in Binhopper, it shows **Record shops near you**: a "Find a record near you" search, ZIP and radius, and up to 50 active shops in the radius, closest first, each opening its shop page.
    - The album is remembered in the browser only, never sent to the server, and forgotten on sign-out or account deletion.
 
+11. **Choosing a pin** (#291; mockups `design/mockups/map/`) shows that shop's card: name, distance, area, quantity, condition, price, the freshness line or warning (rule 5), **View shop** and **Directions**. Discogs copies link their listing with "Data provided by Discogs."
+   - On computers the card opens above the pin, inside the map. On phones it joins the bottom of the map, so it never covers it.
+   - The chosen pin gets a thin white outline and stays the same size; the others are plain. Its card in the list is outlined too.
+   - Opening a card moves the keyboard and screen readers to it. Close or Escape goes back to the pin.
+   - Pins that would cover each other are drawn apart, each with a line to where the shop really is.
+   - The route maps (Crate-digging route, Record Store Day) work the same way: the card shows the stop number, the miles and how many of your records are there.
+
 ### Locate, hold, buy
 
 1. Locate: directions in the device's maps app, plus call store.

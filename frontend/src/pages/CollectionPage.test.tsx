@@ -21,11 +21,12 @@ const album = { id: 1, title: 'Rumours', artist: { id: 1, name: 'Fleetwood Mac' 
   pressings: [{ id: 11, label: 'Warner Bros.', format: 'LP', variant_note: '180g reissue', exclusive_kind: null, exclusive_to: null },
     { id: 12, label: 'Warner Bros.', format: 'LP', variant_note: 'Original press', exclusive_kind: null, exclusive_to: null }] };
 
-type Handler = (init?: RequestInit) => { status?: number; body?: unknown };
+type Reply = { status?: number; body?: unknown };
+type Handler = (init?: RequestInit) => Reply | Promise<Reply>;
 function api(routes: Record<string, Handler>) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const key = `${init?.method ?? 'GET'} ${String(input).split('?')[0]}`;
-    const reply = routes[key]?.(init) ?? { status: 404, body: {} };
+    const reply = await routes[key]?.(init) ?? { status: 404, body: {} };
     const status = reply.status ?? 200;
     return new Response(status === 204 ? null : JSON.stringify(reply.body ?? {}), { status });
   });
@@ -86,6 +87,29 @@ describe('Collection page', () => {
     api({ 'GET /api/me/collection': () => ({ body: { items: [], stats: { records: 0, artists: 0, duplicates: 0, wishlist: 0 } } }) });
     renderAt('/collection');
     expect(await screen.findByRole('heading', { name: 'No records yet' })).toBeVisible();
+  });
+});
+
+describe('Stats hold their place (#300)', () => {
+  const boxes = () => [...document.querySelectorAll('.collection-stats dt')].map((el) => el.textContent);
+  it('shows the boxes with a dash until the numbers arrive', async () => {
+    let answer!: (r: { body: unknown }) => void;
+    api({ 'GET /api/me/collection': () => new Promise((resolve) => { answer = resolve; }) });
+    renderAt('/collection');
+    expect(await screen.findByText('Loading your collection…')).toBeInTheDocument();
+    expect(boxes()).toEqual(['Records', 'Artists', 'Wishlist']);
+    expect(screen.getAllByText('–')).toHaveLength(3);
+    answer({ body: { items: [copy], stats: { records: 1, artists: 1, duplicates: 0, wishlist: 4 } } });
+    await waitFor(() => expect(screen.getByText('Wishlist').nextSibling).toHaveTextContent('4'));
+    expect(screen.queryByText('–')).toBeNull();
+    expect(boxes()).toEqual(['Records', 'Artists', 'Wishlist']);
+  });
+  it("keeps the boxes when the collection can't load, without made-up numbers", async () => {
+    api({ 'GET /api/me/collection': () => ({ status: 500, body: {} }) });
+    renderAt('/collection');
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getAllByText('–')).toHaveLength(3);
+    expect(screen.queryByText(/You paid/)).toBeNull();
   });
 });
 

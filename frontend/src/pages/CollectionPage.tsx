@@ -16,6 +16,8 @@ const SORTS: [CollectionSort, string][] = [['recent', 'Recently added'], ['artis
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const added = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
+const NO_NUMBER = <><span aria-hidden="true">–</span><span className="sr-only">Not loaded</span></>;
+
 /** Collection (SPEC.md › Collection; mockups Collection.dc.html + DesktopCollection.dc.html). */
 export function CollectionPage() {
   const [params, setParams] = useSearchParams();
@@ -26,6 +28,7 @@ export function CollectionPage() {
   // A return visit shows the last list at once while it refreshes.
   const { state, reload } = useCachedList<CollectionResponse>(auth.status === 'signed-in' ? auth.account.id : null,
     `collection:${sort}`, (signal) => fetchCollection(sort, signal));
+  const stats = state.kind === 'loaded' ? state.data.stats : null;
   const justAdded = useJustAdded();  // back from Add a record (rule 1)
   const set = (name: string, value: string) => { const next = new URLSearchParams(params); next.set(name, value); setParams(next, { replace: true }); };
 
@@ -46,16 +49,13 @@ export function CollectionPage() {
     </header>
     {justAdded && <AddedNotice added={justAdded} />}
     <HoldsLink />
-    {state.kind === 'loaded' && <dl className="collection-stats">
-      <div><dt>Records</dt><dd>{state.data.stats.records}</dd></div>
-      <div><dt>Artists</dt><dd>{state.data.stats.artists}</dd></div>
-      <div><dt>Wishlist</dt><dd>{state.data.stats.wishlist}</dd></div>
-      {state.data.stats.duplicates > 0 && <div><dt>Duplicates</dt><dd>{state.data.stats.duplicates}</dd></div>}
-    </dl>}
-    {state.kind === 'loaded' && !!state.data.stats.paid_copies && <p className="collection-paid">
-      You paid <strong>{money.format(state.data.stats.paid_total ?? 0)}</strong> for {state.data.stats.paid_copies === state.data.stats.records
-        ? (state.data.stats.records === 1 ? 'your record' : `all ${state.data.stats.records} records`)
-        : `${state.data.stats.paid_copies} of ${state.data.stats.records} records`}. Only you can see this.</p>}
+    {/* Always here, with a dash until the numbers arrive, so the buttons below never move (#300). */}
+    <dl className="collection-stats" aria-busy={state.kind === 'loading'}>
+      <div><dt>Records</dt><dd>{stats ? stats.records : NO_NUMBER}</dd></div>
+      <div><dt>Artists</dt><dd>{stats ? stats.artists : NO_NUMBER}</dd></div>
+      <div><dt>Wishlist</dt><dd>{stats ? stats.wishlist : NO_NUMBER}</dd></div>
+      {stats && stats.duplicates > 0 && <div><dt>Duplicates</dt><dd>{stats.duplicates}</dd></div>}
+    </dl>
     <div className="collection-controls">
       <div className="segmented" role="group" aria-label="Sort">{SORTS.map(([key, label]) =>
         <button key={key} type="button" className="segmented__option" aria-pressed={sort === key} onClick={() => set('sort', key)}>{label}</button>)}</div>
@@ -67,6 +67,11 @@ export function CollectionPage() {
     {/* Phones: the import offer is a banner above the records instead of a header button. */}
     <Link className="import-banner" to="/import"><span><strong>Import from Discogs</strong>
       <span>Collection and wantlist in one step</span></span><span aria-hidden="true">→</span></Link>
+    {/* Below the buttons: it's one line, two or none, so above them it would push them down. */}
+    {!!stats?.paid_copies && <p className="collection-paid">
+      You paid <strong>{money.format(stats.paid_total ?? 0)}</strong> for {stats.paid_copies === stats.records
+        ? (stats.records === 1 ? 'your record' : `all ${stats.records} records`)
+        : `${stats.paid_copies} of ${stats.records} records`}. Only you can see this.</p>}
     {state.kind === 'loading' && <ListPlaceholder label="Loading your collection…" layout={view} />}
     {state.kind === 'error' && <div className="error-state">
       <p role="alert" className="notice notice--danger">Can't reach Binhopper right now.</p>

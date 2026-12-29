@@ -603,7 +603,7 @@ a {
 .collection-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-3); }
 .collection-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .collection-actions .button { display: inline-flex; align-items: center; text-decoration: none; }
-.collection-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: var(--space-2); margin: 0; }
+.collection-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: var(--space-2); margin: 0; }
 .collection-stats div { padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface); border: 1px solid var(--color-border); }
 .collection-stats dt { font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
 .collection-paid { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
@@ -612,6 +612,7 @@ a {
 .collection-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* Phones: sort labels stay on one line ("Artist A–Z" never splits); the row scrolls if it must (#180). */
 @media (max-width: 599px) {
+  .collection-stats div { padding-inline: var(--space-2); }  /* room for Duplicates, the fourth box, on the same line */
   .collection-controls .segmented:not(.segmented--compact) { flex-basis: 100%; grid-auto-columns: auto; overflow-x: auto; scrollbar-width: none; }
   .collection-controls .segmented__option { white-space: nowrap; }
 }

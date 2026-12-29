@@ -117,7 +117,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 | Store profiles rules 1–4 (#53): shop page, stock summary, hours, new arrivals, wishlist matches, follow | `test_stores_api.py`, `StorePage.test.tsx`, `e2e/stores.spec.ts`, `e2e/a11y.spec.ts` (/stores/1 signed in and out), `e2e-system/stores.spec.ts` |
 | Alerts and notifications rules 1–6 (#51): Alert me, inbox, unread count, You › Notifications | `test_alerts_api.py`, `AlertsInbox.test.tsx`, `YouPage.test.tsx`, `e2e/alerts.spec.ts`, `e2e/a11y.spec.ts` (/inbox, alert, notifications), `e2e-system/alerts.spec.ts` |
 | Holds rules 1–8 (#52): I asked them to hold it, Holds, Hold expired, reminders | `test_holds_api.py`, `Holds.test.tsx`, `e2e/holds.spec.ts`, `e2e/a11y.spec.ts` (/holds, /holds/1, /holds/2), `e2e-system/holds.spec.ts` |
-| Barcode scan rules 1–4 (#50): camera (BarcodeDetector) and typed barcode, match, no match | `test_scan_api.py`, `ScanPage.test.tsx` (camera mocked), `e2e/scan.spec.ts`, `e2e/a11y.spec.ts` (/scan signed in and out), `e2e-system/scan.spec.ts` |
+| Barcode scan rules 1–4 (#50): camera (BarcodeDetector) and typed barcode, match, no match; Back keeps the result (#301) | `test_scan_api.py`, `ScanPage.test.tsx` (camera mocked), `e2e/scan.spec.ts`, `e2e/a11y.spec.ts` (/scan signed in and out), `e2e-system/scan.spec.ts` |
 | Privacy › Policies: both pages signed out, 18+, linked from the footer, You › Account, sign-up and sign-in | `LegalPages.test.tsx`, `YouPage.test.tsx`, `e2e/a11y.spec.ts` (both pages, axe + 44 px), `visual/screens.spec.ts` (privacy) |
 
 ## Test data

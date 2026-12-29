@@ -1,8 +1,9 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../AuthContext';
+import { forgetPageData } from '../pageData';
 import { ScanPage } from './ScanPage';
 
 // The in-page reader (#233), standing in for ZXing: what it reads and whether it loads.
@@ -19,7 +20,7 @@ const match = (extra: Record<string, unknown> = {}) => ({
   pressing: { id: 12, note: '180g reissue', label: 'Warner Bros.', format: 'LP', catalog_no: null },
   owned: [], on_wishlist: false, ...extra });
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); forgetPageData(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function api(barcode: (code: string) => unknown, signedIn = true) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -109,6 +110,76 @@ describe('Barcode scan (#50)', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/scan');
     expect(screen.getByTestId('where')).not.toHaveTextContent('code');
     expect(fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/barcode/'))).toHaveLength(1);
+  });
+
+  describe('coming back to a result (rule 3, #301)', () => {
+    function Elsewhere() { const go = useNavigate(); return <><button onClick={() => go(-1)}>Back</button><Link to="/scan">Scan a barcode</Link></>; }
+    function renderApp() {
+      render(<MemoryRouter initialEntries={['/scan']}><AuthProvider><Routes>
+        <Route path="/scan" element={<ScanPage />} /><Route path="*" element={<Elsewhere />} /></Routes></AuthProvider></MemoryRouter>);
+    }
+    const lookups = (fetch: ReturnType<typeof api>) => fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/barcode/')).length;
+
+    it.each(['Compare prices', 'Add to collection', 'Rumours'])('Back from %s shows the same result at once', async (link) => {
+      api((code) => ({ code, matches: [match()] }));
+      renderApp();
+      await userEvent.type(screen.getByLabelText('Barcode'), '012345678905{Enter}');
+      await userEvent.click(await screen.findByRole('link', { name: link }));
+      await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(screen.getByText('Match found')).toBeVisible();  // no wait: nothing is looked up first
+      expect(screen.getByLabelText('Barcode')).toHaveValue('012345678905');
+    });
+
+    it('then says so if you own it by now', async () => {
+      let owned: unknown[] = [];
+      api((code) => ({ code, matches: [match({ owned })] }));
+      renderApp();
+      await userEvent.type(screen.getByLabelText('Barcode'), '012345678905{Enter}');
+      await userEvent.click(await screen.findByRole('link', { name: 'Add to collection' }));
+      owned = [{ id: 5, media_grade: 'NM', sleeve_grade: null }];
+      await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('You already own this pressing');
+    });
+
+    it('keeps the result when that check fails or finds nothing', async () => {
+      let asked = 0;
+      const fetch = api((code) => { if (++asked === 1) return { code, matches: [match()] }; if (asked === 2) throw new Error('offline'); return { code, matches: [] }; });
+      renderApp();
+      await userEvent.type(screen.getByLabelText('Barcode'), '012345678905{Enter}');
+      for (const checks of [2, 3]) {
+        await userEvent.click(await screen.findByRole('link', { name: 'Compare prices' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+        await waitFor(() => expect(lookups(fetch)).toBe(checks));
+        expect(screen.getByText('Match found')).toBeVisible();
+      }
+    });
+
+    it("a miss isn't looked up again on Back", async () => {
+      const fetch = api((code) => ({ code, matches: [], discogs: 'unavailable' }));
+      renderApp();
+      await userEvent.type(screen.getByLabelText('Barcode'), '000000000000{Enter}');
+      await userEvent.click(await screen.findByRole('link', { name: 'Search by text' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(screen.getByRole('heading', { name: 'No match for that barcode' })).toBeVisible();
+      expect(lookups(fetch)).toBe(1);
+    });
+
+    it('starts empty after Scan another, on a new visit, and after signing out', async () => {
+      api((code) => ({ code, matches: [match()] }));
+      renderApp();
+      const scan = async () => { await userEvent.type(screen.getByLabelText('Barcode'), '012345678905{Enter}'); return screen.findByRole('link', { name: 'Compare prices' }); };
+      await userEvent.click(await scan());
+      await userEvent.click(screen.getByRole('link', { name: 'Scan a barcode' }));  // a new visit
+      expect(screen.queryByText('Match found')).toBeNull();
+      await userEvent.click(await scan());
+      forgetPageData();  // what signing out does
+      await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(screen.queryByText('Match found')).toBeNull();
+      await scan();
+      await userEvent.click(screen.getByRole('button', { name: 'Scan another' }));
+      expect(screen.queryByText('Match found')).toBeNull();
+      expect(screen.getByLabelText('Barcode')).toHaveValue('');
+    });
   });
 
   it('checks the length before asking', async () => {

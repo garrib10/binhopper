@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.db import SessionLocal, engine
 from app.models import Album, AlbumGenre, Artist, Pressing, StockListing, Store, ZipCode, utcnow
 from app.routers import search
+from app.search_words import index_everything
 
 ALBUMS, ARTISTS, STORES, LISTINGS = 50_000, 5_000, 30, 30_000
 ZIP, LAT, LNG = "10011", 40.7418, -74.0040
@@ -54,6 +55,7 @@ def seed(session: Session, albums=ALBUMS, artists=ARTISTS, stores=STORES, listin
     rows(StockListing, [{"store_id": pick.randint(1, stores), "pressing_id": pick.randint(1, len(pressings)),
                          "price": pick.randint(5, 80), "condition": pick.choice(GRADES), "quantity": 1, "source": "manual",
                          "last_synced_at": now - timedelta(hours=pick.randint(1, 200))} for _ in range(listings)])
+    index_everything(session.connection())
     session.commit()
 
 
@@ -62,7 +64,7 @@ CASES = {
     "browse Rock, in stock near me": {"genre": ["Rock"], "sort": "near"},
     "browse Rock, popular, in stock nearby": {"genre": ["Rock"], "in_stock_nearby": True},
     "browse Rock, near, page 20": {"genre": ["Rock"], "sort": "near", "offset": 950},
-    "browse 1970s, in stock near me": {"decade": 1970, "sort": "near"},
+    "browse 1970s, in stock near me": {"year_from": 1970, "year_to": 1979, "sort": "near"},
     "search 'bl', popular": {"q": "bl"},
     "search 'bl', in stock nearby": {"q": "bl", "in_stock_nearby": True},
 }
@@ -73,11 +75,13 @@ def timings(session: Session, runs: int = 5) -> dict[str, float]:
     center = search.origin(session, ZIP, 25)
     result = {}
     for name, case in CASES.items():
+        rest = {key: case[key] for key in ("q", "sort", "offset") if key in case}
+        filters = search.Filters(**{key: value for key, value in case.items() if key not in rest})
         took = []
         for _ in range(runs):
             session.expunge_all()
             start = time.perf_counter()
-            search.albums(session, utcnow(), center, 25, **case)
+            search.albums(session, utcnow(), center, 25, filters, **rest)
             took.append((time.perf_counter() - start) * 1000)
         result[name] = statistics.median(took)
     return result

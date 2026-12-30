@@ -91,6 +91,18 @@ describe('Record page: I asked them to hold it (Holds rule 1)', () => {
     expect(screen.getByRole('link', { name: 'See your holds' })).toHaveAttribute('href', '/holds');
   });
 
+  it('a server fault keeps the chosen length to try again; "Not yet" closes the form (#305)', async () => {
+    api({ 'GET /api/listings/3': () => record, 'POST /api/me/holds': () => ({ status: 500, body: { detail: 'stack trace' } }) });
+    renderAt('/records/3');
+    await userEvent.click(await screen.findByRole('button', { name: 'I asked them to hold it' }));
+    await userEvent.click(screen.getByRole('button', { name: '1 day' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save hold' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+    expect(screen.getByRole('button', { name: '1 day' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Not yet' }));
+    expect(screen.getByRole('button', { name: 'I asked them to hold it' })).toBeVisible();
+  });
+
   it('asks a signed-out visitor to sign in', async () => {
     api({ 'GET /api/listings/3': () => record }, false);
     renderAt('/records/3');
@@ -188,6 +200,26 @@ describe('Hold expired (Holds rule 5)', () => {
     expect(await screen.findByText('Spin Cycle Records no longer lists it. It may have sold.')).toBeVisible();
     expect(screen.queryByRole('button', { name: /Hold it again/ })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Not now, just alert me later' })).toBeNull();
+  });
+
+  it.each([[409, 'This copy is already on hold', 'This copy is already on hold'], [500, 'stack trace', "Couldn't save. Try again."]])(
+    'holding again fails with %i: says why and stays here (#305)', async (status, detail, shown) => {
+      const fetch = api({ 'GET /api/me/holds/2': () => hold(2, 'expired', -30), 'POST /api/me/holds/2/again': () => ({ status, body: { detail } }) });
+      renderAt('/holds/2');
+      await userEvent.click(await screen.findByRole('button', { name: /Hold it again/ }));
+      expect(await screen.findByText(shown)).toBeVisible();
+      expect(screen.getByRole('button', { name: /Hold it again/ })).toBeEnabled();
+      expect(fetch.mock.calls.filter(([url]) => url === '/api/me/holds/2')).toHaveLength(2);  // and checks the hold again
+    });
+
+  it('a hold that could not load can be tried again (#305)', async () => {
+    let up = false;
+    api({ 'GET /api/me/holds/2': () => up ? hold(2, 'expired', -30) : { status: 500, body: {} } });
+    renderAt('/holds/2');
+    const retry = await screen.findByRole('button', { name: /Try again/ });
+    up = true;
+    await userEvent.click(retry);
+    expect(await screen.findByText('Hold expired')).toBeVisible();
   });
 
   it("says when a hold isn't yours", async () => {

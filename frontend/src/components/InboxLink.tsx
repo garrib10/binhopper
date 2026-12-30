@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { fetchUnread, onUnread } from '../alerts';
 import { useAuth } from '../AuthContext';
@@ -9,11 +9,14 @@ export function InboxLink() {
   const signedIn = state.status === 'signed-in';
   const { pathname } = useLocation();
   const [unread, setUnread] = useState(0);
-  useEffect(() => onUnread(setUnread), []);
+  const asking = useRef<AbortController | null>(null);
+  // Reading news also changes the page, which asks for the count again. That answer can be from just
+  // before the news was read, so once a newer count is known it's dropped (#311).
+  useEffect(() => onUnread((count) => { asking.current?.abort(); setUnread(count); }), []);
   useEffect(() => {
     if (!signedIn) return;
-    const controller = new AbortController();
-    fetchUnread(controller.signal).then((r) => setUnread(r.unread)).catch(() => {});
+    const controller = asking.current = new AbortController();
+    fetchUnread(controller.signal).then((r) => { if (!controller.signal.aborted) setUnread(r.unread); }).catch(() => {});
     return () => controller.abort();
   }, [signedIn, pathname]);
   if (!signedIn) return null;

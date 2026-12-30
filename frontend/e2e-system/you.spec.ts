@@ -24,7 +24,7 @@ test('AC-13 AC-15 a new account is private; deleting it removes the data and the
   expect(data.account.email).toBe(email);
   expect(data.wishlist.map((w: { album: string }) => w.album)).toEqual(['Rumours']);
 
-  await page.getByRole('tab', { name: 'Account' }).click();
+  await page.getByRole('link', { name: 'Account', exact: true }).click();
   await page.getByRole('button', { name: 'Delete account…' }).click();
   await page.getByRole('button', { name: 'Delete forever' }).click();
   await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();

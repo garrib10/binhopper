@@ -1,19 +1,39 @@
 # Binhopper
 
-Find the records you want in shops near you. Search an album, set your ZIP and a
-10/25/50/100-mile radius, see which local shops have it in stock, then keep a wishlist
-and track your collection.
+Find vinyl records in shops near you. Search for an album, set your ZIP and a
+10/25/50/100-mile radius, and see which local shops have it. Then keep a wishlist and
+track your collection.
+
+**Live:** [binhopper.vercel.app](https://binhopper.vercel.app) ·
+**Versions:** [Releases](https://github.com/garrib10/binhopper/releases)
 
 **Stack:** React + TypeScript (Vite) · Python + FastAPI · MySQL 8 · pytest, Vitest, Playwright
+
+## What it does
+
+- **Search** by album, artist, genre and year, or scan a barcode with your phone's camera
+- **Nearby stock:** shops within your radius on a map and in a list, with price, condition and
+  how fresh the information is
+- **Wishlist** with price and stock alerts, an inbox, and a crate-digging route around the shops
+  that have your records
+- **Collection:** your own copies with pressing, condition and what you paid, as a grid or a list
+- **Shops:** profiles, following, new arrivals, and holds
+- **Record Store Day:** the releases, the shops taking part, your list and a route for the day
+- **Discogs import** of an existing collection and wantlist
+- **Your account:** private by default, with a download of all your data, and light and dark mode
+
+Some of this needs a service to be switched on; see [Status](#status).
 
 ## What's here
 
 | Folder | Contents |
 | --- | --- |
-| `frontend/` | React app: theme tokens (light + dark), Nearby stock screen, tests |
-| `backend/` | FastAPI app: data model, nearby-stock endpoint, radius + freshness logic, tests |
+| `frontend/` | React app, and its component, browser, screenshot and system tests |
+| `backend/` | FastAPI app, background worker, database migrations, import and seed scripts, tests |
 | `design/` | Mockups for every screen (mobile, desktop, dark mode) and how to read them |
-| `docs/` | `SPEC.md`: MVP scope, feature rules, data model, API, acceptance criteria |
+| `docs/` | [`SPEC.md`](docs/SPEC.md) (features, data model, API, acceptance criteria), [`TESTING.md`](docs/TESTING.md), [`DEPLOY.md`](docs/DEPLOY.md), [`BRANCHING.md`](docs/BRANCHING.md), [`CATALOG.md`](docs/CATALOG.md), [`DROP_DAY.md`](docs/DROP_DAY.md) (Record Store Day data) |
+| `data/` | Connecticut record shops: the candidates, which ones are verified, and the sources |
+| `perf/` | Speed tests (k6) |
 
 ## Catalog
 
@@ -27,7 +47,7 @@ first deployment, monitoring setup and rollback.
 
 ## Getting started
 
-You need Python 3.12+, Node 24+, and Docker (for MySQL).
+You need Python 3.12 or newer (check with `python3 --version`), Node 24+, and Docker (for MySQL).
 
 ```bash
 # 1. Database
@@ -35,11 +55,12 @@ docker compose up -d
 
 # 2. Backend
 cd backend
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python3 -m venv .venv && source .venv/bin/activate   # Windows: py -m venv .venv, then .venv\Scripts\activate
 pip install -e ".[dev]"
 cp .env.example .env
 alembic upgrade head
-python -m scripts.seed_sample
+python -m scripts.seed_sample            # made-up shops and stock around ZIP 10011
+python -m scripts.seed_drop_day          # optional: a made-up Record Store Day, 12 days away
 uvicorn app.main:app --reload
 ```
 
@@ -121,6 +142,14 @@ PYTHON=../backend/.venv/bin/python npm run e2e:system   # starts the API on :801
 unset DATABASE_URL
 ```
 
+Two more, when you need them:
+
+```bash
+cd frontend
+npm run visual:docker                   # compares screenshots, light and dark (needs Docker)
+npx playwright install webkit firefox && npm run e2e:all   # browser tests in Safari's engine and Firefox too
+```
+
 Tests reference the acceptance criteria in `docs/SPEC.md` by id (AC-01, AC-02, …).
 [docs/TESTING.md](docs/TESTING.md) explains what each test level owns, the test data, mocking
 rules, CI gates and the release checklist.
@@ -132,6 +161,16 @@ promoted with the Promote workflow. Details in [`docs/BRANCHING.md`](docs/BRANCH
 
 ## Status
 
-Early v1. Built so far: data model, nearby-stock API (radius, freshness, empty state),
-theme tokens with light/dark/system modes, and the Nearby stock screen.
-Sample data in `backend/scripts/seed_sample.py` is fictional.
+Binhopper is live as a soft launch. v1.3 is the last planned version; after it, the work is
+bug fixes and feedback. What each version added is under
+[Releases](https://github.com/garrib10/binhopper/releases).
+
+What to know about the live site:
+
+- **Shops:** the verified shops are in Connecticut. ZIP codes work across the US.
+- **Catalog:** a small sample of real releases, until a bigger Discogs import.
+- **Stock from Discogs sellers, the Discogs import and Google sign-in** are built, but each needs
+  a service or a key switched on first. The steps are in
+  [DEPLOY.md](docs/DEPLOY.md#after-the-soft-launch-215).
+
+Everything `seed_sample` adds on your own machine is made up.

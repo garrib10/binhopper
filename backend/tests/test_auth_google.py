@@ -11,7 +11,9 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
+from app.config import settings
 from app.google_oidc import ISSUERS, JWKS_URL, TOKEN_URL, GoogleOIDC, get_google
 from app.main import app
 from app.models import OAuthState, User, UserSession, UserSettings
@@ -188,3 +190,41 @@ def test_an_existing_account_skips_onboarding(client, google):
     client.cookies.delete(COOKIE)
     response = finish(client, google, start(client, "/collection"))
     assert response.headers["location"] == "/collection"
+
+
+# --- When it goes wrong (#305) -----------------------------------------------------------
+
+def test_a_used_link_back_from_google_does_not_work_twice(client, google, session):
+    params = start(client)
+    finish(client, google, params)
+    client.post("/api/auth/sign-out", headers={"X-Binhopper-CSRF": "1"})
+    client.cookies.set("bh_oauth", params["state"])
+    again = finish(client, google, params)
+    assert "error" in again.headers["location"]
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_a_token_from_an_unknown_google_key_is_rejected(client, google, session, monkeypatch):
+    monkeypatch.setattr(google, "id_token", lambda: jwt.encode({"sub": "x"}, KEY, algorithm="RS256", headers={"kid": "other"}))
+    response = finish(client, google, start(client))
+    assert "error" in response.headers["location"]
+    assert session.scalar(select(User)) is None
+
+
+def test_two_first_sign_ins_at_once_make_one_account_and_no_error_page(client, google, session, monkeypatch):
+    def other_one_won(*_):
+        raise IntegrityError("INSERT", {}, Exception("duplicate"))
+    params = start(client)
+    monkeypatch.setattr("app.routers.auth.google_account", other_one_won)
+    response = finish(client, google, params)
+    assert response.status_code == 302 and "error" in response.headers["location"]
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_google_is_used_only_when_both_keys_are_set(monkeypatch):
+    for client_id, secret, on in (("", "", False), ("id", "", False), ("", "secret", False), ("id", "secret", True)):
+        monkeypatch.setattr(settings, "google_client_id", client_id)
+        monkeypatch.setattr(settings, "google_client_secret", secret)
+        dependency = get_google()
+        assert (next(dependency) is not None) is on
+        dependency.close()

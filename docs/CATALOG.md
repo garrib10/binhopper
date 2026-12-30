@@ -31,15 +31,52 @@ Missing tracklists are filled from a vinyl release with its original side positi
 
 ```bash
 python -m scripts.import_discogs_dump --path /path/to/monthly-dumps
-# Optional local trial: imports at most this many rows per file:
-python -m scripts.import_discogs_dump --path /path/to/monthly-dumps --limit 100
+# Optional trial: only the first N vinyl releases, each with its album and artist:
+python -m scripts.import_discogs_dump --path /path/to/monthly-dumps --limit 1000
 ```
 
-The importer opens gzip streams and iterparses one record at a time, clears parsed XML,
-commits in batches and bounds ORM state. It processes artists → masters → vinyl releases;
-non-vinyl releases are skipped. Re-run each new month's files to update CC0 records.
-Run one importer at a time, separately from the worker; take a backup before a large refresh.
-It does not scrape websites, fetch artwork or contact the Discogs API.
+What it stores (#215):
+
+- Every **vinyl** release, and only the albums (masters) and artists those releases need. The full
+  files hold about 10.3 million artists; about 1.1 million are the main artist on a vinyl release.
+- An album whose main artist has no Discogs id uses its release's artist. If that has no id either,
+  the release is skipped. So is a record that isn't valid XML. The total skipped is printed at the end.
+
+**Part of the catalog.** Railway Hobby allows 5 GB for a database, and all of it needs about 7.7 GB. Three options
+choose what to take, and can be combined:
+
+```bash
+python -m scripts.import_discogs_dump --path /path/to/monthly-dumps \
+  --lps-only --no-bootlegs --countries "US, Canada, UK, Europe"
+```
+
+`--lps-only` leaves out singles and EPs. `--countries` uses Discogs' names; a release for several places
+("UK & Europe") counts for each, and "Worldwide" always counts. "Europe" means releases labelled that, not every
+European country, so add "Germany" and others by name. Use the same options each month: a narrower
+run later doesn't delete what an earlier one stored.
+
+Estimated from the December 2026 files (a 1-in-200 sample loaded into MySQL 8.4, no bootlegs):
+
+| LPs and albums from | Releases | Albums | Database size |
+| --- | --- | --- | --- |
+| US | 1.04 million | 0.50 million | about 1.1 GB |
+| US, Canada | 1.21 million | 0.55 million | about 1.3 GB |
+| US, Canada, UK, Europe | 1.65 million | 0.70 million | about 1.6 GB |
+| Everywhere | 3.74 million | 1.61 million | about 3.7 GB |
+
+The third row, loaded in full, came to 1,656,425 releases, 705,735 albums and 1.36 GB, in 67 minutes on a laptop.
+Search's word tables and indexes (`app/search_words.py`) then bring it to 2.0 GB. The import keeps those up to date and
+refreshes MySQL's table statistics at the end; without that, some searches are many times slower. Timings are in
+[TESTING.md › Search on a large catalog](TESTING.md#search-on-a-large-catalog-260).
+
+How it runs: the artists and masters files are first staged in a temporary SQLite file (allow about
+2 GB of free disk space on top of the dumps). Then the releases file is streamed and stored 1,000 releases at
+a time, each batch with its own commit. If it stops part way, run it again: rows that already match
+aren't written again, so next month's files also only write what changed.
+
+Discogs limits dump downloads. After HTTP 429, wait as long as its `Retry-After` header says, and
+fetch one file at a time. Run one importer at a time, separately from the worker, and take a backup before a
+large refresh. The importer does not scrape websites, fetch artwork or contact the Discogs API.
 
 ## Separate worker and gap queue
 
@@ -63,8 +100,9 @@ start command `python -m app.worker`, no pre-deploy command, no HTTP healthcheck
 source branches and Wait for CI as on the API. Deploy/migrate the API first before initially
 starting the worker; the worker configuration intentionally does not run a competing Alembic
 migration or expose a public domain. Keep staging and production databases separate. Do not start it inside
-uvicorn. The worker holds a MySQL advisory lock for its whole lifetime, so an overlapping
-worker exits instead of creating a second queue. Request reservations persist in MySQL,
+uvicorn. The worker holds a MySQL advisory lock and checks it before every pass, taking it again
+if MySQL closed the connection. An overlapping worker waits 30 seconds for the lock, then exits
+instead of creating a second queue (Railway's On Failure restart tries again). Request reservations persist in MySQL,
 so restarts do not reset the rolling quota. All worker API calls share this queue; do not
 create an independent API client for the future inventory job.
 

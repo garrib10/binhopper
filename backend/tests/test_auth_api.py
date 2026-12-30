@@ -7,6 +7,7 @@ import pytest
 from argon2 import PasswordHasher
 from argon2.low_level import Type
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app import mailer
 from app.main import app
@@ -310,3 +311,27 @@ def test_google_only_accounts_are_told_to_use_google(api, session):
     session.commit()
     assert api.post("/api/auth/forgot-password", json={"email": EMAIL}).status_code == 202
     assert [m["subject"] for m in mailer.outbox] == ["You sign in to Binhopper with Google"]
+
+
+def test_two_sign_ups_at_once_with_one_email_answer_the_same(api, session, monkeypatch):  # #305
+    """The second one loses the race in the database: the same answer as ever, and no email."""
+    def other_one_won(*_, **__):
+        raise IntegrityError("INSERT", {}, Exception("duplicate"))
+    normal = register(api, "first@example.com").json()
+    mailer.outbox.clear()
+    monkeypatch.setattr("app.routers.auth.new_user", other_one_won)
+    assert register(api).json() == normal
+    assert mailer.outbox == []
+
+
+def test_repeated_sign_ups_for_one_email_stop_sending_but_answer_the_same(api, session):  # #305
+    answers = []
+    for n in range(12):
+        response = api.post("/api/auth/register", json={"email": EMAIL, "password": PASSWORD},
+                            headers={"X-Forwarded-For": f"203.0.113.{n}"})
+        answers.append((response.status_code, response.text))
+        if response.status_code == 429:  # the limit per visitor answers first when the address is the same
+            answers.pop()
+            break
+    assert len(set(answers)) == 1 and len(mailer.outbox) < 12
+    assert session.scalar(select(func.count()).select_from(User)) == 1

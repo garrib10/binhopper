@@ -127,3 +127,27 @@ def test_AC_16_staggered_schedule_is_durable_and_expired_cache_scrubbed(session,
     drain_inventory(queue, now=lambda: NOW)
     assert second.inventory_next_sync == NOW+timedelta(hours=2)
     queue.close()
+
+
+@pytest.mark.parametrize("bad", [
+    {"pagination": {"pages": 1}, "listings": [listing(1, price={"currency": "USD", "value": -5})]},
+    {"pagination": {"pages": 1}, "listings": [listing(1, price={"currency": "USD", "value": "NaN"})]},
+    {"pagination": {"pages": 1}, "listings": [listing(1, quantity=0)]},
+    {"pagination": {"pages": 1}, "listings": [{"id": 1}]},
+    {"pagination": {"pages": -1}, "listings": []},
+    {"message": "try later"},
+])
+def test_a_nonsense_answer_changes_no_stock_and_is_retried(session, inventory, bad):  # #305
+    store, pressing = inventory
+    kept = StockListing(store_id=store.id, pressing_id=pressing.id, source="discogs", discogs_listing_id=77, price=30,
+                        condition="NM", quantity=1, last_synced_at=NOW)
+    session.add(kept)
+    store.inventory_next_sync = NOW
+    session.commit()
+    queue = queue_for(session, lambda _: httpx.Response(200, json=bad))
+    drain_inventory(queue, now=lambda: NOW)
+    session.refresh(kept)
+    assert (float(kept.price), kept.quantity, kept.condition) == (30, 1, "NM")
+    assert session.scalars(select(StockListing.discogs_listing_id)).all() == [77]
+    assert store.inventory_next_sync == NOW + timedelta(minutes=5)
+    queue.close()

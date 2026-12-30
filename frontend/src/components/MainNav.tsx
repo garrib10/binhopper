@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { isAuthScreen } from '../auth';
 import { useMediaQuery } from '../useMediaQuery';
 import { SidebarAccount } from './Account';
+import { VisitorThemeSwitch } from './ThemeSwitch';
 
 const STORAGE_KEY = 'binhopper.sidebar';
 
@@ -75,6 +76,7 @@ export function Sidebar({ layout, onToggle }: { layout: 'expanded' | 'collapsed'
         {!expanded && <BrandMark />}<NavIcon name={expanded ? 'collapse' : 'expand'} /></button>}
     </div>
     <MainNav />
+    <VisitorThemeSwitch sidebar />
     <SidebarAccount />
   </aside>;
 }

@@ -39,6 +39,8 @@ interface Props {
   store: NearbyStore;
   index: number;
   now?: number;
+  /** Its pin is chosen on the map. */
+  chosen?: boolean;
 }
 
 /** Call and Directions, shared by stock cards and call-to-check cards. */
@@ -56,10 +58,10 @@ function ShopActions({ name, phone, lat, lng, callLabel }: {
   );
 }
 
-export function StoreCard({ store, index, now = Date.now() }: Props) {
+export function StoreCard({ store, index, now = Date.now(), chosen = false }: Props) {
   const stale = store.freshness === 'out_of_date';
   return (
-    <li className={`store-card store-card--${store.freshness}`}>
+    <li className={`store-card store-card--${store.freshness}`} aria-current={chosen || undefined}>
       <div className="store-card__row">
         <span className="store-card__pin" aria-hidden="true">
           {index + 1}

@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
 
 from app.catalog_refresh import apply_response, expire
 from app.config import settings
@@ -16,6 +17,46 @@ from app.monitoring import beat, setup_logging
 from app.models import CatalogJob, utcnow
 
 log = logging.getLogger(__name__)
+ANOTHER_WORKER = "Another catalog worker owns the queue"
+
+
+class Lease:
+    """The MySQL lock that keeps a second worker from running its own quota queue.
+
+    The lock lives as long as its connection, and MySQL drops a connection that has been
+    idle for eight hours (`wait_timeout`) or when it restarts. So every pass calls `hold()`
+    first: it keeps the connection in use, and takes the lock again if it was lost (#215).
+    """
+
+    NAME = "binhopper-discogs-worker"
+
+    def __init__(self):
+        self.connection = None
+
+    def hold(self, wait: int = 0) -> bool:
+        """Whether this worker has the lock, waiting up to `wait` seconds for another to let go."""
+        if engine.dialect.name != "mysql":
+            return True
+        if self.connection is not None:
+            try:
+                if self.connection.scalar(text("SELECT IS_USED_LOCK(:name) = CONNECTION_ID()"), {"name": self.NAME}) == 1:
+                    return True
+            except DBAPIError:
+                log.info("The worker's lock connection was closed; taking the lock again")
+            self.drop()
+        # Autocommit: no transaction stays open between passes.
+        self.connection = engine.connect().execution_options(isolation_level="AUTOCOMMIT")
+        if self.connection.scalar(text("SELECT GET_LOCK(:name, :wait)"), {"name": self.NAME, "wait": wait}) == 1:
+            return True
+        self.drop()
+        return False
+
+    def drop(self):
+        """Close the connection for real (not back to the pool), which also releases the lock."""
+        if self.connection is not None:
+            self.connection.invalidate()
+            self.connection.close()
+            self.connection = None
 
 
 def drain(queue, now=utcnow):
@@ -42,6 +83,7 @@ def tick(queue, now=utcnow):
     """One scheduled pass, then a heartbeat; a failed pass reports /fail and the next one retries."""
     try:
         drain(queue, now)
+        queue.session.commit()  # hand the connection back, rather than leave a transaction open until the next pass
     except Exception:
         queue.session.rollback()
         log.exception("Worker pass failed")
@@ -55,12 +97,13 @@ def main():
     parser.add_argument("--enqueue", action="append", default=[], metavar="KIND:ID")
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
-    # A database-level lease prevents overlapping Railway worker instances from
-    # running separate quota queues during deployment/restart. Never run in the API.
-    with engine.connect() as lease, SessionLocal() as session:
-        if engine.dialect.name == "mysql" and lease.scalar(text("SELECT GET_LOCK('binhopper-discogs-worker', 0)")) != 1:
-            raise SystemExit("Another catalog worker owns the queue")
-        try:
+    # The lease prevents overlapping Railway worker instances from running separate quota
+    # queues during deployment/restart. Never run the worker in the API.
+    lease, lost = Lease(), False
+    try:
+        if not lease.hold(wait=30):  # a deploy starts the new worker just before it stops the old one
+            raise SystemExit(ANOTHER_WORKER)
+        with SessionLocal() as session:
             for task in args.enqueue:
                 kind, identifier = task.split(":", 1)
                 enqueue(session, kind, int(identifier))
@@ -69,13 +112,28 @@ def main():
                 tick(queue)
                 if not args.once:
                     scheduler = BlockingScheduler(timezone="UTC")
-                    scheduler.add_job(tick, "interval", minutes=5, args=[queue], max_instances=1, coalesce=True)
+
+                    def scheduled_pass():
+                        nonlocal lost
+                        try:
+                            lost = not lease.hold()
+                        except DBAPIError:
+                            log.exception("Worker pass skipped: no database")
+                            beat(ok=False)
+                            return
+                        if lost:
+                            scheduler.shutdown(wait=False)
+                        else:
+                            tick(queue)
+
+                    scheduler.add_job(scheduled_pass, "interval", minutes=5, max_instances=1, coalesce=True)
                     scheduler.start()
             finally:
                 queue.close()
-        finally:
-            if engine.dialect.name == "mysql":
-                lease.execute(text("SELECT RELEASE_LOCK('binhopper-discogs-worker')"))
+    finally:
+        lease.drop()
+    if lost:
+        raise SystemExit(ANOTHER_WORKER)
 
 
 if __name__ == "__main__":

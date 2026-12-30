@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api';
-import { resendVerification, takeLinkToken, verifyEmail } from '../../auth';
+import { takeLinkToken, verifyEmail } from '../../auth';
 import { useAuth } from '../../AuthContext';
 import { AuthLayout, FormMessage, TextField } from '../../components/AuthForm';
+import { useResend } from './useResend';
 
 type State = { kind: 'checking' } | { kind: 'done' } | { kind: 'failed'; message: string };
 
@@ -35,16 +36,10 @@ export function VerifyPage() {
 
 function ResendForm() {
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState<string | null>(null);
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    try { setSent((await resendVerification(email)).detail); } catch (err) {
-      setSent(err instanceof ApiError ? err.message : "Can't reach Binhopper right now.");
-    }
-  }
-  return <form className="auth-form" onSubmit={submit}>
+  const { message, busy, resend } = useResend();
+  return <form className="auth-form" onSubmit={(event: FormEvent) => { event.preventDefault(); void resend(email); }}>
     <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-    {sent && <FormMessage tone="ok">{sent}</FormMessage>}
-    <button className="button button--primary button--block" type="submit">Send a new link</button>
+    {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
+    <button className="button button--primary button--block" type="submit" disabled={busy}>Send a new link</button>
   </form>;
 }

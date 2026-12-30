@@ -89,6 +89,13 @@ def changed(row, name):
     return inspect(row).attrs[name].history.has_changes()
 
 
+def analyze(conn):
+    """Tell MySQL how big the catalog tables are now. It picks slow ways to search on old figures, and this
+    ends the transaction, so it's for after a bulk load only."""
+    if conn.dialect.name == "mysql":
+        conn.exec_driver_sql("ANALYZE TABLE artists, albums, album_genres, pressings, album_words, artist_words").all()
+
+
 @event.listens_for(Session, "after_flush")
 def follow(session, _):
     """Whatever adds, renames or removes a record also updates its words, in the same transaction."""

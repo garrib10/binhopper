@@ -1,13 +1,13 @@
 """Fast search on a full catalog (#215): word tables, and indexes that hold what lists need.
 
-Adds album_words and artist_words and fills them from what's stored. No data is removed; one
-genre index is replaced by a wider one.
+Adds album_words and artist_words and fills them from what's stored. No data is removed; two
+indexes are replaced by wider ones.
 """
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import mysql
 
-from app.search_words import index_everything
+from app.search_words import analyze, index_everything
 
 revision = "c21501"
 down_revision = "c32001"
@@ -27,14 +27,19 @@ def upgrade():
     op.create_index("ix_albums_api_fetched_at", "albums", ["api_fetched_at"])
     op.create_index("ix_artists_api_fetched_at", "artists", ["api_fetched_at"])
     op.create_index("ix_album_genres_genre_style_album", "album_genres", ["genre", "style", "album_id"])
-    op.create_index("ix_album_genres_style_album", "album_genres", ["style", "album_id"])
+    op.create_index("ix_album_genres_style_genre_album", "album_genres", ["style", "genre", "album_id"])
     op.drop_index("ix_album_genres_genre_style", "album_genres")
+    op.create_index("ix_pressings_album_format", "pressings", ["album_id", "format", "api_fetched_at"])
+    op.drop_index("ix_pressings_album_id", "pressings")
     index_everything(op.get_bind())
+    analyze(op.get_bind())
 
 
 def downgrade():
     op.create_index("ix_album_genres_genre_style", "album_genres", ["genre", "style"])
-    op.drop_index("ix_album_genres_style_album", "album_genres")
+    op.create_index("ix_pressings_album_id", "pressings", ["album_id"])
+    op.drop_index("ix_pressings_album_format", "pressings")
+    op.drop_index("ix_album_genres_style_genre_album", "album_genres")
     op.drop_index("ix_album_genres_genre_style_album", "album_genres")
     op.drop_index("ix_artists_api_fetched_at", "artists")
     op.drop_index("ix_albums_api_fetched_at", "albums")

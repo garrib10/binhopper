@@ -190,7 +190,7 @@ class Album(Base):
 class AlbumGenre(Base):
     __tablename__ = "album_genres"
     __table_args__ = (Index("ix_album_genres_genre_style_album", "genre", "style", "album_id"),
-                      Index("ix_album_genres_style_album", "style", "album_id"))
+                      Index("ix_album_genres_style_genre_album", "style", "genre", "album_id"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     album_id: Mapped[int] = mapped_column(ForeignKey("albums.id", ondelete="CASCADE"), index=True)
@@ -224,10 +224,12 @@ class Pressing(Base):
     """A Discogs "release": one specific vinyl edition of an album."""
 
     __tablename__ = "pressings"
+    # Holds what the LP filter needs, besides finding an album's pressings (#215).
+    __table_args__ = (Index("ix_pressings_album_format", "album_id", "format", "api_fetched_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     discogs_release_id: Mapped[int | None] = mapped_column(Integer, unique=True)
-    album_id: Mapped[int] = mapped_column(ForeignKey("albums.id"), index=True)
+    album_id: Mapped[int] = mapped_column(ForeignKey("albums.id"))
     api_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
     exclusive_kind: Mapped[str | None] = mapped_column(String(20))
     label: Mapped[str | None] = mapped_column(String(255), index=True)

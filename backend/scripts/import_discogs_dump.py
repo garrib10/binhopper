@@ -20,7 +20,7 @@ from sqlalchemy import delete, insert, select, update
 from app.db import SessionLocal
 from app.models import Album, AlbumGenre, Artist, Pressing
 from app.scan import barcode_digits
-from app.search_words import index_albums, index_artists
+from app.search_words import analyze, index_albums, index_artists
 
 BATCH = 1000
 
@@ -439,6 +439,7 @@ def main():
     with SessionLocal() as session:
         print(import_path(session, path, args.limit, say=lambda text: print(text, flush=True),
                           only=Filter(args.lps_only, frozenset(places(args.countries)), not args.no_bootlegs)))
+        analyze(session.connection())
 
 
 if __name__ == "__main__":

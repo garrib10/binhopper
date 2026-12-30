@@ -15,6 +15,7 @@ from app.models import Album, AlbumWord, Artist, ArtistWord, Pressing
 
 LONGEST = 40
 CHUNK = 1000
+MOST_TERMS = 8  # each one is a join, and MySQL stops at 61
 # Letters Unicode doesn't split into a plain letter and an accent.
 PLAIN = str.maketrans({"ø": "o", "æ": "ae", "œ": "oe", "ł": "l", "đ": "d", "ð": "d", "þ": "th", "ı": "i"})
 SMALL = {"a", "an", "and", "of", "the"}  # in so many titles that they only count on their own
@@ -33,8 +34,8 @@ def terms(q):
     found = words(q)
     telling = [w for w in found if w not in SMALL and len(w) > 1]
     if telling:
-        return [(w, False) for w in telling]
-    return [(w, True) for w in found]
+        return [(w, False) for w in telling[:MOST_TERMS]]
+    return [(w, True) for w in found[:MOST_TERMS]]
 
 
 def having(table, term):

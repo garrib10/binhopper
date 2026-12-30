@@ -64,6 +64,13 @@ def test_words_match_from_their_start_in_any_order(client, session, q, albums, a
     assert found(client, q) == (albums, artists)
 
 
+def test_a_very_long_search_still_answers(client, session):  # MySQL joins 61 tables at most
+    load(session)
+    long = ' '.join(f'{a}{b}' for a in 'abcdefgh' for b in 'xyzwvuts')
+    assert found(client, long) == ([], [])
+    assert found(client, 'fleetwood mac rumours warner bros fleet ma rum nothing')[0] == ['Rumours']  # the ninth is left out
+
+
 def test_words_follow_every_change(client, session):
     load(session)
     artist, album, pressing = add(session, 'Old Name', 'Old Title', 'Old Label')

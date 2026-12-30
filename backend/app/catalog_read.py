@@ -25,7 +25,7 @@ def safe_image(url, fetched, now):
 
 
 def stock_summaries(session, album_ids, zip, radius, now):
-    """Each album's "3 stores · from $18" line. Two or three queries, however many albums (#215)."""
+    """Each album's "3 stores · from $18" line. The same two queries, however many albums (#215)."""
     if radius not in ALLOWED_RADII_MI:
         raise HTTPException(422, f"radius must be one of {list(ALLOWED_RADII_MI)}")
     center = session.get(ZipCode, zip)

@@ -31,15 +31,25 @@ Missing tracklists are filled from a vinyl release with its original side positi
 
 ```bash
 python -m scripts.import_discogs_dump --path /path/to/monthly-dumps
-# Optional local trial: imports at most this many rows per file:
-python -m scripts.import_discogs_dump --path /path/to/monthly-dumps --limit 100
+# Optional trial: only the first N vinyl releases, each with its album and artist:
+python -m scripts.import_discogs_dump --path /path/to/monthly-dumps --limit 1000
 ```
 
-The importer opens gzip streams and iterparses one record at a time, clears parsed XML,
-commits in batches and bounds ORM state. It processes artists → masters → vinyl releases;
-non-vinyl releases are skipped. Re-run each new month's files to update CC0 records.
-Run one importer at a time, separately from the worker; take a backup before a large refresh.
-It does not scrape websites, fetch artwork or contact the Discogs API.
+What it stores (#215):
+
+- Every **vinyl** release, and only the albums (masters) and artists those releases need. The full
+  files hold about 10.3 million artists; about 1.1 million are the main artist on a vinyl release.
+- An album whose main artist has no Discogs id uses its release's artist. If that has no id either,
+  the release is skipped. So is a record that isn't valid XML. The total skipped is printed at the end.
+
+How it runs: the artists and masters files are first staged in a temporary SQLite file (allow about
+2 GB of free disk space on top of the dumps). Then the releases file is streamed and stored 1,000 releases at
+a time, each batch with its own commit. If it stops part way, run it again: rows that already match
+aren't written again, so next month's files also only write what changed.
+
+Discogs limits dump downloads. After HTTP 429, wait as long as its `Retry-After` header says, and
+fetch one file at a time. Run one importer at a time, separately from the worker, and take a backup before a
+large refresh. The importer does not scrape websites, fetch artwork or contact the Discogs API.
 
 ## Separate worker and gap queue
 

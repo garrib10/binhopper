@@ -66,7 +66,7 @@ the feature issue that will add them.
 | AC-09 | Duplicate pressing warns, "Add as 2nd copy" | Unit + E2E | `test_collection_api.py`, `CollectionPage.test.tsx`, `e2e/collection.spec.ts`, `e2e-system/collection.spec.ts` | done |
 | AC-10 | Hand-off purchase moves wishlist → collection | E2E | `test_handoff_api.py`, `RecordPage.test.tsx`, `e2e/handoff.spec.ts`, `e2e-system/handoff.spec.ts` | done |
 | AC-11 | Discogs import skips existing releases | API | `test_discogs_import.py`, `ImportPage.test.tsx`, `e2e/import.spec.ts` | done |
-| AC-12 | Search waits for 2+ characters and a pause | Unit | `SearchPage.test.tsx` (debounce), `test_search_api.py`, `e2e/search.spec.ts`, `e2e-system/search.spec.ts` | done |
+| AC-12 | Search waits for 2+ characters and a pause | Unit | `SearchPage.test.tsx` (debounce), `test_search_api.py`, `test_search_words.py` (words match from their start, #215), `e2e/search.spec.ts`, `e2e-system/search.spec.ts` | done |
 | AC-13 | New account is private; others get 404 | API | `test_auth_api.py`, `test_auth_google.py`, `test_account_api.py` (new accounts private); `test_wishlist_api.py`, `test_collection_api.py` (others get 404); `e2e-system/you.spec.ts` | done (a public profile page comes with sharing, Later) |
 | AC-14 | "Match system" follows device dark mode | E2E | `e2e/nearby-stock.spec.ts`, `theme.test.ts`, `e2e/you.spec.ts`, `YouPage.test.tsx` | done |
 | AC-15 | Account delete removes data and sign-in | API + E2E | `test_account_api.py`, `YouPage.test.tsx`, `e2e/you.spec.ts`, `e2e-system/you.spec.ts` | done |
@@ -264,6 +264,21 @@ moved into one grouped query:
 
 The aim is under about 500 ms. `test_search_api.py` (`test_260_…`) fails if the number of
 queries grows with the number of albums, so it can't quietly get slow again.
+
+**The real catalog (#215).** 1,656,425 releases and 705,735 albums from the December 2026 Discogs files, on a local Mac
+(MySQL 8.4 in Docker, 256 MB buffer pool, 50 mi), recorded 2026-12-30. Whole requests: the first, then a repeat.
+Before, a word search took about two minutes. With a 1 GB buffer pool, repeats take about the same.
+
+| Request | First | Repeat |
+| --- | --- | --- |
+| "fleetwood mac" | 0.1 s | 0.1 s |
+| "love" | 0.9 s | 0.2 s |
+| "th" (the broadest two letters) | 1.9 s | 1.2 s |
+| Browse Rock | 1.3 s | 1.1 s |
+| Browse Rock, LP only | 3.3 s | 3.2 s |
+| Every genre with its styles (browsers keep it 10 minutes) | 4.9 s | 3.3 s |
+| Artist page, Fleetwood Mac | 0.5 s | 0.1 s |
+| Album page, nearby stock | under 0.1 s | under 0.1 s |
 
 ## Running tests locally
 

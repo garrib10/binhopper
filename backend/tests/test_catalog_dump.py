@@ -1,4 +1,6 @@
 """The monthly Discogs dump import on the shapes the full files have and the 30-release sample doesn't (#215)."""
+from unittest.mock import MagicMock
+
 import pytest
 from sqlalchemy import event, func, select
 
@@ -143,7 +145,7 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_releases(session
     event.listen(session.get_bind(), "before_cursor_execute", lambda *a: sent.append(a[2]))
     dump.import_path(session, SAMPLE)
     assert session.scalar(select(func.count()).select_from(Pressing)) == 30
-    assert len(sent) < 20
+    assert len(sent) < 25  # one for each of the 30 releases would be more
 
 
 def test_you_can_import_part_of_the_catalog(session, load):
@@ -169,8 +171,10 @@ def test_countries_as_discogs_writes_them(typed, expected):
 
 def test_the_filter_options_reach_the_import(monkeypatch, tmp_path):
     asked = []
+    monkeypatch.setattr(dump, "SessionLocal", MagicMock())  # never the database in .env
+    monkeypatch.setattr(dump, "analyze", lambda _: asked.append("statistics"))  # once the import is done (#215)
     monkeypatch.setattr(dump, "import_path", lambda s, path, limit, say, only: asked.append(only))
     for options in ([], ["--lps-only", "--no-bootlegs", "--countries", "US, UK"]):
         monkeypatch.setattr("sys.argv", ["import_discogs_dump", "--path", str(tmp_path), *options])
         dump.main()
-    assert asked == [dump.Filter(), dump.Filter(True, frozenset({"US", "UK"}), False)]
+    assert asked == [dump.Filter(), "statistics", dump.Filter(True, frozenset({"US", "UK"}), False), "statistics"]

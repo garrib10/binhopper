@@ -26,6 +26,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME, MEDIUMBLOB
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -158,7 +159,7 @@ class Artist(Base):
     bio: Mapped[str | None] = mapped_column(Text)
     origin: Mapped[str | None] = mapped_column(String(120))
     image_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
-    api_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    api_fetched_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
     image_url: Mapped[str | None] = mapped_column(String(500))
 
 
@@ -166,6 +167,8 @@ class Album(Base):
     """A Discogs "master": the album, across all its pressings."""
 
     __tablename__ = "albums"
+    # All that lists need to sort and filter by, so they don't read every tracklist (#215).
+    __table_args__ = (Index("ix_albums_list", "id", "title", "year", "artist_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     discogs_master_id: Mapped[int | None] = mapped_column(Integer, unique=True)
@@ -174,7 +177,7 @@ class Album(Base):
     year: Mapped[int | None] = mapped_column(Integer, index=True)
     cover_url: Mapped[str | None] = mapped_column(String(500))
     cover_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
-    api_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    api_fetched_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
     release_type: Mapped[str] = mapped_column(String(20), default="Studio", server_default="Studio")
     # [{"position": "A1", "title": "Second Hand News"}, ...]
     tracklist: Mapped[list[dict]] = mapped_column(JSON, default=list)
@@ -186,7 +189,8 @@ class Album(Base):
 
 class AlbumGenre(Base):
     __tablename__ = "album_genres"
-    __table_args__ = (Index("ix_album_genres_genre_style", "genre", "style"),)
+    __table_args__ = (Index("ix_album_genres_genre_style_album", "genre", "style", "album_id"),
+                      Index("ix_album_genres_style_genre_album", "style", "genre", "album_id"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     album_id: Mapped[int] = mapped_column(ForeignKey("albums.id", ondelete="CASCADE"), index=True)
@@ -194,14 +198,38 @@ class AlbumGenre(Base):
     style: Mapped[str | None] = mapped_column(String(60))
 
 
+# Compared byte by byte: the words are already without case and accents (app/search_words.py).
+Word = String(40).with_variant(mysql.VARCHAR(40, charset="utf8mb4", collation="utf8mb4_bin"), "mysql")
+
+
+class AlbumWord(Base):
+    """One word of an album's title or labels, for Search (app/search_words.py keeps these)."""
+
+    __tablename__ = "album_words"
+
+    word: Mapped[str] = mapped_column(Word, primary_key=True)
+    album_id: Mapped[int] = mapped_column(ForeignKey("albums.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class ArtistWord(Base):
+    """One word of an artist's name, for Search."""
+
+    __tablename__ = "artist_words"
+
+    word: Mapped[str] = mapped_column(Word, primary_key=True)
+    artist_id: Mapped[int] = mapped_column(ForeignKey("artists.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
 class Pressing(Base):
     """A Discogs "release": one specific vinyl edition of an album."""
 
     __tablename__ = "pressings"
+    # Holds what the LP filter needs, besides finding an album's pressings (#215).
+    __table_args__ = (Index("ix_pressings_album_format", "album_id", "format", "api_fetched_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     discogs_release_id: Mapped[int | None] = mapped_column(Integer, unique=True)
-    album_id: Mapped[int] = mapped_column(ForeignKey("albums.id"), index=True)
+    album_id: Mapped[int] = mapped_column(ForeignKey("albums.id"))
     api_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
     exclusive_kind: Mapped[str | None] = mapped_column(String(20))
     label: Mapped[str | None] = mapped_column(String(255), index=True)
@@ -509,3 +537,6 @@ class DiscogsCall(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     reserved_at: Mapped[datetime] = mapped_column(
         DateTime().with_variant(MYSQL_DATETIME(fsp=6), "mysql"), index=True)
+
+
+import app.search_words  # noqa: E402, F401  (keeps the word tables in step with the rows above)

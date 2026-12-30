@@ -103,7 +103,7 @@ Mockup: none; the notice style the pages already use (#248).
 
 One page: a search box, with filters you can show or hide (#256, #276; layouts in `design/mockups/search/`).
 
-1. **Words.** The search box matches artist, album title and label. Results appear after 2+ characters, debounced about 300 ms. When the search also names a genre or style, up to three "Browse Shoegaze →" links lead to that genre's or style's albums.
+1. **Words.** The search box matches artist, album title and label. Every word has to match, in any order, from the start of a word: "fleet mac" finds Fleetwood Mac, "wood" doesn't. Case, accents and apostrophes don't count. "A", "an", "and", "of", "the" and single letters only count when there's nothing else to go by ("The The"). Only the first eight words count (#215). Results appear after 2+ characters, debounced about 300 ms. When the search also names a genre or style, up to three "Browse Shoegaze →" links lead to that genre's or style's albums.
 2. **Opening view.** No words and no filters shows popular records in stock within the user's ZIP and radius. When there are none, the page says so and links to change the location.
 3. **Filters are hidden until asked for.** "Show filters" opens them beside the results on desktop, and in a sheet from the bottom on phones ("Show 6 albums" closes it). They start hidden on every new visit, and searching doesn't open them.
    - **Genre:** the catalog's top five, then "All genres and styles" for every genre, the picked genres' styles, and a box that suggests matching genres and styles as you type (Enter adds the first). Albums in *any* of the picked genres or styles match, up to 10.
@@ -295,7 +295,7 @@ Mockups: `You.dc.html` (Photo row) and `DesktopYou.dc.html` (avatar with "Upload
 
 ## Data model
 
-Thirty-one tables cover v1 to v1.3 in MySQL 8: the twenty-two below, and nine supporting ones: album\_genres (genres and styles of each album), oauth\_states and rate\_limit\_hits (sign-in), discogs\_accounts, import\_jobs and import\_pending (Discogs import), catalog\_jobs and discogs\_calls (the worker's queue and its call limit), and zip\_codes. Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
+Thirty-three tables cover v1 to v1.3 in MySQL 8: the twenty-two below, and eleven supporting ones: album\_genres (genres and styles of each album), album\_words and artist\_words (what Search looks up, #215), oauth\_states and rate\_limit\_hits (sign-in), discogs\_accounts, import\_jobs and import\_pending (Discogs import), catalog\_jobs and discogs\_calls (the worker's queue and its call limit), and zip\_codes. Catalog data (artists, albums, pressings) is cached from Discogs; users, stores and stock are the app's own.
 
 | Table | Key fields | Relates to |
 | --- | --- | --- |

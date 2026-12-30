@@ -6,16 +6,18 @@ from typing import Annotated, Literal
 from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import collate, exists, func, or_, select, true
+from sqlalchemy import collate, exists, func, or_, select, true, union
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db import get_session
 from app.geo import bounding_box, haversine_mi, within_radius
 from app.grades import GRADES
-from app.models import Album, AlbumGenre, Artist, Pressing, StockListing, Store, WishlistItem, ZipCode
+from app.models import (Album, AlbumGenre, AlbumWord, Artist, ArtistWord, Pressing, StockListing, Store, WishlistItem,
+                        ZipCode)
 from app.inventory import visible_inventory
 from app.rate_limit import SEARCH, per_ip
 from app.routers.stock import get_now
+from app.search_words import having, terms
 
 router = APIRouter(prefix="/api", tags=["catalog"])
 
@@ -23,6 +25,13 @@ router = APIRouter(prefix="/api", tags=["catalog"])
 def visible(model, now):
     column = getattr(model, "api_fetched_at", None)
     return true() if column is None else or_(column.is_(None), column > now - timedelta(hours=6))
+
+
+def expired(model, now):
+    """Ids of the few rows that came from Discogs' API too long ago to show. Leaving these out is much
+    quicker than checking every row with `visible`."""
+    index = f'FORCE INDEX (ix_{model.__tablename__}_api_fetched_at)'  # or MySQL may read every row for it
+    return select(model.id).with_hint(model, index, 'mysql').where(model.api_fetched_at <= now - timedelta(hours=6))
 
 
 def fresh_image(url, fetched, now):
@@ -156,49 +165,58 @@ STYLES_PER_GENRE = 40
 def genre_counts(session, now, *where):
     """(genre, style, albums) for visible albums."""
     count = func.count(func.distinct(AlbumGenre.album_id))
-    base = select(AlbumGenre.genre, AlbumGenre.style, count).join(Album, Album.id == AlbumGenre.album_id).where(
-        visible(Album, now), *where).group_by(AlbumGenre.genre, AlbumGenre.style)
-    return session.execute(base).all()
+    return session.execute(select(AlbumGenre.genre, AlbumGenre.style, count).where(
+        AlbumGenre.album_id.not_in(expired(Album, now)), *where).group_by(AlbumGenre.genre, AlbumGenre.style)).all()
+
+
+def genre_names(session, matches):
+    """The genres and the styles whose name passes `matches`. There are few names, so this reads them all."""
+    names = session.execute(select(AlbumGenre.genre, AlbumGenre.style).distinct()).all()
+    return ({genre for genre, _ in names if matches(genre)}, {style for _, style in names if style and matches(style)})
 
 
 def genre_matches(session, now, q, limit=3):
     """Genres and styles named like the search, for "Browse Shoegaze →" (SPEC › Search rule 1)."""
-    pattern = like(q)
-    rows = genre_counts(session, now, or_(AlbumGenre.genre.ilike(pattern, escape='\\'),
-                                          AlbumGenre.style.ilike(pattern, escape='\\')))
+    genres, styles = genre_names(session, lambda name: q.lower() in name.lower())
     totals, parents = Counter(), defaultdict(Counter)
-    for genre, style, albums in rows:
-        if q.lower() in genre.lower():
-            totals[genre] += albums
-            parents[genre][genre] += albums
-        if style and q.lower() in style.lower():
-            totals[style] += albums
-            parents[style][genre] += albums
+    for genre, _, albums in genre_counts(session, now, AlbumGenre.genre.in_(genres)) if genres else []:
+        totals[genre] += albums
+        parents[genre][genre] += albums
+    for genre, style, albums in genre_counts(session, now, AlbumGenre.style.in_(styles)) if styles else []:
+        totals[style] += albums
+        parents[style][genre] += albums
     ranked = sorted(totals, key=lambda name: (not name.lower().startswith(q.lower()), -totals[name], name))
     # A style's parent is the genre it's filed under most, so "Change genre or year" lands on it.
     return [{'name': name, 'genre': parents[name].most_common(1)[0][0]} for name in ranked[:limit]]
 
 
-def like(q):
-    """A "contains" pattern where % and _ in the search are plain characters."""
-    return '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+def albums_with(term):
+    """Ids of the albums with this word in the title, a label or the artist's name."""
+    return union(select(AlbumWord.album_id.label('id')).where(having(AlbumWord, term)),
+                 select(Album.id).join(ArtistWord, ArtistWord.artist_id == Album.artist_id)
+                 .where(having(ArtistWord, term))).subquery()
 
 
 def albums(session, now, center, radius, filters: Filters, q=None, sort="popular", limit=50, offset=0):
-    terms = listing_terms(filters, now)
+    copies = listing_terms(filters, now)
     # Ids first, then the page's albums: sorting whole rows (tracklists and all) is what's slow (#260).
-    statement = select(Album.id).join(Artist).where(visible(Album, now), visible(Artist, now))
+    # The index holds all this needs; left alone, MySQL reads the whole rows to get it (#215).
+    statement = (select(Album.id).with_hint(Album, 'FORCE INDEX (ix_albums_list)', 'mysql')
+                 .where(Album.id.not_in(expired(Album, now)), Album.artist_id.not_in(expired(Artist, now))))
     if q:
-        pattern = like(q)
-        label_match = exists(select(Pressing.id).where(Pressing.album_id == Album.id,
-                    visible(Pressing, now), Pressing.label.ilike(pattern, escape='\\')))
-        statement = statement.where(or_(Album.title.ilike(pattern, escape='\\'),
-                                         Artist.name.ilike(pattern, escape='\\'), label_match))
+        wanted = terms(q)
+        if not wanted:
+            return []
+        for term in wanted:  # every word has to match, each anywhere
+            found = albums_with(term)
+            statement = statement.join(found, found.c.id == Album.id)
     if filters.genre:
         # Any of the picked genres or styles (Search rule 3): "Punk + Metal" shows both.
-        names = [g.lower() for g in filters.genre]
-        statement = statement.where(exists(select(AlbumGenre.id).where(AlbumGenre.album_id == Album.id,
-                   or_(func.lower(AlbumGenre.genre).in_(names), func.lower(AlbumGenre.style).in_(names)))))
+        picked = {g.lower() for g in filters.genre}
+        genres, styles = genre_names(session, lambda name: name.lower() in picked)
+        filed = union(select(AlbumGenre.album_id.label('id')).where(AlbumGenre.genre.in_(genres)),
+                      select(AlbumGenre.album_id).where(AlbumGenre.style.in_(styles))).subquery()
+        statement = statement.join(filed, filed.c.id == Album.id)
     if filters.year_from is not None:
         statement = statement.where(Album.year >= filters.year_from)
     if filters.year_to is not None:
@@ -214,22 +232,24 @@ def albums(session, now, center, radius, filters: Filters, q=None, sort="popular
             return []
         stocked = (select(Pressing.album_id, func.count(func.distinct(StockListing.store_id)).label('stores'))
                    .select_from(StockListing).join(Pressing).join(Store)
-                   .where(StockListing.store_id.in_(nearby), *terms).group_by(Pressing.album_id).subquery())
+                   .where(StockListing.store_id.in_(nearby), *copies).group_by(Pressing.album_id).subquery())
         statement = statement.join(stocked, stocked.c.album_id == Album.id)
     elif filters.by_copy:
         statement = statement.where(exists(
-            select(StockListing.id).join(Pressing).join(Store).where(Pressing.album_id == Album.id, *terms)))
+            select(StockListing.id).join(Pressing).join(Store).where(Pressing.album_id == Album.id, *copies)))
     if sort == 'near':
         statement = statement.order_by(stocked.c.stores.desc(), by_code_point(session, Album.title), Album.id)
     else:
         # Aggregate popularity is only an ordering signal; no private wishlist rows/counts leave the API.
-        popularity = select(func.count(WishlistItem.id)).where(WishlistItem.album_id == Album.id).scalar_subquery()
-        statement = statement.order_by(popularity.desc(), Album.title, Album.id)
+        wished = (select(WishlistItem.album_id, func.count(WishlistItem.id).label('times'))
+                  .group_by(WishlistItem.album_id).subquery())
+        statement = statement.outerjoin(wished, wished.c.album_id == Album.id).order_by(
+            func.coalesce(wished.c.times, 0).desc(), Album.title, Album.id)
     ids = session.scalars(statement.limit(limit).offset(offset)).all()
     rows = session.scalars(select(Album).where(Album.id.in_(ids)).options(
         joinedload(Album.artist), selectinload(Album.pressings))).all() if ids else []
     page = sorted(rows, key=lambda album: ids.index(album.id))
-    return summaries(session, page, center, radius, terms, now)
+    return summaries(session, page, center, radius, copies, now)
 
 
 def by_code_point(session, column):
@@ -242,8 +262,13 @@ ARTIST_MATCHES = 6
 
 
 def artist_matches(session, now, q, limit, offset=0):
-    rows = session.scalars(select(Artist).where(visible(Artist, now), Artist.name.ilike(like(q), escape='\\'))
-                           .order_by(Artist.name, Artist.id).limit(limit).offset(offset)).all()
+    wanted = terms(q)
+    if not wanted:
+        return []
+    statement = select(Artist).where(visible(Artist, now))
+    for term in wanted:
+        statement = statement.where(Artist.id.in_(select(ArtistWord.artist_id).where(having(ArtistWord, term))))
+    rows = session.scalars(statement.order_by(Artist.name, Artist.id).limit(limit).offset(offset)).all()
     return [{'id': a.id, 'name': a.name,
              'image_url': fresh_image(a.image_url, getattr(a, 'image_fetched_at', None), now)} for a in rows]
 
@@ -288,13 +313,14 @@ def genres(response: Response, session: Annotated[Session, Depends(get_session)]
            now: Annotated[datetime, Depends(get_now)]):
     """Every genre in the catalog, most albums first, each with its most common styles (Search rule 3)."""
     albums = func.count(func.distinct(AlbumGenre.album_id))
-    totals = session.execute(select(AlbumGenre.genre, albums).join(Album, Album.id == AlbumGenre.album_id)
-                             .where(visible(Album, now)).group_by(AlbumGenre.genre)).all()
+    totals = session.execute(select(AlbumGenre.genre, albums).where(AlbumGenre.album_id.not_in(expired(Album, now)))
+                             .group_by(AlbumGenre.genre)).all()
     response.headers['Cache-Control'] = 'public, max-age=600'  # the catalog changes slowly
     styles = defaultdict(Counter)
     for genre, style, count in genre_counts(session, now, AlbumGenre.style.is_not(None)):
         styles[genre][style] += count
-    first_year = session.scalar(select(func.min(Album.year)).where(visible(Album, now), Album.year >= 1900))
+    first_year = session.scalar(select(Album.year).where(Album.id.not_in(expired(Album, now)), Album.year >= 1900)
+                                .order_by(Album.year).limit(1))
     return {'first_year': first_year,  # where Search's From and To lists start
             'genres': [{'name': g, 'albums': n,
                         'styles': [s for s, _ in sorted(styles[g].items(), key=lambda kv: (-kv[1], kv[0]))[:STYLES_PER_GENRE]]}

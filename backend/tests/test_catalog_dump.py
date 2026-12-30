@@ -22,12 +22,13 @@ def master(identifier, by, title="Album", year=1971, genres="<genre>Rock</genre>
             f"<year>{year}</year><title>{title}</title></master>")
 
 
-def release(identifier, by, master_id=0, title="Album", fmt="Vinyl", says=("LP",), tracks=("One",), released="1975-03-01"):
+def release(identifier, by, master_id=0, title="Album", fmt="Vinyl", says=("LP",), tracks=("One",), released="1975-03-01",
+            country="US"):
     return (f'<release id="{identifier}" status="Accepted">{credit(by)}<title>{title}</title>'
             f'<labels><label name="Label" catno="CAT 1"/></labels>'
             f'<formats><format name="{fmt}" qty="1" text=""><descriptions>'
             f'{"".join(f"<description>{d}</description>" for d in says)}</descriptions></format></formats>'
-            f"<genres><genre>Jazz</genre></genres><released>{released}</released>"
+            f"<genres><genre>Jazz</genre></genres><country>{country}</country><released>{released}</released>"
             + (f'<master_id is_main_release="true">{master_id}</master_id>' if master_id else "")
             + f'<tracklist>{"".join(f"<track><position>A{i}</position><title>{t}</title></track>" for i, t in enumerate(tracks, 1))}'
               "</tracklist></release>")
@@ -143,3 +144,33 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_releases(session
     dump.import_path(session, SAMPLE)
     assert session.scalar(select(func.count()).select_from(Pressing)) == 30
     assert len(sent) < 20
+
+
+def test_you_can_import_part_of_the_catalog(session, load):
+    """The full one is about 8 GB; Railway Hobby allows 5."""
+    near = dump.Filter(lps_only=True, countries=frozenset({"US", "Canada", "UK", "Europe"}), bootlegs=False)
+    counts, said = load([artist(1), artist(2, "Only on a single")], [master(10, 1), master(20, 2)], [
+        release(1, 1, 10), release(2, 1, 10, says=("Album",), country="USA, Canada &amp; Europe"),
+        release(3, 1, 10, country="Worldwide"), release(4, 1, 10, country="UK &amp; Ireland"),
+        release(5, 2, 20, says=("7\"", "Single")), release(6, 1, 10, country="Japan"), release(7, 1, 10, country=""),
+        release(8, 1, 10, says=("LP", "Unofficial Release")), release(9, 1, 10, fmt="CD")], only=near)
+    assert session.scalars(select(Pressing.discogs_release_id).order_by(Pressing.discogs_release_id)).all() == [1, 2, 3, 4]
+    assert session.scalars(select(Artist.name)).all() == ["Someone"]
+    assert counts == {"artists": 1, "masters": 1, "releases": 4}
+    assert said[-1] == "Left out 4 vinyl releases you didn't ask for"
+
+
+@pytest.mark.parametrize("typed, expected", [
+    ("US, Canada, UK, Europe", {"US", "Canada", "UK", "Europe"}), ("USA & Canada", {"US", "Canada"}),
+    ("North America (inc Mexico)", {"US"}), ("", set()), (None, set())])
+def test_countries_as_discogs_writes_them(typed, expected):
+    assert dump.places(typed) == expected
+
+
+def test_the_filter_options_reach_the_import(monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(dump, "import_path", lambda s, path, limit, say, only: asked.append(only))
+    for options in ([], ["--lps-only", "--no-bootlegs", "--countries", "US, UK"]):
+        monkeypatch.setattr("sys.argv", ["import_discogs_dump", "--path", str(tmp_path), *options])
+        dump.main()
+    assert asked == [dump.Filter(), dump.Filter(True, frozenset({"US", "UK"}), False)]

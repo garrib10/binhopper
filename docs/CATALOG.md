@@ -64,6 +64,9 @@ Estimated from the December 2026 files (a 1-in-200 sample loaded into MySQL 8.4,
 | US, Canada, UK, Europe | 1.65 million | 0.70 million | about 1.6 GB |
 | Everywhere | 3.74 million | 1.61 million | about 3.7 GB |
 
+The third row, loaded in full, came to 1,656,425 releases, 705,735 albums and 1.36 GB, in 67 minutes on a laptop.
+**Don't load this much in production yet:** word searches took over a minute on it (#215).
+
 How it runs: the artists and masters files are first staged in a temporary SQLite file (allow about
 2 GB of free disk space on top of the dumps). Then the releases file is streamed and stored 1,000 releases at
 a time, each batch with its own commit. If it stops part way, run it again: rows that already match

@@ -265,6 +265,21 @@ moved into one grouped query:
 The aim is under about 500 ms. `test_search_api.py` (`test_260_…`) fails if the number of
 queries grows with the number of albums, so it can't quietly get slow again.
 
+**The real catalog (#215).** 1,656,425 releases and 705,735 albums from the December 2026 Discogs files, on a local Mac
+(MySQL 8.4 in Docker, 256 MB buffer pool, 50 mi), recorded 2026-12-30. Whole requests: the first, then a repeat.
+Before, a word search took about two minutes. With a 1 GB buffer pool, repeats take about the same.
+
+| Request | First | Repeat |
+| --- | --- | --- |
+| "fleetwood mac" | 0.1 s | 0.1 s |
+| "love" | 0.9 s | 0.2 s |
+| "th" (the broadest two letters) | 1.9 s | 1.2 s |
+| Browse Rock | 1.3 s | 1.1 s |
+| Browse Rock, LP only | 3.3 s | 3.2 s |
+| Every genre with its styles (browsers keep it 10 minutes) | 4.9 s | 3.3 s |
+| Artist page, Fleetwood Mac | 0.5 s | 0.1 s |
+| Album page, nearby stock | under 0.1 s | under 0.1 s |
+
 ## Running tests locally
 
 Commands are in [README.md › Tests](../README.md#tests). In short: `pytest` in `backend/`,

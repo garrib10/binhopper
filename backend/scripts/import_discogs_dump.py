@@ -20,6 +20,7 @@ from sqlalchemy import delete, insert, select, update
 from app.db import SessionLocal
 from app.models import Album, AlbumGenre, Artist, Pressing
 from app.scan import barcode_digits
+from app.search_words import index_albums, index_artists
 
 BATCH = 1000
 
@@ -296,6 +297,7 @@ class Importer:
             else:
                 wanted[int(node.get("id"))] = {"album_id": known[0], **pressing_fields(node)}
         sync(self.s, Pressing, "discogs_release_id", wanted)
+        index_albums(self.s.connection(), {fields["album_id"] for fields in wanted.values()})
         self.counts["releases"] += len(wanted)
         self.s.commit()
         self.s.expunge_all()
@@ -338,7 +340,9 @@ class Importer:
             full_name, *bio = staged.get(identifier, (None,))
             wanted[identifier] = {"name": full_name or name or f"Artist {identifier}", "api_fetched_at": None,
                                   **({"bio": bio[0]} if bio else {})}
-        self.artists.update(sync(self.s, Artist, "discogs_artist_id", wanted)[0])
+        ids, _ = sync(self.s, Artist, "discogs_artist_id", wanted)
+        index_artists(self.s.connection(), ids.values())
+        self.artists.update(ids)
         self.counts["artists"] += len(wanted)
 
     def set_genres(self, wanted, existing):

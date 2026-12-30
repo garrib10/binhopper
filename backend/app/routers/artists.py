@@ -4,9 +4,9 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.catalog_read import album_view, is_fresh, safe_image
+from app.catalog_read import album_views, is_fresh, safe_image
 from app.db import get_session
 from app.models import Album, Artist
 from app.routers.stock import get_now
@@ -25,13 +25,10 @@ def artist_detail(artist_id: int, session: Annotated[Session, Depends(get_sessio
         raise HTTPException(404, "Artist not found")
     albums = session.scalars(select(Album).where(Album.artist_id == artist.id)
                              .order_by(Album.year.is_(None), Album.year, Album.title, Album.id)
-                             .options(selectinload(Album.pressings))).all()
+                             .options(selectinload(Album.pressings), joinedload(Album.artist))).all()
     groups = {"Studio": [], "Live": [], "Compilations": []}
     genres = set()
-    for album in albums:
-        if not is_fresh(album, now):
-            continue
-        data = album_view(session, album, zip, radius, now)
+    for data in album_views(session, [album for album in albums if is_fresh(album, now)], zip, radius, now):
         genres.update(data["genres"])
         kind = data["release_type"]
         if kind not in groups:

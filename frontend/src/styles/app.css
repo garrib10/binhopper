@@ -333,7 +333,8 @@ a {
 .shell-header { max-width: 1360px; margin: auto; padding: 16px 20px; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .app-header__brand { text-decoration: none; color: var(--color-text); min-height: 44px; }
 .header-search { display: flex; flex: 1 1 260px; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-bg); overflow: hidden; }
-.header-search input { width: 100%; min-width: 0; background: transparent; border: 0; padding: 10px; color: var(--color-text); min-height: 44px; }
+/* Text boxes are 16 px or more: iPhones zoom the page in when a smaller one is tapped (#338). */
+.header-search input { width: 100%; min-width: 0; background: transparent; border: 0; padding: 10px; color: var(--color-text); min-height: 44px; font-size: 16px; }
 .header-search button { min-width: 44px; border: 0; color: var(--color-text); background: transparent; cursor: pointer; }
 /* The box clips its children's focus rings (a stray line at its edge), so the whole box shows
    focus instead, and the focused button gets a fill so it's still told apart from the field. */
@@ -938,5 +939,5 @@ a.text-button { display: inline-flex; align-items: center; text-decoration: none
 .nearby-shops__search { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
 .nearby-shops__search label { font-weight: 700; font-size: var(--text-sm); }
 .nearby-shops__row { display: flex; gap: var(--space-2); }
-.nearby-shops__row input { flex: 1; min-width: 0; min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; }
+.nearby-shops__row input { flex: 1; min-width: 0; min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 16px; }
 .nearby-shop a { display: flex; flex-direction: column; gap: 2px; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); text-decoration: none; }

@@ -3,12 +3,12 @@ import { expect, test, type Page } from '../test/fixtures';
 import { fakeApi } from '../test/fake-api';
 
 // #74: every screen, signed in and out, at 390 and 1440 px (the two projects), light and dark:
-// zero axe violations (including 4.5:1 contrast) and 44 px touch targets.
+// zero axe violations (including 4.5:1 contrast), 44 px touch targets and 16 px text boxes (#338).
 const SIGNED_IN = ['/search?q=rumours', '/genres', '/search?genre=Rock&year_from=1970&year_to=1979', '/albums/1', '/artists/1',
   '/albums/1/stores', '/records/1', '/wishlist', '/wishlist/route', '/wishlist/route?stops=most', '/record-store-day', '/record-store-day?show=shops', '/record-store-day?show=list', '/record-store-day/route', '/collection', '/collection?view=list', '/collection/add', '/collection/add?record=Rumours', '/collection/add/1', '/collection/5',
   '/import', '/you/profile', '/you/settings', '/you/privacy', '/you/account', '/onboarding', '/stock/1/report',
   '/stores/9/report?album=1', '/stores/1', '/inbox', '/wishlist/7/alert', '/you/notifications', '/holds', '/holds/2', '/holds/1', '/scan', '/not-a-page'];
-const SIGNED_OUT = ['/search', '/record-store-day', '/record-store-day/route', '/sign-in', '/create-account', '/forgot-password', '/reset-password#token=t', '/verify',
+const SIGNED_OUT = ['/search', '/nearby', '/record-store-day', '/record-store-day/route', '/sign-in', '/create-account', '/forgot-password', '/reset-password#token=t', '/verify',
   '/privacy', '/terms', '/stores/1', '/scan'];
 
 /** Interactive elements smaller than 44 px. Links inside running text are exempt (WCAG 2.5.8). */
@@ -30,6 +30,13 @@ async function smallTargets(page: Page): Promise<string[]> {
   });
 }
 
+/** Text boxes and menus under 16 px: an iPhone zooms the page in when one is tapped (#338). */
+async function smallText(page: Page): Promise<string[]> {
+  return page.locator('input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden]), select, textarea').evaluateAll((boxes) => boxes
+    .map((el) => ({ id: el.id, size: parseFloat(getComputedStyle(el).fontSize) }))
+    .filter(({ size }) => size < 16).map(({ id, size }) => `#${id} ${size}px`));
+}
+
 async function check(page: Page, path: string) {
   await page.goto(path);
   await expect(page.locator('h1').first()).toBeVisible();
@@ -37,17 +44,18 @@ async function check(page: Page, path: string) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect.soft(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `axe on ${path}`).toEqual([]);
   expect.soft(await smallTargets(page), `44 px targets on ${path}`).toEqual([]);
+  expect.soft(await smallText(page), `16 px text boxes on ${path}`).toEqual([]);
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`every signed-in screen passes axe and 44 px targets (${theme})`, async ({ page }) => {
+  test(`every signed-in screen passes axe, 44 px targets and 16 px text boxes (${theme})`, async ({ page }) => {
     test.setTimeout(240_000);
     await page.emulateMedia({ colorScheme: theme });
     await fakeApi(page);
     for (const path of SIGNED_IN) await test.step(path, () => check(page, path));
   });
 
-  test(`every signed-out screen passes axe and 44 px targets (${theme})`, async ({ page }) => {
+  test(`every signed-out screen passes axe, 44 px targets and 16 px text boxes (${theme})`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.emulateMedia({ colorScheme: theme });
     await fakeApi(page, { signedIn: false });

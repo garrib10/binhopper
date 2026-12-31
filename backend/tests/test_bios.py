@@ -1,16 +1,20 @@
 """Artist bios without Discogs' codes (#355)."""
 import time
-from datetime import timedelta
 
 import pytest
-from sqlalchemy import select
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, select, text
 
 from app.bios import ids_in, plain_bio
-from app.models import Album, Artist
+from app.catalog_refresh import apply_response
+from app.config import settings
+from app.models import Album, Artist, utcnow
 from scripts import import_discogs_dump as dump
 from scripts.seed_sample import load as load_sample
 from tests.helpers import NOW
 from tests.test_catalog_dump import artist, load, master, release, writes  # noqa: F401  (load is a fixture)
+from tests.test_migrations import BACKEND
 
 NAMES = {"artists": {46481: "John Lennon"}, "masters": {28578: "Free Jazz"}, "labels": {1866: "Columbia"}}
 
@@ -29,8 +33,10 @@ NAMES = {"artists": {46481: "John Lennon"}, "masters": {28578: "Free Jazz"}, "la
     ("the single \"[r=1222236]\", '[i][r=5][/i]' and [r7]", "the single a record, a record and a record"),
     # Ordinary brackets stay.
     ("born Saul [Slash] Hudson [passed away 1987], side [A1]", "born Saul [Slash] Hudson [passed away 1987], side [A1]"),
+    ("the pEneLOpe[s], What [i] Am, [S]he, sax [S], bass [B]", "the pEneLOpe[s], What [i] Am, [S]he, sax [S], bass [B]"),
+    ("[b]Bass[/b]: Bob [b]", "Bass: Bob [b]"),
     # Codes that were cut off or never closed.
-    ("[b]Open and [a=Unclosed", "Open and Unclosed"), ("cut [a464", "cut"), ("cut [url=http://exam", "cut"), ("stray[/url] [/b]", "stray"),
+    ("Open and [a=Unclosed", "Open and Unclosed"), ("cut [a464", "cut"), ("cut [url=http://exam", "cut"), ("stray[/url] [/b]", "stray"),
     ("[a=] x [quote=Bob]hi[/quote]", "x hi"), ("[url=http://a.com/x[1]]T[/url]", "T"),
     ("[M=28578], [R=12]", "Free Jazz, a record"),
     ("\"Hello\"[a9]\"World\" and '[a9]'s", "\"Hello\"another artist\"World\" and 'another artist's"),
@@ -95,16 +101,42 @@ def test_a_very_long_bio_still_fits(session, load):  # noqa: F811
     assert len(session.scalar(select(Artist.bio)).encode()) <= 65000
 
 
-def test_the_artist_page_cleans_bios_stored_with_codes(client, session):
+def test_a_bio_from_the_api_is_cleaned_when_it_is_stored(client, session):
+    load_sample(session)
+    session.scalar(select(Album)).discogs_master_id = 20
+    session.add_all([Artist(name="Stevie Nicks", discogs_artist_id=2),
+                     Artist(name="From the API", discogs_artist_id=3, api_fetched_at=NOW)])  # may not be kept
+    row = apply_response(session, "artists", {"id": 9, "name": "New (2)", "profile": "With [a2], [a3], made [m=20] for [l5]."}, utcnow())
+    session.commit()
+    assert client.get(f"/api/artists/{row.id}").json()["bio"] == "With Stevie Nicks, another artist, made Rumours for a label."
+    apply_response(session, "artists", {"id": 9, "name": "New (2)"}, utcnow())
+    assert row.bio == ""
+
+
+def test_the_page_shows_a_stored_bio_as_it_is(client, session):  # a name can look like a code
     load_sample(session)
     row = session.scalar(select(Artist))
-    gone = Artist(name="Expired", discogs_artist_id=3, api_fetched_at=NOW - timedelta(hours=7))
-    session.add_all([Artist(name="Stevie Nicks", discogs_artist_id=2), gone])
-    session.scalar(select(Album)).discogs_master_id = 20
-    row.bio = "With [a2], [a3] and [a4], made [m=20] for [l5]."
-    session.commit()
-    assert client.get(f"/api/artists/{row.id}").json()["bio"] == (
-        "With Stevie Nicks, another artist and another artist, made Rumours for a label.")
-    row.bio = None
-    session.commit()
-    assert client.get(f"/api/artists/{row.id}").json()["bio"] is None
+    for bio in ("Made Reborn [r331] with Atmo[S]phere", None):
+        row.bio = bio
+        session.commit()
+        assert client.get(f"/api/artists/{row.id}").json()["bio"] == bio
+
+
+def test_the_migration_cleans_stored_bios(tmp_path, monkeypatch):
+    url = f"sqlite:///{tmp_path / 'legacy.db'}"
+    monkeypatch.setattr(settings, "database_url", url)
+    cfg = Config(str(BACKEND / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND / "migrations"))
+    command.upgrade(cfg, "c35301")
+    engine = create_engine(url)
+    bios = {1: "With [a12] and [a99]", 2: None, 3: "Plain [passed away 1987]", 4: "On [m=20] by [a=Tool (2)]" + "x" * 40000}
+    with engine.begin() as conn:
+        for id, bio in bios.items():
+            conn.execute(text("INSERT INTO artists (id, name, bio, discogs_artist_id) VALUES (:id, :name, :bio, :discogs)"),
+                         {"id": id, "name": f"Artist {id}", "bio": bio, "discogs": 10 + id})
+        conn.execute(text("INSERT INTO albums (id, artist_id, title, tracklist, cached_at, discogs_master_id) "
+                          "VALUES (1, 1, 'Second', '[]', '2026-01-01', 20)"))
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        assert dict(conn.execute(text("SELECT id, bio FROM artists")).all()) == {
+            1: "With Artist 2 and another artist", 2: None, 3: bios[3], 4: "On Second by Tool" + "x" * 40000}

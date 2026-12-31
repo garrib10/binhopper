@@ -19,7 +19,7 @@ from xml.etree import ElementTree as ET
 
 from sqlalchemy import delete, insert, select, update
 
-from app.bios import ids_in, plain_bio
+from app.bios import ids_in, plain_bio, stored_bio
 from app.db import SessionLocal
 from app.models import Album, AlbumGenre, Artist, Pressing
 from app.scan import barcode_digits
@@ -73,10 +73,6 @@ def clip(value, size):
     return value[:size] if value else None
 
 
-def clip_text(value):
-    return value.encode()[:65000].decode(errors="ignore") if value else value  # MySQL TEXT
-
-
 def artist_name(node):
     return clip(without_number(node.findtext("name") or ""), 255)
 
@@ -94,7 +90,7 @@ def artist(s, node, *, from_api=False):
         fields["bio"] = None
         fields["origin"] = None
     if node.find("profile") is not None:
-        fields["bio"] = node.findtext("profile")
+        fields["bio"] = stored_bio(s, node.findtext("profile"))
     return upsert(s, Artist, "discogs_artist_id", identifier, **fields)
 
 
@@ -416,7 +412,7 @@ class Importer:
         for identifier, name in new.items():
             full_name = staged.get(identifier, (None,))[0]
             wanted[identifier] = {"name": full_name or name or f"Artist {identifier}", "api_fetched_at": None,
-                                  **({"bio": clip_text(bios[identifier])} if identifier in bios else {})}
+                                  **({"bio": bios[identifier]} if identifier in bios else {})}
         ids, _ = sync(self.s, Artist, "discogs_artist_id", wanted)
         index_artists(self.s.connection(), ids.values())
         self.artists.update(ids)

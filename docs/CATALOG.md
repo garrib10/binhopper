@@ -127,8 +127,8 @@ python -m scripts.find_apple_music            # albums not looked up yet; --limi
   a page never asks Apple.
 - A link is kept only when the artist, the title and the year (give or take one) all match; an edition like "(2011
   Remaster)" is fine. Expect a link for about three in four well-known albums. Nothing else from Apple is stored.
-- Stop it any time and run it again: it goes on where it left off. If Apple says "too many" it waits, then stops.
-  Run one at a time: two together would go over the limit.
+- Stop it any time and run it again: it goes on where it left off. If Apple says "too many" it waits,
+  and after three albums in a row without an answer it stops. Run one at a time: two together would go over the limit.
 - `--again` also looks up albums that were done before, the longest ago first. When an import changes an album's artist,
   title or year, its link goes and the next run looks it up again. An album without a year is skipped.
 

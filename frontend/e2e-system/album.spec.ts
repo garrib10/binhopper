@@ -8,7 +8,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Side A' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Side B' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Fleetwood Mac', exact: true })).toHaveAttribute('href', /\/artists\/\d+/);
-    await expect(page.getByRole('link', { name: 'Apple Music' })).toHaveAttribute('href', /music\.apple\.com\/us\/search/);  // #351: not looked up
+    await expect(page.getByRole('link', { name: 'Apple Music' })).toHaveAttribute('href', /music\.apple\.com\/us\/(search|album)\//);  // #351: either, on staging
     await page.screenshot({ path: test.info().outputPath(`album-tracks-${theme}.png`), fullPage: true });
     await page.getByRole('button', { name: /Pressings/ }).click();
     await expect(page.getByText('Original press', { exact: true })).toBeVisible();

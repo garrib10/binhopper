@@ -1,7 +1,7 @@
 """The Apple Music button opens the album when we're sure of it (#351). Apple is always faked."""
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.apple_music import album_link, best_match
 from app.models import Album, Artist, utcnow
@@ -39,7 +39,14 @@ def result(artist, title, year, link="x/1"):
     # Other recordings, whatever their brackets say.
     *[("Olivia Rodrigo", "Sour", 2021, None, [result("Olivia Rodrigo", f"SOUR ({what})", 2021)], None)
       for what in ("Video Version", "Live Version", "Instrumental Version", "Karaoke Version", "Commentary Version",
-                   "A Cappella Version", "Remix Edition", "Acoustic Edition", "Bonus Disc", "Deluxe Demos Edition")],
+                   "A Cappella Version", "Remix Edition", "Acoustic Edition", "Bonus Disc", "Deluxe Demos Edition",
+                   "Spanish Version", "Piano Version", "Sped Up Version", "Version", "Volume 2 Deluxe Edition")],
+    *[("Olivia Rodrigo", "Sour", 2021, None, [result("Olivia Rodrigo", f"SOUR{what}", 2021)], "x/1")
+      for what in (" (2021 Remaster)", " [Super Deluxe Edition]", " (Collector's Edition)", " - 20th Anniversary Edition",
+                   " (Deluxe Edition) [2021 Remaster]", " (Expanded & Remastered)", " (Bonus Track Version)")],
+    ("Queen", "Greatest Hits", 1981, None, [result("Queen", "Greatest Hits - Volume 2 - Remastered", 1982)], None),
+    # Two albums with one title, a year apart: the nearest year, whatever its edition or place.
+    ("X", "X", 1977, None, [result("X", "X", 1978, "x/78"), result("X", "X (Remastered)", 1977, "x/77")], "x/77"),
     ("Taylor Swift", "Fearless (Taylor's Version)", 2021, None, [result("Taylor Swift", "Fearless (Taylor's Version)", 2021)], "x/1"),
     # Repeated words count, and names without words have to be written alike.
     ("Duran Duran", "Rio", 1982, None, [result("Duran", "Rio", 1982)], None),
@@ -118,14 +125,36 @@ def test_each_album_is_looked_up_once_and_only_the_link_is_kept(session):
 @pytest.mark.parametrize("bad", [httpx.Response(401), httpx.Response(403), httpx.Response(404), httpx.Response(429), httpx.Response(503), httpx.Response(200, text="<html>"),
                                  httpx.Response(200, json=[]), httpx.Response(200, json={"results": None})])
 def test_it_stops_when_apple_does_not_answer_and_goes_on_next_time(session, bad):
-    add(session, "Rumours", "Tusk")
+    add(session, "Rumours", "Tusk", "Mirage", "Tango", "Penguin")
     good = httpx.Response(200, json={"results": [result("Fleetwood Mac", "Rumours", 1977)]})
     done, asked, waits, said = run(session, lambda term: good if "Rumours" in term else bad)
-    assert done == (1, 1) and len(asked) == 4  # Tusk three times
-    assert waits == [script.PAUSE, *script.WAITS]
+    assert done == (1, 1) and len(asked) == 1 + 3 * script.GIVE_UP  # three albums, three times each; never Penguin
+    assert waits == [script.PAUSE, *script.WAITS] * script.GIVE_UP
     assert "Run it again later" in said[-1]
     assert links(session)["Rumours"] == BASE + "x/1"  # what was found stays
+    assert run(session, lambda term: good)[1] == [f"Fleetwood Mac {title}" for title in ("Tusk", "Mirage", "Tango", "Penguin")]
+
+
+def test_one_album_apple_never_answers_for_does_not_hold_up_the_rest(session):
+    add(session, "Tusk", "Rumours", "Mirage")
+    good = httpx.Response(200, json={"results": [result("Fleetwood Mac", "Rumours", 1977)]})
+    done, _, _, said = run(session, lambda term: httpx.Response(500) if "Tusk" in term else good)
+    assert done == (2, 1) and "No answer for 1" in said[-1]
     assert run(session, lambda term: good)[1] == ["Fleetwood Mac Tusk"]
+
+
+@pytest.mark.parametrize("change", [{"title": "Tusk"}, {"year": 1979}, {"other_names": "X"}])
+def test_an_album_changed_while_apple_answers_is_left_for_next_time(session, change):
+    album, = add(session, "Rumours")
+    album_id = album.id
+
+    def answer(term):
+        session.execute(update(Album).where(Album.id == album_id).values(**change))
+        session.commit()
+        return httpx.Response(200, json={"results": [result("Fleetwood Mac", "Rumours", 1977)]})
+    assert run(session, answer)[0] == (0, 0)
+    session.expire_all()
+    assert (album.apple_music_url, album.apple_music_checked_at) == (None, None)
 
 
 def test_no_connection(session):

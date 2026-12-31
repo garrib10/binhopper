@@ -17,6 +17,7 @@ from app.models import Album, Artist, utcnow
 SEARCH = "https://itunes.apple.com/search"
 PAUSE = 3.3  # seconds; Apple allows about 20 calls a minute
 WAITS = (60, 180)  # seconds, when Apple says "too many" or doesn't answer
+GIVE_UP = 3  # albums in a row without an answer: it's Apple, not the album
 
 
 class NoAnswer(Exception):
@@ -50,13 +51,14 @@ def find(session, client, limit=None, again=False, say=print, sleep=time.sleep):
                  .order_by(Album.apple_music_checked_at, Album.id).limit(limit))
     if not again:
         statement = statement.where(Album.apple_music_checked_at.is_(None))
-    ids, found = session.scalars(statement).all(), 0
+    ids = session.scalars(statement).all()
     session.commit()
     say(f"{len(ids)} albums to look up, about {round(len(ids) * PAUSE / 60)} minutes")
-    for done, album_id in enumerate(ids):
-        if done:
+    done = found = unanswered = in_a_row = 0
+    for place, album_id in enumerate(ids):
+        if place:
             sleep(PAUSE)
-        album = session.execute(select(Artist.name, Album.title, Album.year, Album.other_names, Album.apple_music_url)
+        album = session.execute(select(Artist.name, Album.artist_id, Album.title, Album.year, Album.other_names, Album.apple_music_url)
                                 .join(Artist).where(Album.id == album_id)).one_or_none()
         session.commit()  # nothing stays open while Apple is asked or waited for
         if album is None:
@@ -64,18 +66,28 @@ def find(session, client, limit=None, again=False, say=print, sleep=time.sleep):
         try:
             results = ask(client, album.other_names or f"{album.name} {album.title}", sleep)
         except NoAnswer as problem:
-            say(f"Apple isn't answering ({problem}). Stopped after {done} albums, {found} links. Run it again later.")
-            return done, found
+            unanswered, in_a_row = unanswered + 1, in_a_row + 1
+            if in_a_row == GIVE_UP:
+                say(f"Apple isn't answering ({problem}). Stopped after {done} albums, {found} links. Run it again later.")
+                return done, found
+            continue
+        in_a_row = 0
         link = best_match(results, album.name, album.title, album.year, album.other_names)
         if not results:
             link = album.apple_music_url  # an empty answer is no reason to drop a link
-        found += link is not None
-        session.execute(update(Album).where(Album.id == album_id).values(apple_music_url=link, apple_music_checked_at=utcnow()))
+        # Only if it's still the album Apple was asked about: an import may have changed it meanwhile.
+        saved = session.execute(update(Album).where(
+            Album.id == album_id, Album.artist_id == album.artist_id, Album.title == album.title, Album.year == album.year,
+            Album.other_names.is_not_distinct_from(album.other_names),
+        ).values(apple_music_url=link, apple_music_checked_at=utcnow())).rowcount
         session.commit()
-        if (done + 1) % 50 == 0:
-            say(f"{done + 1} albums, {found} links")
-    say(f"Done: {len(ids)} albums, {found} links. The rest keep the search.")
-    return len(ids), found
+        done += saved
+        found += bool(saved and link)
+        if (place + 1) % 50 == 0:
+            say(f"{place + 1} albums, {found} links")
+    say(f"Done: {done} albums, {found} links. The rest keep the search."
+        + (f" No answer for {unanswered}: run it again later." if unanswered else ""))
+    return done, found
 
 
 def main():

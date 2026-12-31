@@ -113,6 +113,21 @@ def test_later_pressings_fill_in_the_album_in_any_batch(session, load, monkeypat
 
 
 @pytest.mark.parametrize("batch", [1, 1000])
+def test_a_year_from_a_later_pressing_survives_the_next_import(session, load, monkeypatch, batch):  # #351
+    monkeypatch.setattr(dump, "BATCH", batch)
+    first, later = release(100, 1, 10, released=""), [release(101, 1, 10, released=year) for year in ("1980", "1981")]
+    load([artist(1)], [master(10, 1, year=0)], [first, later[0]])
+    album = session.scalar(select(Album))
+    album.apple_music_url = "https://music.apple.com/us/album/x/1"
+    session.commit()
+    sent = writes(session)
+    load([artist(1)], [master(10, 1, year=0)], [first, later[0]])
+    assert sent == []
+    load([artist(1)], [master(10, 1, year=0)], [first, later[1]])
+    assert session.execute(select(Album.year, Album.apple_music_url)).one() == (1981, None)  # another year: look it up again
+
+
+@pytest.mark.parametrize("batch", [1, 1000])
 def test_one_odd_pressing_does_not_make_an_album_a_compilation(session, load, monkeypatch, batch):  # #344
     monkeypatch.setattr(dump, "BATCH", batch)
     odd, plain, live = ("LP", "Compilation"), ("LP",), ("LP", "Live")

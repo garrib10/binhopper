@@ -12,6 +12,7 @@ import { useWishlist } from '../WishlistContext';
 import { describeLoadError, LoadError, type LoadProblem } from '../components/LoadError';
 import { share, usePageData } from '../pageData';
 import { PagePlaceholder } from '../components/PagePlaceholder';
+import { NOT_LOOKING } from '../lastAlbum';
 
 /** Add a copy of an album (SPEC.md › Collection rules 1–3). */
 /** Same names as the API's copy page uses, so the handed-over copy matches what it fetches. */
@@ -95,7 +96,7 @@ function AddCopyForm({ albumId }: { albumId: string }) {
       // page shows "In your collection". Either way a notice links to the copy to edit it.
       const added: JustAdded = { added: copy.id, title: album?.title ?? 'The record',
         leftWishlist: copy.removed_from_wishlist, stillWanted: copy.album_on_wishlist, needsCondition: !details.media_grade && !details.sleeve_grade };
-      navigate(params.get('from') === 'collection' ? '/collection' : `/albums/${albumId}`, { replace: true, state: added });
+      navigate(params.get('from') === 'collection' ? '/collection' : `/albums/${albumId}`, { replace: true, state: { ...added, ...NOT_LOOKING } });
     } catch (err) {
       if (err instanceof AlreadyOwned) setDuplicate({ copies: err.copies, pressingId, details });
       else setError(err instanceof ApiError && err.status < 500 ? err.message : "Couldn't save. Try again.");
@@ -111,7 +112,7 @@ function AddCopyForm({ albumId }: { albumId: string }) {
   const change = `/collection/add?${new URLSearchParams({ from: 'collection', ...(params.get('record') ? { record: params.get('record')! } : {}) })}`;
   return <main id="content" className="page copy-page">
     {fromCollection ? <Link className="back-link" to="/collection">← Collection</Link>
-      : <Link className="back-link" to={`/albums/${album.id}`}>← {album.title}</Link>}
+      : <Link className="back-link" to={`/albums/${album.id}`} state={NOT_LOOKING}>← {album.title}</Link>}
     <header className="copy-header">
       <div className="copy-header__cover"><Cover url={album.cover_url} title={album.title} /></div>
       <div><h1 className="display">Add to collection</h1>

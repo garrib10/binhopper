@@ -7,6 +7,9 @@ import { useAuth } from '../AuthContext';
 import { ListPlaceholder } from '../components/ListPlaceholder';
 import { LocationControls } from '../components/LocationControls';
 import { RouteMap } from '../components/RouteMap';
+import { hasPin } from '../components/mapTiles';
+import type { Chosen } from '../components/ShopMap';
+import { ShopNumber } from '../components/ShopNumber';
 import { dayLabel, fetchDropRoute, isOn, type DropRoute, type DropStop } from '../dropDay';
 import { loadLocation, saveLocation } from '../location';
 import { peek, share } from '../pageData';
@@ -25,7 +28,7 @@ export function DropRoutePage() {
   const [error, setError] = useState<{ message: string; canRetry: boolean } | null>(null);
   const [busy, setBusy] = useState(true);
   const [attempt, setAttempt] = useState(0);
-  const [chosen, setChosen] = useState<number | null>(null);  // the stop picked on the map
+  const [chosen, setChosen] = useState<Chosen | null>(null);  // the stop picked on the map or by its number
   useEffect(() => {
     if (checking) return;
     const controller = new AbortController();
@@ -61,7 +64,8 @@ export function DropRoutePage() {
         <div className="route-stops-panel">
           <p className="notice drop-warning">Nothing is guaranteed until the day. Expected stock is what a shop has told us, so call before you line up.</p>
           <h2 className="sr-only">Stops</h2>
-          <ol className="route-stops">{data!.stops.map((stop, i) => <Stop key={stop.store_id} stop={stop} n={i + 1} chosen={stop.store_id === chosen} />)}</ol>
+          <ol className="route-stops">{data!.stops.map((stop, i) => <Stop key={stop.store_id} stop={stop} n={i + 1} chosen={stop.store_id === chosen?.id}
+            onShow={hasPin([data!.start_lat, data!.start_lng], stop) ? (from) => setChosen({ id: stop.store_id, from }) : undefined} />)}</ol>
           {data!.unplaced.length > 0 && <section className="route-left-out" aria-labelledby="unplaced-heading"><h2 id="unplaced-heading">Not expected at these shops</h2>
             <p>{titles(data!.unplaced)}. Ask when you call.</p></section>}
           <a className="button button--primary route-go" href={mapsUrl(data!.stops)}>Start in Maps</a>
@@ -70,9 +74,9 @@ export function DropRoutePage() {
   </main>;
 }
 
-function Stop({ stop, n, chosen }: { stop: DropStop; n: number; chosen: boolean }) {
+function Stop({ stop, n, chosen, onShow }: { stop: DropStop; n: number; chosen: boolean; onShow?: (button: HTMLElement) => void }) {
   const digits = stop.phone?.replace(/[^+\d]/g, '');
-  return <li className="route-stop" aria-current={chosen || undefined}><span className="store-card__pin" aria-hidden="true">{n}</span>
+  return <li className="route-stop" aria-current={chosen || undefined}><ShopNumber n={n} name={stop.name} chosen={chosen} onShow={onShow} />
     <div className="route-stop__info">
       <h3 className="store-card__name"><Link to={`/stores/${stop.store_id}`}>{stop.name}</Link></h3>
       <p className="muted">{stop.leg_mi} mi {n === 1 ? 'from your start' : 'from the last stop'}</p>

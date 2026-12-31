@@ -104,7 +104,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 
 | Rule | Tests |
 | --- | --- |
-| Nearby stock rule 11 (#291): the chosen shop's card, outlines, keyboard, pins apart at every zoom, tiles while dragging; long names stay inside the card from 320 to 1920 px | `spreadPins.test.ts`, `StockMap.test.tsx`, `e2e/map-popup.spec.ts`, `e2e/nearby-stock.spec.ts` |
+| Nearby stock rule 11 (#291): the chosen shop's card, outlines, keyboard, pins apart at every zoom, tiles while dragging; long names stay inside the card from 320 to 1920 px; a shop's number chooses its pin (#337) | `spreadPins.test.ts`, `StockMap.test.tsx`, `e2e/map-popup.spec.ts`, `e2e/nearby-stock.spec.ts` |
 | Account settings rule 2 (#308): one page, jump links, old links, Back, messages beside their setting; nothing cut off or overlapping from 320 to 1920 px, with long names and every error | `YouPage.test.tsx`, `e2e/you.spec.ts`, `e2e/a11y.spec.ts` |
 | Account settings rule 6 (#299): sign-out and delete errors under their own buttons, only the latest | `YouPage.test.tsx`, `e2e/you.spec.ts` |
 | Account settings rule 4, Dark mode switch (#309): both directions, from Match system, a failed save, quick flips, after a reload, signed in and out | `ThemeSwitch.test.tsx`, `e2e/theme-switch.spec.ts` |

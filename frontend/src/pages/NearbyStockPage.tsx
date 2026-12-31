@@ -3,6 +3,8 @@ import { ApiError, fetchNearbyStock, RADII, type NearbyStockResponse, type Radiu
 import { LocationControls } from '../components/LocationControls';
 import { OtherShopCard, StoreCard } from '../components/StoreCard';
 import { StockMap } from '../components/StockMap';
+import { hasPin } from '../components/mapTiles';
+import type { Chosen } from '../components/ShopMap';
 import { OnlineSellers, type OnlineResult } from '../components/OnlineSellers';
 import { getCatalog } from '../catalog';
 import { fetchListing } from '../handoff';
@@ -47,7 +49,7 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
     return seen ? { kind: 'loaded', data: seen, refreshing: true } : { kind: 'loading' };
   });
   const [attempt, setAttempt] = useState(0);
-  const [chosen, setChosen] = useState<number | null>(null);  // the shop picked on the map, by listing
+  const [chosen, setChosen] = useState<Chosen | null>(null);  // the shop picked on the map or by its number, by listing
   const [online, setOnline] = useState<OnlineResult | null>(null);
   const [onlineError, setOnlineError] = useState(false);
   useEffect(() => {
@@ -129,7 +131,8 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
             </h2>
             <ol className="store-list" aria-labelledby="stock-heading">
               {state.data.stores.map((s, i) => (
-                <StoreCard key={s.listing_id} store={s} index={i} chosen={s.listing_id === chosen} />
+                <StoreCard key={s.listing_id} store={s} index={i} chosen={s.listing_id === chosen?.id}
+                  onShow={hasPin([state.data.center_lat, state.data.center_lng], s) ? (from) => setChosen({ id: s.listing_id, from }) : undefined} />
               ))}
             </ol>
             <p className="muted store-list__note">Stores are ranked by how fresh their stock data is, then distance.</p>

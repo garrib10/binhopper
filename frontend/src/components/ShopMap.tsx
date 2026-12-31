@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { spreadPins } from '../spreadPins';
@@ -8,6 +8,8 @@ import { mapTiles, safeAttribution } from './mapTiles';
 import '../styles/map.css';
 
 export interface ShopPin { id: number; name: string; lat: number; lng: number }
+/** The shop chosen on a map. `from` is its number's button in the list, when it was chosen there. */
+export interface Chosen { id: number; from?: HTMLElement }
 
 const TARGET = 44;  // px: a pin's touch target; its circle is smaller
 const GAP = TARGET + 2;
@@ -15,16 +17,17 @@ const spot = (className: string, size: number) => L.divIcon({ className, iconSiz
 
 /** A map with numbered shops, and a card for the chosen one: above its pin on computers, under the
  *  map on phones (SPEC.md › Nearby stock rule 11; mockups design/mockups/map/). */
-export function ShopMap({ pins, center, radiusMi, route = false, chosen, onChoose, card, unavailable }: {
+export function ShopMap({ pins, center, radiusMi, route = false, chosen: choice, onChoose, card, unavailable }: {
   pins: ShopPin[]; center: [number, number]; radiusMi?: number; route?: boolean;
-  chosen: number | null; onChoose: (id: number | null) => void; card: (id: number) => ReactNode; unavailable: string;
+  chosen: Chosen | null; onChoose: (chosen: Chosen | null) => void; card: (id: number) => ReactNode; unavailable: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const markers = useRef(new Map<number, L.Marker>());
   const [map, setMap] = useState<L.Map | null>(null);
+  const live = useRef<L.Map | null>(null);  // the map on screen now; for one render after a redraw, `map` is the removed one
   const [popup, setPopup] = useState<{ box: L.Popup; content: HTMLDivElement } | null>(null);
-  const tapped = useRef(false);  // a pin was just chosen here, so its card takes the focus
+  const shownFor = useRef<Chosen | null | undefined>(choice);  // a new choice moves the focus to its card; redrawing the map doesn't
   const wide = useMediaQuery('(min-width: 960px)');  // the same width that puts the list beside the map
   const nameId = useId();
   const { tileUrl, attribution, configured } = mapTiles();
@@ -60,7 +63,7 @@ export function ShopMap({ pins, center, radiusMi, route = false, chosen, onChoos
         icon: L.divIcon({ className: 'shop-marker', html: `<span>${shop.number}</span>`, iconSize: [TARGET, TARGET] }),
         title: `${shop.number}. ${shop.name}`, alt: shop.name, riseOnHover: true,
       }).addTo(made);
-      const pick = () => { tapped.current = true; choose.current(shop.id); };
+      const pick = () => choose.current({ id: shop.id });
       marker.on('click', pick);
       marker.on('keydown', ({ originalEvent: key }) => { if (key.key === 'Enter' || key.key === ' ') { key.preventDefault(); pick(); } });
       return [shop.id, marker];
@@ -88,11 +91,16 @@ export function ShopMap({ pins, center, radiusMi, route = false, chosen, onChoos
     made.on('zoomend', () => { spread(); box.classList.remove('stock-map--zooming'); });
     const observer = new ResizeObserver(() => made.invalidateSize());
     observer.observe(box);
+    live.current = made;
     setMap(made);
-    return () => { observer.disconnect(); made.remove(); markers.current = new Map(); setMap(null); };
+    return () => {
+      const card = cardRef.current;  // redrawing takes the pop-up with it: its next one gets the focus back
+      if (card && box.contains(card) && card.contains(document.activeElement)) shownFor.current = undefined;
+      observer.disconnect(); made.remove(); live.current = null; markers.current = new Map(); setMap(null);
+    };
   }, [pins, lat, lng, radiusMi, route, tileUrl, attribution, usable]);
 
-  const picked = pins.some((p) => p.id === chosen) ? chosen : null;
+  const picked = pins.find((p) => p.id === choice?.id)?.id ?? null;
 
   useEffect(() => {  // the chosen pin's outline
     if (!map) return;
@@ -105,7 +113,7 @@ export function ShopMap({ pins, center, radiusMi, route = false, chosen, onChoos
 
   useEffect(() => {  // computers: the card sits above the pin and moves with the map
     const marker = picked === null ? undefined : markers.current.get(picked);
-    if (!map || !wide || !marker) return;
+    if (!map || map !== live.current || !wide || !marker) return;
     const content = document.createElement('div');
     const opened = L.popup({ className: 'shop-popup', closeButton: false, closeOnClick: false, autoClose: false, closeOnEscapeKey: false,
       minWidth: 310, maxWidth: 310, offset: [0, -14], autoPanPadding: [12, 12] }).setLatLng(marker.getLatLng()).setContent(content);
@@ -118,18 +126,26 @@ export function ShopMap({ pins, center, radiusMi, route = false, chosen, onChoos
 
   const ready = map !== null && picked !== null && (!wide || popup !== null);
   useEffect(() => {
-    if (!ready || !cardRef.current) return;
+    if (!ready || map !== live.current || !cardRef.current?.isConnected) return;  // not connected: still in the last pin's pop-up
+    const chosenNow = shownFor.current !== choice;
+    shownFor.current = choice;
+    const marker = markers.current.get(picked);
+    // Clear of the zoom buttons at the top left and the credits at the bottom.
+    if (chosenNow && choice?.from && marker) map.panInside(marker.getLatLng(), { paddingTopLeft: [84, 28], paddingBottomRight: [28, 48], animate: false });
     popup?.box.update();  // now that it has its content: place it, and move the map if it doesn't fit
-    if (!tapped.current) return;
-    tapped.current = false;
+    if (!chosenNow) return;
     cardRef.current.focus({ preventScroll: true });  // the keyboard and screen readers read it next
+    if (choice?.from) container.current?.scrollIntoView?.({ block: 'nearest' });  // the map can be off screen, above the list
     if (!wide) cardRef.current.scrollIntoView?.({ block: 'nearest' });
-  }, [ready, picked, wide, popup]);
+    if (choice?.from) marker?.getElement()?.scrollIntoView?.({ block: 'nearest' });  // a low window can't fit both: the pin wins
+  }, [ready, map, picked, choice, wide, popup]);
 
   const close = () => {
     const marker = picked === null ? undefined : markers.current.get(picked);
-    onChoose(null);
-    marker?.getElement()?.focus();
+    const from = choice?.from?.isConnected ? choice.from : marker?.getElement();
+    flushSync(() => onChoose(null));  // the card goes first, so focusing can scroll to where things end up
+    from?.focus();
+    from?.scrollIntoView?.({ block: 'nearest' });  // clear of the phone's bottom bar, which focusing alone doesn't mind
   };
   const shop = pins.find((p) => p.id === picked);
   const shown = ready && shop && <div ref={cardRef} className="shop-popup__card" role="dialog" aria-labelledby={nameId} tabIndex={-1}

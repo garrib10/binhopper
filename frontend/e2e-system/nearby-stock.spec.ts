@@ -79,6 +79,12 @@ test('a 4-digit ZIP is rejected without calling the API', async ({ page }) => { 
   expect(apiCalls).toEqual([]);
 });
 
+test("a shop's number chooses its pin on the map", async ({ page }) => {  // #337
+  await page.getByRole('button', { name: '4. Show Groove Merchant on the map' }).click();
+  await expect(page.getByRole('dialog', { name: 'Groove Merchant' })).toBeFocused();
+  await expect(page.locator('.shop-marker--chosen')).toHaveText('4');
+});
+
 for (const theme of ['Light', 'Dark']) {
   test(`AC-01 AC-03 AC-04 map follows ZIP and radius with real API in ${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme === 'Dark' ? 'dark' : 'light' });  // "Match system", the default

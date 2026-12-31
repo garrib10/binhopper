@@ -18,3 +18,8 @@ export function mapTiles() {
   const attribution: string = import.meta.env.VITE_MAP_ATTRIBUTION || (import.meta.env.DEV ? '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' : '');
   return { tileUrl, attribution, configured: Boolean(tileUrl && attribution) };
 }
+
+/** Whether a map centered here shows, and has this shop's pin on it. */
+export function hasPin(center: [number, number], shop: { lat: number; lng: number }) {
+  return mapTiles().configured && [...center, shop.lat, shop.lng].every(Number.isFinite);
+}

@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RouteMap } from './RouteMap';
-import { safeAttribution } from './mapTiles';
+import { hasPin, safeAttribution } from './mapTiles';
+import type { Chosen } from './ShopMap';
 import { StockMap } from './StockMap';
 
 const data = { album_id: 1, zip: '06037', radius_mi: 25, center_lat: 41.6, center_lng: -72.8,
@@ -40,6 +41,16 @@ it('#259 a credit link that is not HTTPS, or other markup, is kept as plain text
   expect(box.querySelector('a, img, b')).toBeNull();
 });
 
+it('#337 a shop has a pin only on a map that shows, at a real place', () => {
+  vi.stubEnv('VITE_MAP_TILE_URL', 'https://tiles.binhopper.test/{z}/{x}/{y}.svg'); vi.stubEnv('VITE_MAP_ATTRIBUTION', 'Test');
+  const shop = { lat: 41.6, lng: -72.8 };
+  expect(hasPin([41, -72], shop)).toBe(true);
+  expect(hasPin([41, -72], { ...shop, lat: NaN })).toBe(false);
+  expect(hasPin([NaN, -72], shop)).toBe(false);
+  vi.stubEnv('DEV', false); vi.stubEnv('VITE_MAP_TILE_URL', '');
+  expect(hasPin([41, -72], shop)).toBe(false);
+});
+
 describe('Choosing a shop on the map (#291)', () => {
   const store = (id: number, extra = {}) => ({ listing_id: id, store_id: id, store_name: `Shop ${id}`, area: 'Chelsea', distance_mi: id, pressing_id: 1, pressing_note: null,
     price: 26, condition: 'VG+', quantity: 2, freshness: 'current' as const, last_updated_at: null, lat: 41.6, lng: -72.8, phone: null, ...extra });
@@ -47,9 +58,9 @@ describe('Choosing a shop on the map (#291)', () => {
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
     for (const side of ['clientWidth', 'clientHeight'] as const) vi.spyOn(HTMLElement.prototype, side, 'get').mockReturnValue(400); };
   function Page({ stores }: { stores: ReturnType<typeof store>[] }) {
-    const [chosen, setChosen] = useState<number | null>(null);
+    const [chosen, setChosen] = useState<Chosen | null>(null);
     const loaded = useMemo(() => ({ ...data, stores }), [stores]);
-    return <MemoryRouter><StockMap data={loaded} chosen={chosen} onChoose={setChosen} /><p>chosen {String(chosen)}</p></MemoryRouter>;
+    return <MemoryRouter><StockMap data={loaded} chosen={chosen} onChoose={setChosen} /><p>chosen {String(chosen?.id)}</p></MemoryRouter>;
   }
   it('shows the card, then Close takes it away and returns to the pin', async () => {
     withMap();

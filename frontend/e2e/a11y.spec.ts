@@ -63,6 +63,21 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+test('text boxes that open after a tap are 16 px too', async ({ page }) => {  // #338
+  await fakeApi(page);
+  const opens = [
+    { path: '/search', open: [/^Show filters/, 'All genres and styles'], box: '#genre-add' },
+    { path: '/wishlist', open: ['Change what you want'], box: '[id$="-price"]' },
+    { path: '/stock/1/report', open: ['Different price'], box: 'input[inputmode="decimal"]' },
+  ];
+  for (const { path, open, box } of opens) {
+    await page.goto(path);
+    for (const name of open) await page.getByRole('button', { name }).click();
+    await expect(page.locator(box)).toBeVisible();
+    expect(await smallText(page), path).toEqual([]);
+  }
+});
+
 // axe only judges this link before the map tiles load behind it, so the scans above rarely do (#215).
 test("the map's credit link is underlined, not set apart by color alone", async ({ page }) => {
   await fakeApi(page);

@@ -107,17 +107,22 @@ test('#291 pins never cover each other, at any zoom, even at the same address', 
     at.forEach((a, i) => at.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(43)));
   };
   await apart();
-  expect(await page.locator('.pin-spot').count()).toBeGreaterThanOrEqual(4);  // each one moved has a line to where the shop really is
-  await expect(page.locator('.pin-line')).toHaveCount(await page.locator('.pin-spot').count());
+  await expect(page.locator('.zip-center, .pin-spot, .pin-line')).toHaveCount(0);  // only shop pins and the circle
+  await expect(page.locator('.search-radius')).toHaveCount(1);
   for (const name of ['Zoom in', 'Zoom in', 'Zoom out', 'Zoom out', 'Zoom out']) { await page.getByRole('button', { name }).click(); await apart(); }
   await pin(page, 5).click();
   await expect(card(page, 'Basement Records')).toBeVisible();
 });
 
-test('#291 nothing drawn on the map grows while two fingers zoom', async ({ page }) => {
-  await open(page);
-  expect(await page.locator('.zip-center').evaluate((el) => el.tagName)).toBe('DIV');  // a fixed-size dot; drawn circles stretch
-  expect((await page.locator('.zip-center').boundingBox())!.width).toBeCloseTo(14, 0);
+test('#291 a route shows its start: a fixed-size dot that never covers a pin', async ({ page }) => {
+  await fakeApi(page);
+  await page.goto('/wishlist/route');
+  const start = page.locator('.zip-center');
+  expect(await start.evaluate((el) => el.tagName)).toBe('DIV');  // drawn circles stretch while two fingers zoom
+  expect((await start.boundingBox())!.width).toBeCloseTo(14, 0);
+  const layer = (el: Element) => Number(getComputedStyle(el).zIndex);
+  const dot = await start.evaluate(layer);
+  for (const shop of await page.locator('.shop-marker').all()) expect(await shop.evaluate(layer)).toBeGreaterThan(dot);
 });
 
 test('#291 the map loads new parts while it is still being dragged', async ({ page }) => {

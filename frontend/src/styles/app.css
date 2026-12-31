@@ -492,7 +492,6 @@ a {
 .artist-profile p { margin: 0; }
 .artist-bio { white-space: pre-line; margin-top: 8px !important; line-height: 1.5; }
 .artist-search-link { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; border: 1px solid var(--color-border-strong); border-radius: 12px; font-weight: 600; text-decoration: none; color: var(--color-text); }
-.button--disabled { background: var(--color-inverse-bg); color: var(--color-inverse-text); cursor: not-allowed; }
 .text-button { min-height: 44px; border: 0; padding: 0; background: transparent; color: var(--color-link); font: inherit; font-weight: 700; cursor: pointer; }
 .discography { min-width: 0; }
 .discography .segmented { margin: 14px 0; }

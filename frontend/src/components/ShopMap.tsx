@@ -52,8 +52,9 @@ export function ShopMap({ pins, center, radiusMi, route = false, chosen, onChoos
     }
     // Load tiles while a finger is still dragging, and a wider ring of them, so no blank areas show.
     L.tileLayer(tileUrl, { attribution: safeAttribution(attribution), maxZoom: 18, updateWhenIdle: false, keepBuffer: 4 }).addTo(made);
-    // A fixed-size dot, not a drawn circle: those grow while two fingers zoom, and showed behind pins.
-    L.marker(start, { icon: spot('zip-center', 14), interactive: false, keyboard: false }).addTo(made);
+    // Where a route starts, under the pins. The nearby map has only its shops and the circle.
+    // A fixed-size dot, not a drawn circle: those grow while two fingers zoom.
+    if (route) L.marker(start, { icon: spot('zip-center', 14), interactive: false, keyboard: false, zIndexOffset: -1000 }).addTo(made);
     const all = new Map(shops.map((shop) => {
       const marker = L.marker([shop.lat, shop.lng], {
         icon: L.divIcon({ className: 'shop-marker', html: `<span>${shop.number}</span>`, iconSize: [TARGET, TARGET] }),
@@ -65,7 +66,7 @@ export function ShopMap({ pins, center, radiusMi, route = false, chosen, onChoos
       return [shop.id, marker];
     }));
     markers.current = all;
-    // Shops too close together are drawn apart, each with a line to where it really is.
+    // Shops too close together are drawn apart. On a route, each has a line to where it really is.
     const lines = L.layerGroup().addTo(made);
     const spread = () => {
       lines.clearLayers();
@@ -76,7 +77,7 @@ export function ShopMap({ pins, center, radiusMi, route = false, chosen, onChoos
         const moved = Math.hypot(at.x - spots[i].x, at.y - spots[i].y);
         const shown = moved < 1 ? L.latLng(real) : made.layerPointToLatLng(L.point(at.x, at.y));
         all.get(shops[i].id)!.setLatLng(shown);
-        if (moved < 1) return;
+        if (!route || moved < 1) return;
         L.polyline([real, shown], { className: 'pin-line', interactive: false }).addTo(lines);
         L.marker(real, { icon: spot('pin-spot', 8), interactive: false, keyboard: false, zIndexOffset: -1000 }).addTo(lines);
       });

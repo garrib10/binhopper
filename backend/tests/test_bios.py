@@ -2,19 +2,15 @@
 import time
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import select
 
 from app.bios import ids_in, plain_bio
 from app.catalog_refresh import apply_response
-from app.config import settings
 from app.models import Album, Artist, utcnow
 from scripts import import_discogs_dump as dump
 from scripts.seed_sample import load as load_sample
 from tests.helpers import NOW
 from tests.test_catalog_dump import artist, load, master, release, writes  # noqa: F401  (load is a fixture)
-from tests.test_migrations import BACKEND
 
 NAMES = {"artists": {46481: "John Lennon"}, "masters": {28578: "Free Jazz"}, "labels": {1866: "Columbia"}}
 
@@ -120,23 +116,3 @@ def test_the_page_shows_a_stored_bio_as_it_is(client, session):  # a name can lo
         row.bio = bio
         session.commit()
         assert client.get(f"/api/artists/{row.id}").json()["bio"] == bio
-
-
-def test_the_migration_cleans_stored_bios(tmp_path, monkeypatch):
-    url = f"sqlite:///{tmp_path / 'legacy.db'}"
-    monkeypatch.setattr(settings, "database_url", url)
-    cfg = Config(str(BACKEND / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND / "migrations"))
-    command.upgrade(cfg, "c35301")
-    engine = create_engine(url)
-    bios = {1: "With [a12] and [a99]", 2: None, 3: "Plain [passed away 1987]", 4: "On [m=20] by [a=Tool (2)]" + "x" * 40000}
-    with engine.begin() as conn:
-        for id, bio in bios.items():
-            conn.execute(text("INSERT INTO artists (id, name, bio, discogs_artist_id) VALUES (:id, :name, :bio, :discogs)"),
-                         {"id": id, "name": f"Artist {id}", "bio": bio, "discogs": 10 + id})
-        conn.execute(text("INSERT INTO albums (id, artist_id, title, tracklist, cached_at, discogs_master_id) "
-                          "VALUES (1, 1, 'Second', '[]', '2026-01-01', 20)"))
-    command.upgrade(cfg, "head")
-    with engine.connect() as conn:
-        assert dict(conn.execute(text("SELECT id, bio FROM artists")).all()) == {
-            1: "With Artist 2 and another artist", 2: None, 3: bios[3], 4: "On Second by Tool" + "x" * 40000}

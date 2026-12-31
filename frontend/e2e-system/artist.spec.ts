@@ -5,7 +5,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/artists/1');
     await expect(page.getByRole('heading', { name: 'Fleetwood Mac', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Sign in to follow' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /follow/i })).toHaveCount(0);  // only shops can be followed
     const album = page.getByRole('link', { name: /Rumours.*nearby/ });
     await expect(album).toBeVisible();
     await expect(page.getByRole('link', { name: 'Data provided by Discogs.' })).toBeVisible();

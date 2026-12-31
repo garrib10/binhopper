@@ -2,7 +2,7 @@ import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
-import type { NearbyStockResponse } from '../api';
+import type { NearbyStockResponse, Radius } from '../api';
 import { NearbyStockPage } from './NearbyStockPage';
 
 vi.mock('../catalog', () => ({ getCatalog: vi.fn().mockResolvedValue({ album_title: 'Rumours', artist_name: 'Fleetwood Mac', sellers: [] }) }));
@@ -73,13 +73,24 @@ describe('NearbyStockPage', () => {
 
   it.each([[20, 10, 25], [38, 25, 50], [75.9, 10, 100]])('offers the radius that reaches a copy %s mi away, and searches it', async (miles, from, reaches) => {  // AC-03
     const fetchSpy = mockApi({ stores: [], radius_mi: from, nearest_outside_mi: miles, nearest_outside_radius_mi: reaches });
-    render(page);
+    render(<MemoryRouter><NearbyStockPage albumId={1} albumTitle="Rumours" artistName="Fleetwood Mac" initialRadius={from as Radius} /></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: `Nothing within ${from} mi` })).toBeInTheDocument();
     expect(screen.getByText(`Nearest copy is ${miles} mi away.`)).toBeInTheDocument();
     expect(screen.queryByText(/closer than you think/)).toBeNull();
     expect(screen.getAllByRole('button', { name: /^Try / })).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: `Try ${reaches} mi` }));
     await waitFor(() => expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith(`radius=${reaches}`))).toBe(true));
+  });
+
+  it("doesn't take the last search's offer while the next one loads", async () => {  // #335
+    const fetchSpy = mockApi({ stores: [], nearest_outside_mi: 38, nearest_outside_radius_mi: 50 });
+    render(page);
+    const offer = await screen.findByRole('button', { name: 'Try 50 mi' });
+    expect(offer).toBeEnabled();
+    fetchSpy.mockReturnValue(new Promise(() => {}));
+    await userEvent.click(screen.getByRole('button', { name: '100 mi' }));
+    expect(offer).toBeDisabled();
+    expect(screen.getByRole('heading', { name: 'Nothing within 25 mi' })).toBeInTheDocument();
   });
 
   it.each([[130, 'Nearest copy is 130 mi away.'], [null, null]])('offers no radius when none reaches a copy (%s mi)', async (miles, text) => {  // AC-03

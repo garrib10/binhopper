@@ -35,9 +35,10 @@ def bounding_box(lat: float, lng: float, radius_mi: float) -> tuple[float, float
     Used as a cheap, index-friendly first filter in SQL before the exact
     distance check. Returns (min_lat, max_lat, min_lng, max_lng).
     """
-    dlat = math.degrees(radius_mi / EARTH_RADIUS_MI)
-    cos_lat = max(math.cos(math.radians(lat)), 1e-6)
-    dlng = math.degrees(radius_mi / (EARTH_RADIUS_MI * cos_lat))
+    reach = (radius_mi + 0.001) / EARTH_RADIUS_MI  # a hair wider, so rounding never drops a shop on the edge
+    dlat = math.degrees(reach)
+    # The circle is widest a little toward the pole, not at the center's latitude.
+    dlng = math.degrees(math.asin(min(math.sin(reach) / max(math.cos(math.radians(lat)), 1e-6), 1)))
     return lat - dlat, lat + dlat, lng - dlng, lng + dlng
 
 

@@ -145,7 +145,8 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
             )}
             <p>No shop near you has {online?.album_title ?? albumTitle} right now.</p>
             {wider && (
-              <button type="button" className="button button--primary" onClick={() => setRadius(wider)}>
+              <button type="button" className="button button--primary" onClick={() => setRadius(wider)}
+                disabled={state.data.zip !== zip || state.data.radius_mi !== radius /* the last search's offer, while the next one loads */}>
                 Try {wider} mi
               </button>
             )}

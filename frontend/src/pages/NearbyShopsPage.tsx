@@ -57,7 +57,8 @@ export function NearbyShopsPage() {
       {data && data.shops.length === 0 && <div className="empty">
         <h2 className="section-title">No record shops within {data.radius_mi} mi</h2>
         {data.nearest_outside_mi != null && <p className="muted">The nearest is {data.nearest_outside_mi} mi away.</p>}
-        {wider && <button type="button" className="button button--primary" onClick={() => setLocation((l) => ({ ...l, radius: wider }))}>Try {wider} mi</button>}
+        {wider && <button type="button" className="button button--primary" onClick={() => setLocation((l) => ({ ...l, radius: wider }))}
+          disabled={data.zip !== zip || data.radius_mi !== radius /* the last search's offer, while the next one loads */}>Try {wider} mi</button>}
       </div>}
     </section>
   </main>;

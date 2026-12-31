@@ -26,12 +26,16 @@ def without_number(name):
     return re.sub(r"(?<=\S) \(\d+\)$", "", name.strip())
 
 
-def words(text):
+def every_word(text):
     """The words in a name, without case, accents or apostrophes: "Don't Störe" is dont, store."""
     folded = unicodedata.normalize("NFKD", (text or "").casefold())
     folded = "".join(c for c in folded if not unicodedata.combining(c)).casefold().translate(PLAIN)
-    found = re.findall(r"[^\W_]+", re.sub("['’‘`´]", "", folded))
-    return list(dict.fromkeys(word[:LONGEST] for word in found))
+    return re.findall(r"[^\W_]+", re.sub("['’‘`´]", "", folded))
+
+
+def words(text):
+    """The different words in a name, as Search keeps them."""
+    return list(dict.fromkeys(word[:LONGEST] for word in every_word(text)))
 
 
 def terms(q):

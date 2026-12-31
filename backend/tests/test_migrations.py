@@ -82,3 +82,38 @@ def test_names_migration_drops_discogs_numbers_and_fills_the_search_words(tmp_pa
         assert conn.execute(text('SELECT word FROM artist_words WHERE artist_id = 1')).scalars().all() == ['adele']
         assert conn.execute(text('SELECT word FROM album_words')).scalars().all() == ['21']
     command.downgrade(cfg, 'c21501')
+
+
+def test_bios_migration_replaces_discogs_codes(tmp_path, monkeypatch):  # #355
+    from sqlalchemy import text
+    url = f"sqlite:///{tmp_path / 'legacy.db'}"
+    monkeypatch.setattr(settings, "database_url", url)
+    cfg = Config(str(BACKEND / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND / "migrations"))
+    command.upgrade(cfg, "c35301")
+    engine = create_engine(url)
+    bios = {1: "With [a12] and [a99]", 2: None, 3: "Plain [passed away 1987]", 4: "On [m=20] by [a=Tool (2)]" + "x" * 40000}
+    with engine.begin() as conn:
+        for id, bio in bios.items():
+            conn.execute(text("INSERT INTO artists (id, name, bio, discogs_artist_id) VALUES (:id, :name, :bio, :discogs)"),
+                         {"id": id, "name": f"Artist {id}", "bio": bio, "discogs": 10 + id})
+        conn.execute(text("INSERT INTO albums (id, artist_id, title, tracklist, cached_at, discogs_master_id) "
+                          "VALUES (1, 1, 'Second', '[]', '2026-01-01', 20)"))
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        assert dict(conn.execute(text("SELECT id, bio FROM artists")).all()) == {
+            1: "With Artist 2 and another artist", 2: None, 3: bios[3], 4: "On Second by Tool" + "x" * 40000}
+
+
+def test_apple_music_migration_can_be_tried_again(tmp_path, monkeypatch):  # #351
+    from sqlalchemy import text
+    url = f"sqlite:///{tmp_path / 'legacy.db'}"
+    monkeypatch.setattr(settings, 'database_url', url)
+    cfg = Config(str(BACKEND / 'alembic.ini'))
+    cfg.set_main_option('script_location', str(BACKEND / 'migrations'))
+    command.upgrade(cfg, 'c35501')
+    engine = create_engine(url)
+    with engine.begin() as conn:  # it stopped after the first column
+        conn.execute(text('ALTER TABLE albums ADD COLUMN apple_music_url VARCHAR(300)'))
+    command.upgrade(cfg, 'head')
+    assert {'apple_music_url', 'apple_music_checked_at'} <= {c['name'] for c in inspect(engine).get_columns('albums')}

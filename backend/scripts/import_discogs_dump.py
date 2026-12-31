@@ -19,7 +19,7 @@ from xml.etree import ElementTree as ET
 
 from sqlalchemy import delete, insert, select, update
 
-from app.bios import ids_in, plain_bio
+from app.bios import ids_in, plain_bio, stored_bio
 from app.db import SessionLocal
 from app.models import Album, AlbumGenre, Artist, Pressing
 from app.scan import barcode_digits
@@ -73,10 +73,6 @@ def clip(value, size):
     return value[:size] if value else None
 
 
-def clip_text(value):
-    return value.encode()[:65000].decode(errors="ignore") if value else value  # MySQL TEXT
-
-
 def artist_name(node):
     return clip(without_number(node.findtext("name") or ""), 255)
 
@@ -94,7 +90,7 @@ def artist(s, node, *, from_api=False):
         fields["bio"] = None
         fields["origin"] = None
     if node.find("profile") is not None:
-        fields["bio"] = node.findtext("profile")
+        fields["bio"] = stored_bio(s, node.findtext("profile"))
     return upsert(s, Artist, "discogs_artist_id", identifier, **fields)
 
 
@@ -324,6 +320,8 @@ def sync(s, model, key, wanted):
         if identifier in existing:
             row = existing[identifier]
             new = {name: value for name, value in fields.items() if getattr(row, name) != value}  # only what changed
+            if model is Album and new.keys() & {"title", "artist_id", "year", "other_names"}:
+                new |= {"apple_music_url": None, "apple_music_checked_at": None}  # look it up again (#351)
             if new:
                 changed.setdefault(tuple(sorted(new)), []).append({"id": row.id, **new})
     for rows in changed.values():
@@ -416,7 +414,7 @@ class Importer:
         for identifier, name in new.items():
             full_name = staged.get(identifier, (None,))[0]
             wanted[identifier] = {"name": full_name or name or f"Artist {identifier}", "api_fetched_at": None,
-                                  **({"bio": clip_text(bios[identifier])} if identifier in bios else {})}
+                                  **({"bio": bios[identifier]} if identifier in bios else {})}
         ids, _ = sync(self.s, Artist, "discogs_artist_id", wanted)
         index_artists(self.s.connection(), ids.values())
         self.artists.update(ids)
@@ -492,8 +490,11 @@ def import_path(s, path: Path, limit: int | None = None, say=lambda _: None, onl
                 say("Reading names for the artists' bios")
                 mentioned = staged.ids_in_bios()
                 for kind, rows in (("artists", artist_rows), ("masters", master_rows)):
-                    staged.fill(kind, rows(files[kind], mentioned[kind] - staged.get(kind, mentioned[kind]).keys()))
-            if "labels" in files:
+                    if missing := mentioned[kind] - staged.get(kind, mentioned[kind]).keys():
+                        staged.fill(kind, rows(files[kind], missing))
+            if "labels" not in files:
+                say("No labels file: a label that a bio links to by number reads \"a label\"")
+            elif mentioned["labels"] or not only.albums:
                 staged.fill("labels", label_rows(files["labels"], mentioned["labels"] if only.albums else None))
             say("Reading releases")
             importer, batch, taken, left_out, began = Importer(s, staged, only.albums), [], 0, 0, time.monotonic()

@@ -104,8 +104,10 @@ left out; the Discogs id tells artists apart (#353).
 **Artists' bios (#355).** Discogs writes links as codes: `[a46481]` is John Lennon. The import looks the ids up in the
 artists and masters files, and in the **labels** file if it's in the same folder (`discogs_YYYYMM01_labels.xml.gz`, under
 100 MB; optional), and stores plain text. An id it can't name becomes "another artist", "a label", "an album" or "a
-record". Bios stored before this, or fetched from the API, are cleaned when the artist page shows them, with the names
-the database has. Importing again gives them their full names.
+record". Bios from the
+API, and those stored before this, use the names the database has. Importing again gives them their full names, so do that soon
+after deploying this. Keep the labels file in the folder every time: an import without it says so, and turns label names
+back into "a label".
 
 Discogs limits dump downloads. After HTTP 429, wait as long as its `Retry-After` header says, and
 fetch one file at a time. Run one importer at a time, separately from the worker, and take a backup before a
@@ -126,7 +128,9 @@ python -m scripts.find_apple_music            # albums not looked up yet; --limi
 - A link is kept only when the artist, the title and the year (give or take one) all match; an edition like "(2011
   Remaster)" is fine. Expect a link for about three in four well-known albums. Nothing else from Apple is stored.
 - Stop it any time and run it again: it goes on where it left off. If Apple says "too many" it waits, then stops.
-  `--again` looks every album up afresh.
+  Run one at a time: two together would go over the limit.
+- `--again` also looks up albums that were done before, the longest ago first. When an import changes an album's artist,
+  title or year, its link goes and the next run looks it up again. An album without a year is skipped.
 
 ## Separate worker and gap queue
 

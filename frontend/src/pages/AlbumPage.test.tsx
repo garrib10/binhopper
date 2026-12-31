@@ -23,6 +23,15 @@ it('shows side positions, real artist/store/listen links and both exclusive kind
   expect(screen.getByText('Retailer exclusive')).toBeVisible();
   expect(screen.getByRole('link', { name: 'Data provided by Discogs.' }).getAttribute('rel')).not.toContain('nofollow');
 });
+it.each([  // #351
+  ['the album when its page is known', 'https://music.apple.com/us/album/rumours/594061854', 'https://music.apple.com/us/album/rumours/594061854'],
+  ['a search when it isn\'t', null, 'https://music.apple.com/us/search?term=Fleetwood%20Mac%20Rumours'],
+  ['a search when the API is older', undefined, 'https://music.apple.com/us/search?term=Fleetwood%20Mac%20Rumours'],
+])('Apple Music opens %s', async (_, apple_music_url, href) => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ...album, apple_music_url })));
+  open();
+  expect(await screen.findByRole('link', { name: 'Apple Music' })).toHaveAttribute('href', href);
+});
 it('provides a recoverable API error', async () => {
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'));
   open();

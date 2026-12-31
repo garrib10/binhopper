@@ -44,7 +44,7 @@ export function AlbumPage() {
       <CollectionLink albumId={album.id} />
       <p className="eyebrow">Listen before you buy</p><div className="listen-links">
         <a href={`https://open.spotify.com/search/${query}`} target="_blank" rel="noopener noreferrer">Spotify</a>
-        <a href={`https://music.apple.com/us/search?term=${query}`} target="_blank" rel="noopener noreferrer">Apple Music</a>
+        <a href={album.apple_music_url ?? `https://music.apple.com/us/search?term=${query}`} target="_blank" rel="noopener noreferrer">Apple Music</a>
       </div><p className="attribution"><a href={album.discogs_url} target="_blank" rel="noopener noreferrer">Data provided by Discogs.</a></p></aside>
     </div><div className="album-content">
     <header className="album-heading"><h1 className="display">{album.title}</h1>

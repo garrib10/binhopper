@@ -21,7 +21,7 @@ def album_detail(album_id: int, session: Annotated[Session, Depends(get_session)
     album = session.get(Album, album_id)
     if album is None or not is_fresh(album, now):
         raise HTTPException(404, "Album not found")
-    return album_view(session, album, zip, radius, now)
+    return {**album_view(session, album, zip, radius, now), "apple_music_url": album.apple_music_url}
 
 
 @router.get("/albums/{album_id}/online")

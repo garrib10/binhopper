@@ -121,6 +121,7 @@ Spec rules without an AC id are tested the same way and named by rule in the tes
 | Only the albums in a list (#344): their artists and pressings and nothing else, accounts and wishlists untouched, a bad list stops before the database, missing albums are named, the committed list is valid | `test_catalog_dump.py` |
 | Names people know (#353): no Discogs number on an artist from the files, a credit or the API; artists with one name stay apart; every known album is found by its common name and Discogs'; the migration cleans stored names | `test_catalog_dump.py`, `test_search_words.py`, `test_migrations.py` |
 | Artist bios without Discogs codes (#355): every kind of code, unknown ids, cut-off codes, ordinary brackets, an empty or very long bio; names from the files, with and without the labels file; bios already stored | `test_bios.py` |
+| Apple Music button (#351): right album, wrong album, same title in another year, editions, nothing found, limit reached, no connection, a bad answer, going on after a stop; the button opens the album or a search | `test_apple_music.py`, `AlbumPage.test.tsx`, `e2e/album.spec.ts` |
 | Worker lock (#215): one worker at a time, checked before every pass; taken again after MySQL drops an idle connection; stops if another worker has it | `test_worker.py` (the real lock on MySQL only) |
 | Discogs import rule 5 (#320): one import's bad answer doesn't stop other imports or catalog lookups; tried five passes, then failed with a reason; nothing added twice | `test_discogs_import.py`, `test_worker.py` |
 | Discogs import rule 1: disconnect at any time, including during an import, which stops it | `test_discogs_import.py`, `ImportPage.test.tsx` |
@@ -156,7 +157,7 @@ the moment it loads, and loading twice is a no-op.
 
 ## Mocking rules
 
-- **Discogs, Places, Google and Resend are always mocked** in automated tests. No test may call a real outside
+- **Discogs, Places, Google, Resend and Apple are always mocked** in automated tests. No test may call a real outside
   API, and CI has no keys for them.
 - Backend: replace the client at its boundary (a fake client or `monkeypatch`), never by
   patching `httpx` globally. Rate-limit tests use a fake clock, not real waiting.

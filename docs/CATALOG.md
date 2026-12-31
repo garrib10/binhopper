@@ -111,6 +111,23 @@ Discogs limits dump downloads. After HTTP 429, wait as long as its `Retry-After`
 fetch one file at a time. Run one importer at a time, separately from the worker, and take a backup before a
 large refresh. The importer does not scrape websites, fetch artwork or contact the Discogs API.
 
+## Apple Music links (#351)
+
+The Apple Music button on an album page opens the album when its page is known, and a search otherwise. After loading
+albums, look the new ones up once, from backend:
+
+```bash
+python -m scripts.find_apple_music            # albums not looked up yet; --limit 50 for a trial
+```
+
+- It asks Apple's free [search](https://performance-partners.apple.com/search-api), which needs no key, and sends only
+  the artist and title. At Apple's limit of about 20 calls a minute, 486 albums take a bit under half an hour. Visiting
+  a page never asks Apple.
+- A link is kept only when the artist, the title and the year (give or take one) all match; an edition like "(2011
+  Remaster)" is fine. Expect a link for about three in four well-known albums. Nothing else from Apple is stored.
+- Stop it any time and run it again: it goes on where it left off. If Apple says "too many" it waits, then stops.
+  `--again` looks every album up afresh.
+
 ## Separate worker and gap queue
 
 Set `DISCOGS_TOKEN` and optional `DISCOGS_USER_AGENT` on the backend worker, and on the API if

@@ -5,6 +5,7 @@ bounded: the artists and masters files are staged in a temporary SQLite file (ab
 full month), and the releases file is streamed. Safe to run again: only what changed is written.
 """
 import argparse
+import csv
 import gzip
 import json
 import re
@@ -23,10 +24,12 @@ from app.scan import barcode_digits
 from app.search_words import analyze, index_albums, index_artists
 
 BATCH = 1000
+ALBUM_COLUMNS = ["discogs_master_id", "artist", "title"]
 
 
-def records(path: Path, tag: str, containing: bytes = b""):
-    """Each <tag> element of a dump, one at a time. `containing` skips the others without parsing them.
+def records(path: Path, tag: str, containing: bytes = b"", keep=None):
+    """Each <tag> element of a dump, one at a time. `containing`, and `keep` (which gets the raw text),
+    skip the others without parsing them.
 
     Yields None for a record that isn't valid XML, so one bad record doesn't end an import.
     """
@@ -38,7 +41,7 @@ def records(path: Path, tag: str, containing: bytes = b""):
         while chunk := stream.read(1 << 20):
             *found, rest = (rest + chunk).split(end)
             for text in found:
-                if containing not in text:
+                if containing not in text or (keep and not keep(text)):
                     continue
                 at = min((k for k in (text.find(start), text.find(plain)) if k >= 0), default=0)
                 try:
@@ -127,6 +130,30 @@ def places(country):
     return {"US" if place in ("USA", "North America (inc Mexico)") else place for place in found}
 
 
+def id_in(pattern: bytes, identifiers):
+    """A `keep` for records(): the first id the pattern finds is one of these."""
+    find, wanted = re.compile(pattern).search, {str(identifier).encode() for identifier in identifiers}
+    return lambda text: bool(found := find(text)) and found[1] in wanted
+
+
+def read_albums(path):
+    """The Discogs master ids in a list of albums to import (docs/CATALOG.md); the names are for people."""
+    with path.open(newline="", encoding="utf-8-sig") as source:
+        reader = csv.DictReader(source, strict=True)
+        if reader.fieldnames != ALBUM_COLUMNS:
+            raise ValueError(f"The columns must be {','.join(ALBUM_COLUMNS)}")
+        albums = set()
+        for row in reader:
+            identifier = number(row["discogs_master_id"])
+            named = None not in row and all((row[name] or "").strip() for name in ("artist", "title"))
+            if not identifier or identifier in albums or not named or "\n" in row["artist"] + row["title"]:
+                raise ValueError(f"Line {reader.line_num}: needs a new Discogs master id, an artist and a title")
+            albums.add(identifier)
+    if not albums:
+        raise ValueError("No albums in the list")
+    return frozenset(albums)
+
+
 @dataclass(frozen=True)
 class Filter:
     """Which vinyl releases to import. The full files don't fit a small database (docs/CATALOG.md)."""
@@ -134,6 +161,7 @@ class Filter:
     lps_only: bool = False
     countries: frozenset[str] = frozenset()  # none = everywhere; "Worldwide" releases always count
     bootlegs: bool = True
+    albums: frozenset[int] = frozenset()  # Discogs master ids; none = every album
 
     def takes(self, node):
         found = descriptions(node)
@@ -207,6 +235,10 @@ class Staged:
                             ((identifier, json.dumps(body, ensure_ascii=False)) for identifier, body in rows))
         self.db.commit()
 
+    def album_artists(self):
+        """The Discogs ids of the staged albums' main artists."""
+        return {json.loads(body)[0] for (body,) in self.db.execute("SELECT body FROM masters")} - {None}
+
     def get(self, table, identifiers):
         marks = ",".join("?" * len(identifiers))
         return {key: json.loads(body) for key, body in
@@ -221,8 +253,8 @@ def credit(node):
     return number(found.findtext("id")) or None, clip(found.findtext("name"), 255)
 
 
-def artist_rows(path):
-    for node in records(path, "artist"):
+def artist_rows(path, only=None):
+    for node in records(path, "artist", keep=None if only is None else id_in(rb"<id>(\d+)</id>", only)):
         identifier = number(node.findtext("id")) if node is not None else None
         if identifier:
             profile = node.findtext("profile")
@@ -230,8 +262,8 @@ def artist_rows(path):
             yield identifier, [clip(node.findtext("name"), 255), bio]
 
 
-def master_rows(path):
-    for node in records(path, "master"):
+def master_rows(path, only=None):
+    for node in records(path, "master", keep=None if only is None else id_in(rb'<master id="(\d+)"', only)):
         identifier = number(node.get("id")) if node is not None else None
         if identifier:
             yield identifier, [*credit(node), clip(node.findtext("title"), 255), number(node.findtext("year")) or None,
@@ -273,7 +305,7 @@ class Importer:
     def __init__(self, s, staged):
         self.s, self.staged = s, staged
         self.artists = {}  # Discogs id -> row id, for what this run has stored
-        self.albums = {}  # Discogs master id -> [row id, has tracks, has a year, type]
+        self.albums = {}  # Discogs master id -> [row id, has tracks, has a year, pressings, live ones, compilations]
         self.counts = {"artists": 0, "masters": 0, "releases": 0}
         self.skipped = 0
 
@@ -323,12 +355,12 @@ class Importer:
         self.add_artists(dict(fields["artist"] for fields in albums.values()))
         wanted = {identifier: dict(artist_id=self.artists[fields["artist"][0]], title=fields["title"],
                                    year=fields["year"], tracklist=fields["tracklist"], api_fetched_at=None,
-                                   **({"release_type": fields["kind"]} if fields["kind"] else {}))
+                                   **({"release_type": fields["kind"]} if identifier < 0 and fields["kind"] else {}))
                   for identifier, fields in albums.items()}
         ids, old = sync(self.s, Album, "discogs_master_id", wanted)
         for identifier, fields in wanted.items():
-            self.albums[identifier] = [ids[identifier], bool(fields["tracklist"]), bool(fields["year"]),
-                                       fields.get("release_type")]
+            self.albums[identifier] = [ids[identifier], bool(fields["tracklist"]), bool(fields["year"]), 0, 0, 0]
+            self.count_type(identifier, albums[identifier]["kind"])
         self.set_genres({ids[k]: genres[k] for k in wanted}, {ids[k] for k in old})
         self.counts["masters"] += len(wanted)
 
@@ -370,12 +402,25 @@ class Importer:
             new["tracklist"] = played
         if not known[2] and (year := released_year(node)):
             new["year"] = year
-        if (kind := release_type(node)) and kind != known[3]:
-            new["release_type"] = kind
+        self.count_type(identifier, release_type(node))
         if new:
             self.s.execute(update(Album).where(Album.id == known[0]).values(**new))
-            self.albums[identifier] = [known[0], known[1] or "tracklist" in new, known[2] or "year" in new,
-                                       new.get("release_type", known[3])]
+            known[1:3] = known[1] or "tracklist" in new, known[2] or "year" in new
+
+    def count_type(self, identifier, kind):
+        known = self.albums[identifier]
+        known[3] += 1
+        known[4] += kind == "Live"
+        known[5] += kind == "Compilations"
+
+    def set_types(self):
+        """An album is live or a compilation when most of its pressings say so: one odd pressing doesn't count."""
+        types = [(identifier, "Compilations" if 2 * compilations > pressings else "Live" if 2 * live > pressings else "Studio")
+                 for identifier, (_, _, _, pressings, live, compilations) in self.albums.items()]
+        for start in range(0, len(types), BATCH):
+            sync(self.s, Album, "discogs_master_id",
+                 {identifier: {"release_type": kind} for identifier, kind in types[start:start + BATCH]})
+            self.s.commit()
 
 
 def import_path(s, path: Path, limit: int | None = None, say=lambda _: None, only: Filter = EVERYTHING):
@@ -389,12 +434,14 @@ def import_path(s, path: Path, limit: int | None = None, say=lambda _: None, onl
     with tempfile.TemporaryDirectory() as folder:
         staged = Staged(folder)
         try:
-            say("Reading artists")
-            staged.fill("artists", artist_rows(files["artists"]))
             say("Reading albums")
-            staged.fill("masters", master_rows(files["masters"]))
+            staged.fill("masters", master_rows(files["masters"], only.albums or None))
+            say("Reading artists")
+            staged.fill("artists", artist_rows(files["artists"], staged.album_artists() if only.albums else None))
+            say("Reading releases")
             importer, batch, taken, left_out, began = Importer(s, staged), [], 0, 0, time.monotonic()
-            for node in records(files["releases"], "release", containing=b'"Vinyl"'):
+            for node in records(files["releases"], "release", containing=b'"Vinyl"',
+                                keep=only.albums and id_in(rb"<master_id[^>]*>(\d+)<", only.albums)):
                 if node is None:
                     importer.skipped += 1
                     continue
@@ -414,10 +461,13 @@ def import_path(s, path: Path, limit: int | None = None, say=lambda _: None, onl
                     break
             if batch:
                 importer.add(batch)
+            importer.set_types()
         finally:
             staged.db.close()
     if left_out:
         say(f"Left out {left_out:,} vinyl releases you didn't ask for")
+    if taken != limit and (missing := only.albums - importer.albums.keys()):
+        say(f"No release to import for {len(missing)} of the listed albums: {', '.join(map(str, sorted(missing)))}")
     if importer.skipped:
         say(f"Skipped {importer.skipped:,} releases that can't be read or have no artist id")
     return importer.counts
@@ -432,13 +482,19 @@ def main():
     parser.add_argument("--countries", default="", metavar="LIST",
                         help='only releases from these, as Discogs names them, e.g. "US, Canada, UK, Europe"')
     parser.add_argument("--no-bootlegs", action="store_true", help="leave out Discogs' \"Unofficial Release\"")
+    parser.add_argument("--albums", type=Path, metavar="FILE",
+                        help="only the albums in this list, e.g. ../data/catalog/well-known-albums.csv")
     args = parser.parse_args()
     if bool(args.path) == args.sample or (args.limit is not None and args.limit < 1):
         parser.error("Choose --path DIR or --sample, with optional positive --limit")
     path = Path(__file__).resolve().parents[1] / "tests/fixtures/discogs_cc0" if args.sample else args.path
+    try:
+        albums = read_albums(args.albums) if args.albums else frozenset()
+    except (OSError, ValueError, csv.Error) as problem:
+        parser.error(f"--albums: {problem}")
     with SessionLocal() as session:
         print(import_path(session, path, args.limit, say=lambda text: print(text, flush=True),
-                          only=Filter(args.lps_only, frozenset(places(args.countries)), not args.no_bootlegs)))
+                          only=Filter(args.lps_only, frozenset(places(args.countries)), not args.no_bootlegs, albums)))
         analyze(session.connection())
 
 

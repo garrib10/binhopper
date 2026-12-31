@@ -1,14 +1,17 @@
 """The monthly Discogs dump import on the shapes the full files have and the 30-release sample doesn't (#215)."""
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 from sqlalchemy import event, func, select
 
 from app.catalog_refresh import apply_response
-from app.models import Album, AlbumGenre, Artist, Pressing
+from app.models import Album, AlbumGenre, Artist, CollectionItem, Pressing, User, WishlistItem
 from scripts import import_discogs_dump as dump
 from tests.helpers import NOW
 from tests.test_catalog_import import SAMPLE
+
+WELL_KNOWN = Path(__file__).resolve().parents[2] / "data/catalog/well-known-albums.csv"
 
 
 def artist(identifier, name="Someone", profile=""):
@@ -100,11 +103,28 @@ def test_a_broken_record_and_very_long_text_do_not_stop_the_import(session, load
 def test_later_pressings_fill_in_the_album_in_any_batch(session, load, monkeypatch, batch):
     monkeypatch.setattr(dump, "BATCH", batch)
     load([artist(1)], [master(10, 1, year=0)],
-         [release(100, 1, 10, tracks=(), released=""), release(101, 1, 10, tracks=("Side one",), released="1980"),
+         [release(100, 1, 10, tracks=(), released=""), release(101, 1, 10, tracks=("Side one",), released="1980",
+                                                                          says=("LP", "Compilation")),
           release(102, 1, 10, tracks=("Other",), released="1999", says=("LP", "Compilation"))])
     album = session.scalar(select(Album))
     assert (album.tracklist, album.year, album.release_type) == ([{"position": "A1", "title": "Side one"}], 1980, "Compilations")
     assert session.scalar(select(func.count()).select_from(Pressing)) == 3
+
+
+@pytest.mark.parametrize("batch", [1, 1000])
+def test_one_odd_pressing_does_not_make_an_album_a_compilation(session, load, monkeypatch, batch):  # #344
+    monkeypatch.setattr(dump, "BATCH", batch)
+    odd, plain, live = ("LP", "Compilation"), ("LP",), ("LP", "Live")
+    dump_of = ([artist(1)], [master(10, 1), master(20, 1), master(30, 1)],
+               [release(100 * m + i, 1, m, says=says) for m, pressings in
+                ((10, [odd, plain, plain]), (20, [plain, odd, odd]), (30, [live, live, odd])) for i, says in enumerate(pressings)]
+               + [release(1, 1, says=odd)])
+    load(*dump_of)
+    kinds = dict(session.execute(select(Album.discogs_master_id, Album.release_type)).all())
+    assert kinds == {10: "Studio", 20: "Compilations", 30: "Live", -1: "Compilations"}
+    sent = writes(session)
+    load(*dump_of)
+    assert sent == []
 
 
 def test_a_release_without_a_master_is_its_own_album(session, load):
@@ -160,6 +180,64 @@ def test_you_can_import_part_of_the_catalog(session, load):
     assert session.scalars(select(Artist.name)).all() == ["Someone"]
     assert counts == {"artists": 1, "masters": 1, "releases": 4}
     assert said[-1] == "Left out 4 vinyl releases you didn't ask for"
+
+
+def test_you_can_import_a_list_of_albums(session, load):  # #344
+    counts, said = load([artist(1, "Wanted", "A bio"), artist(2, "Not wanted"), artist(3, "No vinyl")],
+                        [master(10, 1, "Rumours"), master(20, 2, "Other"), master(100, 2, "Starts the same"), master(30, 3)],
+                        [release(1, 1, 10), release(2, 1, 10), release(3, 2, 20), release(4, 2, 100), release(5, 1),
+                         release(6, 1, 10, says=("LP", "Unofficial Release")), release(7, 3, 30, fmt="CD")],
+                        only=dump.Filter(albums=frozenset({10, 30, 40}), bootlegs=False))
+    assert titles(session) == {10: "Rumours"}
+    assert session.execute(select(Artist.name, Artist.bio)).all() == [("Wanted", "A bio")]
+    assert counts == {"artists": 1, "masters": 1, "releases": 2}
+    assert "No release to import for 2 of the listed albums: 30, 40" in said
+
+
+def test_a_trial_run_does_not_call_albums_it_never_reached_missing(session, load):  # #344
+    _, said = load([artist(1)], [master(10, 1), master(20, 1)], [release(1, 1, 10), release(2, 1, 20)],
+                   only=dump.Filter(albums=frozenset({10, 20})), limit=1)
+    assert not [text for text in said if "No release" in text]
+
+
+def test_a_list_of_albums_leaves_everything_else_alone_and_can_run_again(session, load, monkeypatch):  # #344
+    user = User(username="digger", email="digger@example.com")
+    session.add(user)
+    load([artist(1)], [master(20, 1, "Already here")], [release(3, 1, 20)])
+    here = session.scalar(select(Album))
+    pressing = here.pressings[0]
+    session.add_all([WishlistItem(user_id=user.id, album_id=here.id),
+                     CollectionItem(user_id=user.id, pressing_id=pressing.id)])
+    session.commit()
+    kept = (here.id, pressing.id)
+    dump_of = ([artist(1), artist(2)], [master(10, 2, "Rumours"), master(20, 1, "Already here")], [release(1, 2, 10), release(3, 1, 20)])
+    only = dump.Filter(albums=frozenset({10}))
+    load(*dump_of, only=only)
+    assert titles(session) == {10: "Rumours", 20: "Already here"}
+    assert (session.scalars(select(WishlistItem.album_id)).one(), session.scalars(select(CollectionItem.pressing_id)).one()) == kept
+    sent = writes(session)
+    load(*dump_of, only=only)
+    assert not [s for s in sent if "albums" in s or "pressings" in s or "artists" in s]
+
+
+def test_the_well_known_albums_list_can_be_read():  # #344
+    albums = dump.read_albums(WELL_KNOWN)
+    assert 300 <= len(albums) <= 600 and 38722 in albums  # 38722: Rumours
+
+
+@pytest.mark.parametrize("text, problem", [
+    ("id,artist,title\n1,A,B\n", "columns"), ("discogs_master_id,artist,title\n", "No albums"),
+    ("discogs_master_id,artist,title\n1,A,B\n1,A,C\n", "Line 3"), ("discogs_master_id,artist,title\nx,A,B\n", "Line 2"),
+    ("discogs_master_id,artist,title\n1,A\n", "Line 2"), ("discogs_master_id,artist,title\n1,A,B,C\n", "Line 2"),
+    ("discogs_master_id,artist,title\n1,A,\"B\n2,C,D\n", "unexpected end"), ("discogs_master_id,artist,title\n1, ,B\n", "Line 2"),
+    ("discogs_master_id,artist,title\n1,A,\"B\n2,C,D\"\n", "Line 3")])
+def test_a_bad_list_of_albums_stops_before_the_import(monkeypatch, tmp_path, capsys, text, problem):  # #344
+    (tmp_path / "list.csv").write_text(text, encoding="utf-8")
+    monkeypatch.setattr(dump, "SessionLocal", MagicMock(side_effect=AssertionError("opened the database")))
+    monkeypatch.setattr("sys.argv", ["import_discogs_dump", "--path", str(tmp_path), "--albums", str(tmp_path / "list.csv")])
+    with pytest.raises(SystemExit):
+        dump.main()
+    assert problem in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("typed, expected", [

@@ -549,6 +549,9 @@ run() { railway run --no-local -e production -s MySQL-production .venv/bin/pytho
 run load_zip_codes /path/to/2026_Gaz_zcta_national.txt   # all US ZIPs (README.md); safe to re-run
 run load_shops ../data/shops/connecticut.csv              # verified shops only
 run import_discogs_dump --sample                         # the 30-release CC0 sample; or --path for the monthly dumps
+# About 450 well-known albums from the monthly dumps (CATALOG.md, #344); safe to re-run
+run import_discogs_dump --path /path/to/monthly-dumps --albums ../data/catalog/well-known-albums.csv \
+  --lps-only --no-bootlegs --countries "US, Canada, UK, Europe"
 ```
 
 Record Store Day is loaded once a year the same way: [DROP_DAY.md](DROP_DAY.md).

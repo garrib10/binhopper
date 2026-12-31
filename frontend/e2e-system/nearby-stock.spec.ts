@@ -47,6 +47,12 @@ test('radius 25 sorts by freshness tier, then distance', async ({ page }) => {  
   await expect(others.getByRole('link', { name: 'Call to check' })).toHaveAttribute('href', 'tel:2015550142');
 });
 
+test("a shop's number chooses its pin on the map", async ({ page }) => {  // #337
+  await page.getByRole('button', { name: '4. Show Groove Merchant on the map' }).click();
+  await expect(page.getByRole('dialog', { name: 'Groove Merchant' })).toBeFocused();
+  await expect(page.locator('.shop-marker--chosen')).toHaveText('4');
+});
+
 test('empty radius shows the nearest copy and widens to find it', async ({ page }) => {  // AC-03
   await searchZip(page, '06010');
   await expect(page.getByRole('heading', { name: 'Nothing within 25 mi' })).toBeVisible();

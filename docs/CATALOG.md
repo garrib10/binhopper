@@ -82,12 +82,12 @@ With the December 2026 files that is 456 albums, 299 artists and 24,798 pressing
 a database with the 30-release sample grew from 1.5 MB to 15 MB.
 
 - The list is `discogs_master_id,artist,title`. The id is what counts (the number in
-  `https://www.discogs.com/master/ID`); the names are for people. To add an album, add a line and run it again. A bad
-  line stops the import before it opens the database, and a listed album with no fitting release is named at the end.
-- The site shows and searches Discogs' own names, so a few albums aren't found by the name people use: *Led Zeppelin
-  IV* is "Untitled", *The White Album* "The Beatles", *The Man-Machine* "Die Mensch•Maschine", Justice's *Cross* "†",
-  *Norman Fucking Rockwell!* is censored, GZA is "The Genius", and *Catch A Fire* is by "The Wailers". Some artists have
-  Discogs' number, like "Adele (3)".
+  `https://www.discogs.com/master/ID`). To add an album, add a line and run it again. A bad line stops the import before
+  it opens the database, and a listed album with no fitting release is named at the end.
+- Write the artist and title people use. The site shows Discogs' own names, but Search also finds an album by the list's
+  (#353): "led zeppelin iv" finds "Untitled", and "gza" finds *Liquid Swords* by The Genius. They're kept in
+  `albums.other_names`, and an import without the list leaves them alone. This works for albums on the list only: "gza"
+  finds his album, not an artist page. A database loaded before #353 needs the list import once more.
 - Taking an album off the list doesn't delete it from a database that has it.
 - The files have no shop stock and no covers. These albums show "Not in stock nearby" until a shop's stock sync finds a
   copy, and the plain placeholder cover unless the worker is asked for the album (`--enqueue masters:ID`, below). Never
@@ -97,7 +97,9 @@ a database with the 30-release sample grew from 1.5 MB to 15 MB.
 How it runs: the artists and masters files are first staged in a temporary SQLite file (allow about
 2 GB of free disk space on top of the dumps). Then the releases file is streamed and stored 1,000 releases at
 a time, each batch with its own commit. If it stops part way, run it again: rows that already match
-aren't written again, so next month's files also only write what changed. An album is filed under Live or Compilations when most of its pressings say so.
+aren't written again, so next month's files also only write what changed. An album is filed under
+Live or Compilations when most of its pressings say so. Discogs' number after an artist's name, as in "Adele (3)", is
+left out; the Discogs id tells artists apart (#353).
 
 Discogs limits dump downloads. After HTTP 429, wait as long as its `Retry-After` header says, and
 fetch one file at a time. Run one importer at a time, separately from the worker, and take a backup before a

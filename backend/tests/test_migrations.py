@@ -1,7 +1,9 @@
 """The committed Alembic migrations build exactly the tables in app/models.py."""
 
 from pathlib import Path
+from unittest.mock import MagicMock
 
+import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
@@ -56,3 +58,27 @@ def test_AC_01_directory_migration_backfills_existing_store_keys(tmp_path, monke
     with engine.connect() as conn:
         row = conn.execute(text('SELECT id,shop_key,active,verified_at FROM stores')).one()
         assert row == (identifier, f'legacy-{identifier}', 1, None)
+
+
+def test_names_migration_drops_discogs_numbers_and_fills_the_search_words(tmp_path, monkeypatch):  # #353
+    from sqlalchemy import text
+    url = f"sqlite:///{tmp_path / 'legacy.db'}"
+    monkeypatch.setattr(settings, 'database_url', url)
+    cfg = Config(str(BACKEND / 'alembic.ini'))
+    cfg.set_main_option('script_location', str(BACKEND / 'migrations'))
+    command.upgrade(cfg, 'c57001')  # before the word tables too, like an old backup
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO artists (id, name, discogs_artist_id) VALUES (1, 'Adele (3)', 11), (2, 'Live (Band)', 12), "
+                          "(3, 'By hand (2)', NULL)"))
+        conn.execute(text("INSERT INTO albums (id, artist_id, title, tracklist, cached_at) VALUES (1, 1, '21', '[]', '2026-01-01')"))
+    with monkeypatch.context() as broken:  # it stops part way; the next deploy tries again
+        broken.setattr('app.search_words.index_everything', MagicMock(side_effect=RuntimeError('connection lost')))
+        with pytest.raises(RuntimeError):
+            command.upgrade(cfg, 'head')
+    command.upgrade(cfg, 'head')
+    with engine.connect() as conn:
+        assert conn.execute(text('SELECT name FROM artists ORDER BY id')).scalars().all() == ['Adele', 'Live (Band)', 'By hand (2)']
+        assert conn.execute(text('SELECT word FROM artist_words WHERE artist_id = 1')).scalars().all() == ['adele']
+        assert conn.execute(text('SELECT word FROM album_words')).scalars().all() == ['21']
+    command.downgrade(cfg, 'c21501')

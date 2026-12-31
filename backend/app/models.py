@@ -174,6 +174,8 @@ class Album(Base):
     discogs_master_id: Mapped[int | None] = mapped_column(Integer, unique=True)
     artist_id: Mapped[int] = mapped_column(ForeignKey("artists.id"))
     title: Mapped[str] = mapped_column(String(255), index=True)
+    # What people call it when Discogs doesn't: "Led Zeppelin IV" for "Untitled" (#353). Only for Search.
+    other_names: Mapped[str | None] = mapped_column(String(255))
     year: Mapped[int | None] = mapped_column(Integer, index=True)
     cover_url: Mapped[str | None] = mapped_column(String(500))
     cover_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)

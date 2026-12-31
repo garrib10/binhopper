@@ -21,6 +21,11 @@ PLAIN = str.maketrans({"ø": "o", "æ": "ae", "œ": "oe", "ł": "l", "đ": "d", 
 SMALL = {"a", "an", "and", "of", "the"}  # in so many titles that they only count on their own
 
 
+def without_number(name):
+    """Discogs numbers artists who share a name; "Adele (3)" is just Adele to everyone else (#353)."""
+    return re.sub(r"(?<=\S) \(\d+\)$", "", name.strip())
+
+
 def words(text):
     """The words in a name, without case, accents or apostrophes: "Don't Störe" is dont, store."""
     folded = unicodedata.normalize("NFKD", (text or "").casefold())
@@ -31,7 +36,7 @@ def words(text):
 
 def terms(q):
     """What a search looks up: (word, whole). A word matches from its start; `whole` ones only exactly."""
-    found = words(q)
+    found = words(without_number(q))  # a name copied from Discogs
     telling = [w for w in found if w not in SMALL and len(w) > 1]
     if telling:
         return [(w, False) for w in telling[:MOST_TERMS]]
@@ -44,9 +49,10 @@ def having(table, term):
 
 
 def index_albums(conn, ids):
-    """Bring the words of these albums (title and labels) up to date."""
+    """Bring the words of these albums (title, other names and labels) up to date."""
     for some in chunks(ids):
-        wanted = {id: set(words(title)) for id, title in conn.execute(select(Album.id, Album.title).where(Album.id.in_(some)))}
+        wanted = {id: set(words(f"{title} {other or ''}")) for id, title, other in
+                  conn.execute(select(Album.id, Album.title, Album.other_names).where(Album.id.in_(some)))}
         for id, label in conn.execute(select(Pressing.album_id, Pressing.label).distinct()
                                       .where(Pressing.album_id.in_(some), Pressing.label.is_not(None))):
             if id in wanted:
@@ -78,7 +84,7 @@ def store(conn, table, key, ids, wanted):
 
 
 def index_everything(conn):
-    """Every album and artist, for the migration that adds the tables."""
+    """Every album and artist, for a migration. It reads today's columns, so only the newest one may call it."""
     for model, index in ((Artist, index_artists), (Album, index_albums)):
         last = 0
         while ids := conn.scalars(select(model.id).where(model.id > last).order_by(model.id).limit(CHUNK)).all():
@@ -103,7 +109,7 @@ def follow(session, _):
     albums, artists = set(), set()
     for row in [*session.new, *session.dirty, *session.deleted]:
         gone = row in session.deleted
-        if isinstance(row, Album) and (gone or changed(row, "title")):
+        if isinstance(row, Album) and (gone or changed(row, "title") or changed(row, "other_names")):
             albums.add(row.id)
         elif isinstance(row, Artist) and (gone or changed(row, "name")):
             artists.add(row.id)

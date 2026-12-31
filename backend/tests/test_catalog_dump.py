@@ -6,8 +6,9 @@ import pytest
 from sqlalchemy import event, func, select
 
 from app.catalog_refresh import apply_response
-from app.models import Album, AlbumGenre, Artist, CollectionItem, Pressing, User, WishlistItem
-from scripts import import_discogs_dump as dump
+from app.models import Album, AlbumGenre, AlbumWord, Artist, CollectionItem, Pressing, User, WishlistItem
+from app.search_words import words
+from scripts import import_discogs_dump as dump, seed_sample
 from tests.helpers import NOW
 from tests.test_catalog_import import SAMPLE
 
@@ -187,7 +188,7 @@ def test_you_can_import_a_list_of_albums(session, load):  # #344
                         [master(10, 1, "Rumours"), master(20, 2, "Other"), master(100, 2, "Starts the same"), master(30, 3)],
                         [release(1, 1, 10), release(2, 1, 10), release(3, 2, 20), release(4, 2, 100), release(5, 1),
                          release(6, 1, 10, says=("LP", "Unofficial Release")), release(7, 3, 30, fmt="CD")],
-                        only=dump.Filter(albums=frozenset({10, 30, 40}), bootlegs=False))
+                        only=dump.Filter(albums=dict.fromkeys([10, 30, 40], "x"), bootlegs=False))
     assert titles(session) == {10: "Rumours"}
     assert session.execute(select(Artist.name, Artist.bio)).all() == [("Wanted", "A bio")]
     assert counts == {"artists": 1, "masters": 1, "releases": 2}
@@ -196,7 +197,7 @@ def test_you_can_import_a_list_of_albums(session, load):  # #344
 
 def test_a_trial_run_does_not_call_albums_it_never_reached_missing(session, load):  # #344
     _, said = load([artist(1)], [master(10, 1), master(20, 1)], [release(1, 1, 10), release(2, 1, 20)],
-                   only=dump.Filter(albums=frozenset({10, 20})), limit=1)
+                   only=dump.Filter(albums=dict.fromkeys([10, 20], "x")), limit=1)
     assert not [text for text in said if "No release" in text]
 
 
@@ -211,7 +212,7 @@ def test_a_list_of_albums_leaves_everything_else_alone_and_can_run_again(session
     session.commit()
     kept = (here.id, pressing.id)
     dump_of = ([artist(1), artist(2)], [master(10, 2, "Rumours"), master(20, 1, "Already here")], [release(1, 2, 10), release(3, 1, 20)])
-    only = dump.Filter(albums=frozenset({10}))
+    only = dump.Filter(albums=dict.fromkeys([10], "x"))
     load(*dump_of, only=only)
     assert titles(session) == {10: "Rumours", 20: "Already here"}
     assert (session.scalars(select(WishlistItem.album_id)).one(), session.scalars(select(CollectionItem.pressing_id)).one()) == kept
@@ -220,9 +221,71 @@ def test_a_list_of_albums_leaves_everything_else_alone_and_can_run_again(session
     assert not [s for s in sent if "albums" in s or "pressings" in s or "artists" in s]
 
 
+@pytest.mark.parametrize("name, shown", [("Adele (3)", "Adele"), ("E.B.E. (12)", "E.B.E."), ("Sunn O)))", "Sunn O)))"),
+                                         ("Blink-182", "Blink-182"), ("Up (3) Down", "Up (3) Down"), ("Live (Band)", "Live (Band)"),
+                                         ("(4)", "(4)"), ("Twice (2) (3)", "Twice (2)")])
+def test_discogs_number_is_not_part_of_an_artists_name(session, load, name, shown):  # #353
+    load([artist(1, name)], [master(10, 1)], [release(100, 1, 10)])
+    assert session.scalars(select(Artist.name)).all() == [shown]
+
+
+def test_a_name_from_a_credit_or_the_api_has_no_number_either(session, load):  # #353
+    load([], [], [release(100, 7).replace("Someone", "Oasis (2)")])
+    apply_response(session, "artists", {"id": 8, "name": "Tool (2)"}, NOW)
+    apply_response(session, "masters", {"id": 10, "title": "Holy Diver", "artists": [{"id": 9, "name": "Dio (2)"}]}, NOW)
+    assert set(session.scalars(select(Artist.name))) == {"Oasis", "Tool", "Dio"}
+
+
+def test_artists_with_the_same_name_stay_apart(session, load):  # #353
+    load([artist(1, "Adele"), artist(2, "Adele (3)")], [master(10, 1, "Other"), master(20, 2, "21")],
+         [release(100, 1, 10), release(200, 2, 20)])
+    assert session.execute(select(Artist.discogs_artist_id, Artist.name, Album.title).join(Album).order_by(
+        Artist.discogs_artist_id)).all() == [(1, "Adele", "Other"), (2, "Adele", "21")]
+
+
+def test_other_names_come_from_the_list_and_stay(session, load):  # #353
+    dump_of = ([artist(1, "Led Zeppelin")],
+               [master(10, 1, "Untitled").replace("Someone", "Led Zeppelin"),
+                master(20, 1, "Houses Of The Holy").replace("Someone", "Led Zeppelin")],
+               [release(100, 1, 10), release(200, 1, 20)])
+    names = {10: "Led Zeppelin Led Zeppelin IV", 20: "Led Zeppelin Houses Of The Holy"}
+    load(*dump_of, only=dump.Filter(albums=names))
+    def stored():
+        return dict(session.execute(select(Album.discogs_master_id, Album.other_names)).all())
+    assert stored() == {10: names[10], 20: None}  # only where it adds a word
+    sent = writes(session)
+    load(*dump_of)  # next month, without the list
+    assert (stored(), sent) == ({10: names[10], 20: None}, [])
+    assert {w for w in session.scalars(select(AlbumWord.word))} >= {"untitled", "iv"}
+
+
+# What people search for, what Discogs calls it (artist, title), and its master id in the list.
+KNOWN_AS = [("led zeppelin iv", "Led Zeppelin", "Untitled", 4300), ("the white album", "The Beatles", "The Beatles", 46402),
+            ("gza", "The Genius", "Liquid Swords", 25167), ("man-machine", "Kraftwerk", "Die Mensch•Maschine", 4010),
+            ("justice cross", "Justice (3)", "†", 35065), ("superfly", "Curtis Mayfield", "Super Fly", 126717),
+            ("norman fucking rockwell", "Lana Del Rey", "Norman F*****g Rockwell!", 1597875),
+            ("bob marley catch a fire", "The Wailers", "Catch A Fire", 65824),
+            ("iggy and the stooges", "The Stooges", "Raw Power", 38175)]
+
+
+def test_well_known_albums_are_found_by_the_name_people_use(client, session, load):  # #353
+    seed_sample.load(session)  # the ZIP search starts from
+    load([artist(master_id, by) for _, by, _, master_id in KNOWN_AS],
+         [master(master_id, master_id, title).replace("Someone", by) for _, by, title, master_id in KNOWN_AS],
+         [release(n, master_id, master_id) for n, (*_, master_id) in enumerate(KNOWN_AS, 1)],
+         only=dump.Filter(albums=dump.read_albums(WELL_KNOWN)))
+    def found(q):
+        return [a["title"] for a in client.get("/api/search", params={"q": q, "type": "all"}).json()["albums"]]
+    for q, _, title, _ in KNOWN_AS:
+        assert found(q) == [title], q
+        if words(title):  # Discogs' own name still works; "†" has no words to search for
+            assert title in found(title), title
+    assert found("justice") == ["†"]
+
+
 def test_the_well_known_albums_list_can_be_read():  # #344
     albums = dump.read_albums(WELL_KNOWN)
-    assert 300 <= len(albums) <= 600 and 38722 in albums  # 38722: Rumours
+    assert 300 <= len(albums) <= 600 and albums[38722] == "Fleetwood Mac Rumours"
 
 
 @pytest.mark.parametrize("text, problem", [

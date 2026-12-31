@@ -42,13 +42,19 @@ test('shows nearby stores and updates when the radius changes', async ({ page })
   await expect(page.getByRole('heading', { name: 'Dead Wax Exchange' })).toBeVisible();
 });
 
-test('empty radius offers a wider search', async ({ page }) => {  // AC-03
-  await page.route('**/api/albums/*/stock?*', (route) =>
-    route.fulfill({ json: { album_id: 1, zip: '10011', radius_mi: 10, stores: [], nearest_outside_mi: 38 } }),
-  );
+test('empty radius offers the one that reaches the nearest copy', async ({ page }) => {  // AC-03
+  await page.route('**/api/albums/*/stock?*', (route) => {
+    const radius = Number(new URL(route.request().url()).searchParams.get('radius'));
+    return route.fulfill({ json: { album_id: 1, zip: '10011', radius_mi: radius, stores: radius === 100 ? STORES : [],
+      nearest_outside_mi: radius === 100 ? null : 75.9, nearest_outside_radius_mi: radius === 100 ? null : 100 } });
+  });
   await page.getByRole('button', { name: '10 mi' }).click();
   await expect(page.getByRole('heading', { name: 'Nothing within 10 mi' })).toBeVisible();
-  await expect(page.getByText('Nearest copy is 38 mi away.')).toBeVisible();
+  await expect(page.getByText('Nearest copy is 75.9 mi away.')).toBeVisible();
+  const wider = page.getByRole('button', { name: 'Try 100 mi' });
+  expect((await wider.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await wider.click();
+  await expect(page.getByRole('heading', { name: /stores have it/ })).toBeVisible();
 });
 
 test('has no automatically detectable accessibility problems', async ({ page }) => {
@@ -95,7 +101,7 @@ for (const theme of ['Light', 'Dark']) {
     await page.screenshot({ path: test.info().outputPath(`nearby-stale-${theme}.png`), fullPage: true });
     await page.route('**/api/albums/*/stock?*', route => route.fulfill({ json: {
       album_id: 1, zip: '10011', center_lat: 40.74, center_lng: -74, radius_mi: 25,
-      stores: [], nearest_outside_mi: 38,
+      stores: [], nearest_outside_mi: 38, nearest_outside_radius_mi: 50,
     } }));
     await page.getByRole('button', { name: '25 mi' }).click();
     await expect(page.getByRole('link', { name: 'See online sellers instead' })).toBeVisible();

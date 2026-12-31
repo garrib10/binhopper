@@ -47,13 +47,10 @@ test('radius 25 sorts by freshness tier, then distance', async ({ page }) => {  
   await expect(others.getByRole('link', { name: 'Call to check' })).toHaveAttribute('href', 'tel:2015550142');
 });
 
-test('empty radius shows the nearest copy and widens to find it', async ({ page }) => {  // AC-03
+test('empty radius shows the nearest copy and one tap finds it', async ({ page }) => {  // AC-03
   await searchZip(page, '06010');
   await expect(page.getByRole('heading', { name: 'Nothing within 25 mi' })).toBeVisible();
   await expect(page.getByText('Nearest copy is 61.8 mi away.')).toBeVisible();
-
-  await page.getByRole('button', { name: 'Try 50 mi' }).click();
-  await expect(page.getByRole('heading', { name: 'Nothing within 50 mi' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Try 100 mi' }).click();
   await expect(page.getByRole('heading', { name: '4 stores have it' })).toBeVisible();
@@ -96,7 +93,7 @@ for (const theme of ['Light', 'Dark']) {
     await expect(page.locator('.shop-marker')).toHaveCount(0);
     await expect(page.getByText('25 mi radius · Centered on ZIP 06010, not your precise location.')).toBeVisible();
     await page.screenshot({ path: test.info().outputPath(`empty-${theme}.png`), fullPage: true });
-    await page.getByRole('button', { name: '100 mi' }).click();
+    await page.getByRole('button', { name: '100 mi', exact: true }).click();
     await expect(page.locator('.shop-marker')).toHaveCount(4);
     await searchZip(page, '1001');
     await expect(page.getByRole('alert')).toHaveText('Enter a 5-digit ZIP code');

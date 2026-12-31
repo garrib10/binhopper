@@ -213,6 +213,8 @@ export interface NearbyShops {
   radius_mi: number;
   total: number;
   shops: NearbyShop[];
+  nearest_outside_mi: number | null;
+  nearest_outside_radius_mi: number | null;
 }
 
 export interface NearbyStockResponse {
@@ -223,6 +225,7 @@ export interface NearbyStockResponse {
   center_lng: number;
   stores: NearbyStore[];
   nearest_outside_mi: number | null;
+  nearest_outside_radius_mi: number | null;
   other_shops?: OtherShop[];
 }
 

@@ -40,6 +40,10 @@ class NearbyShops(BaseModel):
     radius_mi: int
     total: int
     shops: list[NearbyShop]
+    # For the empty state: the closest shop outside the radius, and the smallest radius that
+    # reaches it (None past 100 miles).
+    nearest_outside_mi: float | None
+    nearest_outside_radius_mi: int | None
 
 
 class OtherShop(BaseModel):
@@ -64,6 +68,8 @@ class NearbyStockResponse(BaseModel):
     center_lat: float
     center_lng: float
     stores: list[NearbyStore]
-    # For the empty state: how far the closest copy outside the radius is.
+    # For the empty state: the closest copy outside the radius, and the smallest radius that
+    # reaches it (None past 100 miles).
     nearest_outside_mi: float | None
+    nearest_outside_radius_mi: int | None
     other_shops: list[OtherShop] = []

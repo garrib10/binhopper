@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.db import delete_where, get_session
-from app.geo import ALLOWED_RADII_MI, display_miles, haversine_mi, within_radius
+from app.geo import ALLOWED_RADII_MI, display_miles, haversine_mi, smallest_radius, within_radius
 from app.models import DropDay, DropPick, DropRelease, DropShop, Store, User, ZipCode
 from app.route_plan import MOST_STOPS, Shop, in_order, legs, plan
 from app.routers.stock import get_now
@@ -135,7 +135,7 @@ def shops_near(db: Session, day: DropDay, origin: ZipCode, radius: int):
         return near, None
     miles, shop = taking_part[0]
     return [], DropNearest(name=shop.store.name, distance_mi=display_miles(miles),
-                           radius_mi=next((r for r in ALLOWED_RADII_MI if within_radius(miles, r)), None))
+                           radius_mi=smallest_radius(miles))
 
 
 def picks_of(db: Session, user: User | None, day: DropDay) -> list[DropRelease]:

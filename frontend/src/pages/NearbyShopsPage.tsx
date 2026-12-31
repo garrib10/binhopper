@@ -27,7 +27,7 @@ export function NearbyShopsPage() {
   }, [key, zip, radius, attempt]);
   useEffect(() => { saveLocation(zip, radius); }, [zip, radius]);
 
-  const wider = RADII.find((r) => r > radius);
+  const wider = RADII.find((r) => r === data?.nearest_outside_radius_mi);  // the radius that really reaches a shop
   function search(event: FormEvent) {
     event.preventDefault();
     navigate(query.trim() ? `/search?q=${encodeURIComponent(query.trim())}` : '/search');
@@ -56,7 +56,9 @@ export function NearbyShopsPage() {
       </>}
       {data && data.shops.length === 0 && <div className="empty">
         <h2 className="section-title">No record shops within {data.radius_mi} mi</h2>
-        {wider && <button type="button" className="button button--primary" onClick={() => setLocation((l) => ({ ...l, radius: wider }))}>Try {wider} mi</button>}
+        {data.nearest_outside_mi != null && <p className="muted">The nearest is {data.nearest_outside_mi} mi away.</p>}
+        {wider && <button type="button" className="button button--primary" onClick={() => setLocation((l) => ({ ...l, radius: wider }))}
+          disabled={data.zip !== zip || data.radius_mi !== radius /* the last search's offer, while the next one loads */}>Try {wider} mi</button>}
       </div>}
     </section>
   </main>;

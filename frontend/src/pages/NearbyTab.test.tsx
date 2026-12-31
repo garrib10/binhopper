@@ -69,13 +69,21 @@ describe('Nearby tab (#258)', () => {
     expect(where()).toBe('/search?q=blue%20%26%20green');
   });
 
-  it('AC-46 none in the radius: offers the next one, and remembers it', async () => {
-    const fetch = api({ zip: '10011', radius_mi: 25, total: 0, shops: [] });
+  it('AC-46 none in the radius: offers the one that reaches a shop, and remembers it', async () => {
+    const fetch = api({ zip: '10011', radius_mi: 25, total: 0, shops: [], nearest_outside_mi: 75.9, nearest_outside_radius_mi: 100 });
     open('/nearby');
     expect(await screen.findByRole('heading', { name: 'No record shops within 25 mi' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Try 50 mi' }));
-    await waitFor(() => expect(fetch.mock.calls.some(([url]) => url === '/api/stores?zip=10011&radius=50')).toBe(true));
-    expect(JSON.parse(localStorage.getItem('binhopper.location')!)).toEqual({ zip: '10011', radius: 50 });
+    expect(screen.getByText('The nearest is 75.9 mi away.')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Try 100 mi' }));
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => url === '/api/stores?zip=10011&radius=100')).toBe(true));
+    expect(JSON.parse(localStorage.getItem('binhopper.location')!)).toEqual({ zip: '10011', radius: 100 });
+  });
+
+  it('AC-46 no shop within 100 miles: offers no radius', async () => {
+    api({ zip: '10011', radius_mi: 25, total: 0, shops: [], nearest_outside_mi: 130, nearest_outside_radius_mi: null });
+    open('/nearby');
+    expect(await screen.findByText('The nearest is 130 mi away.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Try / })).toBeNull();
   });
 
   it('AC-46 an album that is gone falls back to the shops, and is forgotten', async () => {

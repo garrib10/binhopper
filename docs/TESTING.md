@@ -37,7 +37,7 @@ the feature issue that will add them.
 | --- | --- | --- | --- | --- |
 | AC-01 | Only stores in radius, closest first per tier | Unit + API | `test_nearby_stock_api.py`; `e2e-system/nearby-stock.spec.ts` (#95); `test_seed_test_data.py` (#96) | done |
 | AC-02 | Store exactly on the radius is included | Unit | `test_geo.py`, `test_nearby_stock_api.py`; `test_seed_test_data.py` (#96) | done |
-| AC-03 | Empty radius shows nearest copy + wider radius | E2E | `e2e/nearby-stock.spec.ts`, `NearbyStockPage.test.tsx`, `test_nearby_stock_api.py`; `e2e-system/…` (#95) | done |
+| AC-03 | Empty radius shows nearest copy + the radius that reaches it (#335) | API + Unit + E2E | `e2e/nearby-stock.spec.ts`, `NearbyStockPage.test.tsx`, `test_nearby_stock_api.py`; `e2e-system/…` (#95) | done |
 | AC-04 | Invalid or unknown ZIP: inline error, no request; a new ZIP is used on Enter or on leaving the field | Unit + E2E | `NearbyStockPage.test.tsx`, `test_nearby_stock_api.py`; `e2e-system/…` (#95) | done |
 | AC-45 | Nearby opens the last album opened on this device; scanning and adding a record doesn't change it | Unit + E2E | `NearbyTab.test.tsx`, `e2e/nearby-tab.spec.ts` | done |
 | AC-46 | No album yet, or it's gone: record shops near you | API + Unit + E2E | `test_nearby_shops_api.py`, `NearbyTab.test.tsx`, `e2e/nearby-tab.spec.ts` | done |

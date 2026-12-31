@@ -91,7 +91,8 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
 
   useEffect(() => { onLocationChange?.(zip, radius); }, [zip, radius, onLocationChange]);
 
-  const nextRadius = RADII.find((r) => r > radius);
+  // The radius that really reaches the nearest copy; none when it's past 100 mi, or there isn't one.
+  const wider = state.kind === 'loaded' ? RADII.find((r) => r === state.data.nearest_outside_radius_mi) : undefined;
 
   return (
     <main id="content" className="page nearby-page">
@@ -141,14 +142,15 @@ export function NearbyStockPage({ albumId, albumTitle, artistName, initialZip = 
 
         {state.kind === 'loaded' && state.data.stores.length === 0 && (
           <div className="empty">
-            <h2 className="section-title">Nothing within {radius} mi</h2>
+            <h2 className="section-title">Nothing within {state.data.radius_mi} mi</h2>
             {state.data.nearest_outside_mi !== null && (
               <p className="muted">Nearest copy is {state.data.nearest_outside_mi} mi away.</p>
             )}
-            <p>No shop near you has {online?.album_title ?? albumTitle} right now{state.data.nearest_outside_mi !== null ? ", but it's closer than you think." : '.'}</p>
-            {nextRadius && (
-              <button type="button" className="button button--primary" onClick={() => setRadius(nextRadius)}>
-                Try {nextRadius} mi
+            <p>No shop near you has {online?.album_title ?? albumTitle} right now.</p>
+            {wider && (
+              <button type="button" className="button button--primary" onClick={() => setRadius(wider)}
+                disabled={state.data.zip !== zip || state.data.radius_mi !== radius /* the last search's offer, while the next one loads */}>
+                Try {wider} mi
               </button>
             )}
             {online?.sellers?.length ? <a href="#online-sellers">See online sellers instead</a> : null}

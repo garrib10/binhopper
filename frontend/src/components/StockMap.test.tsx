@@ -9,7 +9,7 @@ import type { Chosen } from './ShopMap';
 import { StockMap } from './StockMap';
 
 const data = { album_id: 1, zip: '06037', radius_mi: 25, center_lat: 41.6, center_lng: -72.8,
-  stores: [], nearest_outside_mi: 38 };
+  stores: [], nearest_outside_mi: 38, nearest_outside_radius_mi: 50 };
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 it('AC-03 production has no implicit public OSM tile requests and preserves the ZIP caption', () => {
   vi.stubEnv('DEV', false); vi.stubEnv('VITE_MAP_TILE_URL', ''); vi.stubEnv('VITE_MAP_ATTRIBUTION', '');

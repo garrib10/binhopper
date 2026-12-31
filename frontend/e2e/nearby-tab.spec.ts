@@ -32,6 +32,27 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`AC-46 no shop in the radius: how far the nearest is, and the radius that reaches it (${theme})`, async ({ page }) => {  // #335
+    await page.emulateMedia({ colorScheme: theme });
+    await fakeApi(page, { signedIn: false });
+    await page.route('**/api/stores?*', (r) => {
+      const radius = Number(new URL(r.request().url()).searchParams.get('radius'));
+      return r.fulfill({ json: { zip: '10011', radius_mi: radius, ...(radius === 100
+        ? { total: 1, shops: [{ store_id: 9, name: 'Far Out Records', area: null, distance_mi: 75.9 }], nearest_outside_mi: null, nearest_outside_radius_mi: null }
+        : { total: 0, shops: [], nearest_outside_mi: 75.9, nearest_outside_radius_mi: 100 }) } });
+    });
+    await page.goto('/nearby');
+    await expect(page.getByRole('heading', { name: 'No record shops within 25 mi' })).toBeVisible();
+    await expect(page.getByText('The nearest is 75.9 mi away.')).toBeVisible();
+    const wider = page.getByRole('button', { name: 'Try 100 mi' });
+    expect((await wider.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await wider.click();
+    await expect(page.getByRole('link', { name: /Far Out Records/ })).toBeVisible();
+  });
+}
+
 test("AC-45 scanning a record and adding it leaves Nearby alone, until Find in stores is tapped", async ({ page }) => {  // #332
   await fakeApi(page);
   await page.route('**/api/barcode/012345678905', (r) => r.fulfill({ json: { code: '012345678905', discogs: null, matches: [

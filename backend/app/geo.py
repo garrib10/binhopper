@@ -24,6 +24,11 @@ def within_radius(distance_mi: float, radius_mi: float) -> bool:
     return distance_mi <= radius_mi + 1e-9
 
 
+def smallest_radius(distance_mi: float) -> int | None:
+    """The smallest search radius that reaches this far; None past the widest one."""
+    return next((r for r in ALLOWED_RADII_MI if within_radius(distance_mi, r)), None)
+
+
 def bounding_box(lat: float, lng: float, radius_mi: float) -> tuple[float, float, float, float]:
     """A lat/lng box that fully contains the radius circle.
 

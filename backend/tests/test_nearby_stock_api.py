@@ -81,6 +81,29 @@ def test_empty_radius_reports_nearest_copy(client, session, pressing):  # AC-03
     assert body["nearest_outside_mi"] == 38.0
 
 
+# The last one shows as "25.0 mi" but is past 25, so only 50 reaches it.
+@pytest.mark.parametrize(("miles", "radius"), [(20, 25), (25, 25), (38, 50), (75.9, 100), (100, 100), (130, None), (25.04, 50)])
+def test_empty_radius_gives_the_smallest_radius_that_reaches_the_nearest_copy(client, session, pressing, miles, radius):  # AC-03
+    add_store(session, pressing, "Nearest", miles)
+    add_store(session, pressing, "Further", miles + 40)
+    session.commit()
+    body = get_stock(client, pressing.album_id, radius=10).json()
+    assert body["nearest_outside_mi"] == round(miles, 1) and body["nearest_outside_radius_mi"] == radius
+    if radius:
+        assert [s["store_name"] for s in get_stock(client, pressing.album_id, radius=radius).json()["stores"]][0] == "Nearest"
+
+
+def test_no_copy_anywhere_or_stock_in_range_gives_no_wider_radius(client, session, pressing):  # AC-03
+    session.commit()
+    body = get_stock(client, pressing.album_id).json()
+    assert (body["stores"], body["nearest_outside_mi"], body["nearest_outside_radius_mi"]) == ([], None, None)
+    add_store(session, pressing, "Near", 3)
+    add_store(session, pressing, "Far", 60)
+    session.commit()
+    body = get_stock(client, pressing.album_id).json()
+    assert len(body["stores"]) == 1 and body["nearest_outside_radius_mi"] is None
+
+
 def test_out_of_stock_listings_are_hidden(client, session, pressing):
     add_store(session, pressing, "Sold out", 2, quantity=0)
     session.commit()

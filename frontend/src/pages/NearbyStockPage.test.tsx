@@ -71,12 +71,24 @@ describe('NearbyStockPage', () => {
     expect(screen.getByRole('heading', { name: 'Other record shops nearby' })).toBeInTheDocument();
   });
 
-  it('shows the empty state with the nearest copy and a wider radius', async () => {  // AC-03
-    mockApi({ stores: [], nearest_outside_mi: 38 });
+  it.each([[20, 10, 25], [38, 25, 50], [75.9, 10, 100]])('offers the radius that reaches a copy %s mi away, and searches it', async (miles, from, reaches) => {  // AC-03
+    const fetchSpy = mockApi({ stores: [], radius_mi: from, nearest_outside_mi: miles, nearest_outside_radius_mi: reaches });
+    render(page);
+    expect(await screen.findByRole('heading', { name: `Nothing within ${from} mi` })).toBeInTheDocument();
+    expect(screen.getByText(`Nearest copy is ${miles} mi away.`)).toBeInTheDocument();
+    expect(screen.queryByText(/closer than you think/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Try / })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: `Try ${reaches} mi` }));
+    await waitFor(() => expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith(`radius=${reaches}`))).toBe(true));
+  });
+
+  it.each([[130, 'Nearest copy is 130 mi away.'], [null, null]])('offers no radius when none reaches a copy (%s mi)', async (miles, text) => {  // AC-03
+    mockApi({ stores: [], nearest_outside_mi: miles, nearest_outside_radius_mi: null });
     render(page);
     expect(await screen.findByRole('heading', { name: 'Nothing within 25 mi' })).toBeInTheDocument();
-    expect(screen.getByText('Nearest copy is 38 mi away.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try 50 mi' })).toBeInTheDocument();
+    if (text) expect(screen.getByText(text)).toBeInTheDocument();
+    else expect(screen.queryByText(/Nearest copy/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Try / })).toBeNull();
   });
 
   it('rejects an invalid ZIP without calling the API again', async () => {  // AC-04

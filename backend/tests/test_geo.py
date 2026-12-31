@@ -1,4 +1,4 @@
-from app.geo import bounding_box, display_miles, haversine_mi, within_radius
+from app.geo import bounding_box, display_miles, haversine_mi, smallest_radius, within_radius
 from tests.helpers import ZIP_10011, point_north
 
 
@@ -16,6 +16,11 @@ def test_point_north_is_exact_distance():
 def test_store_exactly_on_radius_is_included():  # AC-02
     assert within_radius(25.0, 25)
     assert not within_radius(25.01, 25)
+
+
+def test_smallest_radius_that_reaches_a_distance():  # AC-03
+    assert [smallest_radius(d) for d in (0, 10, 10.01, 25, 38, 75.9, 100)] == [10, 10, 25, 25, 50, 100, 100]
+    assert smallest_radius(100.01) is None
 
 
 def test_bounding_box_contains_the_whole_circle():

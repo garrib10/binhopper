@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.db import get_session
 from app.freshness import SORT_TIER, classify
 from app.inventory import visible_inventory
-from app.geo import ALLOWED_RADII_MI, bounding_box, display_miles, haversine_mi, within_radius
+from app.geo import ALLOWED_RADII_MI, bounding_box, display_miles, haversine_mi, smallest_radius, within_radius
 from app.models import Album, Pressing, StockListing, StockReport, Store, ZipCode, utcnow
 from app.schemas import NearbyShop, NearbyShops, NearbyStockResponse, NearbyStore, OtherShop
 
@@ -104,7 +104,7 @@ def nearby_stock(
             haversine_mi(origin.lat, origin.lng, o.store.lat, o.store.lng) for o in others
         ]
         outside = [d for d in distances if not within_radius(d, radius)]
-        nearest_outside = display_miles(min(outside)) if outside else None
+        nearest_outside = min(outside, default=None)
 
     return NearbyStockResponse(
         album_id=album_id,
@@ -113,7 +113,8 @@ def nearby_stock(
         center_lat=origin.lat,
         center_lng=origin.lng,
         stores=stores,
-        nearest_outside_mi=nearest_outside,
+        nearest_outside_mi=None if nearest_outside is None else display_miles(nearest_outside),
+        nearest_outside_radius_mi=None if nearest_outside is None else smallest_radius(nearest_outside),
         other_shops=_other_shops(session, origin, radius, {s.store_id for s in stores}),
     )
 
@@ -124,7 +125,8 @@ def nearby_shops(
     session: Annotated[Session, Depends(get_session)],
     radius: Annotated[int, Query(description="Search radius in miles: 10, 25, 50 or 100")] = 25,
 ) -> NearbyShops:
-    """Rule 10: every active shop in the radius, closest first, up to 50."""
+    """Rule 10: every active shop in the radius, closest first, up to 50; with none, how far the
+    closest one is and the radius that reaches it."""
     if radius not in ALLOWED_RADII_MI:
         raise HTTPException(422, f"radius must be one of {list(ALLOWED_RADII_MI)}")
     origin = session.get(ZipCode, zip)
@@ -135,9 +137,16 @@ def nearby_shops(
         Store.active.is_(True), Store.lat.between(min_lat, max_lat), Store.lng.between(min_lng, max_lng))).all()
     found = sorted((d, s.name, s.id, s) for s in candidates
                    if within_radius(d := haversine_mi(origin.lat, origin.lng, s.lat, s.lng), radius))
-    return NearbyShops(zip=zip, radius_mi=radius, total=len(found), shops=[
-        NearbyShop(store_id=s.id, name=s.name, area=s.area, distance_mi=display_miles(d))
-        for d, _, _, s in found[:MAX_SHOPS]])
+    nearest = None
+    if not found:
+        places = session.execute(select(Store.lat, Store.lng).where(Store.active.is_(True))).all()
+        nearest = min((haversine_mi(origin.lat, origin.lng, lat, lng) for lat, lng in places), default=None)
+    return NearbyShops(
+        zip=zip, radius_mi=radius, total=len(found),
+        shops=[NearbyShop(store_id=s.id, name=s.name, area=s.area, distance_mi=display_miles(d))
+               for d, _, _, s in found[:MAX_SHOPS]],
+        nearest_outside_mi=None if nearest is None else display_miles(nearest),
+        nearest_outside_radius_mi=None if nearest is None else smallest_radius(nearest))
 
 
 def _other_shops(session: Session, origin: ZipCode, radius: int, listed: set[int]) -> list[OtherShop]:

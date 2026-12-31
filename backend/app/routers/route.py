@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.db import get_session
 from app.freshness import Freshness, classify
-from app.geo import ALLOWED_RADII_MI, bounding_box, display_miles, haversine_mi, within_radius
+from app.geo import ALLOWED_RADII_MI, bounding_box, display_miles, haversine_mi, smallest_radius, within_radius
 from app.grades import GRADES, grade_rank
 from app.hours import weekly_hours
 from app.inventory import visible_inventory
@@ -199,7 +199,7 @@ def crate_route(user: Annotated[User, Depends(current_user)], db: Annotated[Sess
         if outside:
             d, _, listing, item = min(outside, key=lambda o: o[:2])
             nearest = RouteNearest(title=item.album.title, store_name=listing.store.name, distance_mi=display_miles(d),
-                                   radius_mi=next((r for r in ALLOWED_RADII_MI if within_radius(d, r)), None))
+                                   radius_mi=smallest_radius(d))
     return CrateRoute(
         zip=zip, radius_mi=radius, start_lat=origin.lat, start_lng=origin.lng, wishlist_count=len(items),
         fewest=describe(plan(start, shops, FEWEST_STOPS)) if shops else None,

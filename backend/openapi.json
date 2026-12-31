@@ -1196,6 +1196,28 @@
       },
       "NearbyShops": {
         "properties": {
+          "nearest_outside_mi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nearest Outside Mi"
+          },
+          "nearest_outside_radius_mi": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nearest Outside Radius Mi"
+          },
           "radius_mi": {
             "title": "Radius Mi",
             "type": "integer"
@@ -1220,7 +1242,9 @@
           "zip",
           "radius_mi",
           "total",
-          "shops"
+          "shops",
+          "nearest_outside_mi",
+          "nearest_outside_radius_mi"
         ],
         "title": "NearbyShops",
         "type": "object"
@@ -1249,6 +1273,17 @@
               }
             ],
             "title": "Nearest Outside Mi"
+          },
+          "nearest_outside_radius_mi": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nearest Outside Radius Mi"
           },
           "other_shops": {
             "default": [],
@@ -1281,7 +1316,8 @@
           "center_lat",
           "center_lng",
           "stores",
-          "nearest_outside_mi"
+          "nearest_outside_mi",
+          "nearest_outside_radius_mi"
         ],
         "title": "NearbyStockResponse",
         "type": "object"
@@ -5940,7 +5976,7 @@
     },
     "/api/stores": {
       "get": {
-        "description": "Rule 10: every active shop in the radius, closest first, up to 50.",
+        "description": "Rule 10: every active shop in the radius, closest first, up to 50; with none, how far the\nclosest one is and the radius that reaches it.",
         "operationId": "nearby_shops_api_stores_get",
         "parameters": [
           {

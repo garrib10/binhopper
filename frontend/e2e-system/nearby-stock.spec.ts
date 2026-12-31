@@ -47,13 +47,10 @@ test('radius 25 sorts by freshness tier, then distance', async ({ page }) => {  
   await expect(others.getByRole('link', { name: 'Call to check' })).toHaveAttribute('href', 'tel:2015550142');
 });
 
-test('empty radius shows the nearest copy and widens to find it', async ({ page }) => {  // AC-03
+test('empty radius shows the nearest copy and one tap finds it', async ({ page }) => {  // AC-03
   await searchZip(page, '06010');
   await expect(page.getByRole('heading', { name: 'Nothing within 25 mi' })).toBeVisible();
   await expect(page.getByText('Nearest copy is 61.8 mi away.')).toBeVisible();
-
-  await page.getByRole('button', { name: 'Try 50 mi' }).click();
-  await expect(page.getByRole('heading', { name: 'Nothing within 50 mi' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Try 100 mi' }).click();
   await expect(page.getByRole('heading', { name: '4 stores have it' })).toBeVisible();

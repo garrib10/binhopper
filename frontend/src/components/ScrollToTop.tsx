@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
-/** The tabs of You are one page: switching between them stays put. */
+/** The sections of You are one page: its jump links do their own scrolling (YouPage). */
 const pageOf = (pathname: string) => pathname.startsWith('/you/') ? '/you' : pathname;
 
 /** A new page opens at the top (SPEC › Navigation rule 5). Back, Forward and reload keep the

@@ -25,6 +25,7 @@ export function DropRoutePage() {
   const [error, setError] = useState<{ message: string; canRetry: boolean } | null>(null);
   const [busy, setBusy] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  const [chosen, setChosen] = useState<number | null>(null);  // the stop picked on the map
   useEffect(() => {
     if (checking) return;
     const controller = new AbortController();
@@ -56,11 +57,11 @@ export function DropRoutePage() {
       {over && <div className="empty"><h2 className="section-title">No Record Store Day coming up</h2><Link className="button button--primary" to="/search">Search records</Link></div>}
       {day && data!.stops.length === 0 && <NoShops data={data!} onRadius={setRadius} />}
       {day && data!.stops.length > 0 && <div className="route-layout">
-        <RouteMap start={[data!.start_lat, data!.start_lng]} stops={data!.stops} zip={data!.zip} />
+        <RouteMap start={[data!.start_lat, data!.start_lng]} stops={data!.stops} zip={data!.zip} note={(s) => s.picks.length ? `Expects ${s.picks.length} of your picks` : null} chosen={chosen} onChoose={setChosen} />
         <div className="route-stops-panel">
           <p className="notice drop-warning">Nothing is guaranteed until the day. Expected stock is what a shop has told us, so call before you line up.</p>
           <h2 className="sr-only">Stops</h2>
-          <ol className="route-stops">{data!.stops.map((stop, i) => <Stop key={stop.store_id} stop={stop} n={i + 1} />)}</ol>
+          <ol className="route-stops">{data!.stops.map((stop, i) => <Stop key={stop.store_id} stop={stop} n={i + 1} chosen={stop.store_id === chosen} />)}</ol>
           {data!.unplaced.length > 0 && <section className="route-left-out" aria-labelledby="unplaced-heading"><h2 id="unplaced-heading">Not expected at these shops</h2>
             <p>{titles(data!.unplaced)}. Ask when you call.</p></section>}
           <a className="button button--primary route-go" href={mapsUrl(data!.stops)}>Start in Maps</a>
@@ -69,9 +70,9 @@ export function DropRoutePage() {
   </main>;
 }
 
-function Stop({ stop, n }: { stop: DropStop; n: number }) {
+function Stop({ stop, n, chosen }: { stop: DropStop; n: number; chosen: boolean }) {
   const digits = stop.phone?.replace(/[^+\d]/g, '');
-  return <li className="route-stop"><span className="store-card__pin" aria-hidden="true">{n}</span>
+  return <li className="route-stop" aria-current={chosen || undefined}><span className="store-card__pin" aria-hidden="true">{n}</span>
     <div className="route-stop__info">
       <h3 className="store-card__name"><Link to={`/stores/${stop.store_id}`}>{stop.name}</Link></h3>
       <p className="muted">{stop.leg_mi} mi {n === 1 ? 'from your start' : 'from the last stop'}</p>

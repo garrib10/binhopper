@@ -7,6 +7,7 @@ import { loadsOnIntent } from '../pageData';
 import { photoUrl } from '../photo';
 import { Avatar } from './Avatar';
 import { FlashNotice } from './FlashNotice';
+import { SwitchTrack, useThemeSwitch } from './ThemeSwitch';
 
 const youPage = loadsOnIntent('settings', () => fetchSettings());
 
@@ -49,6 +50,7 @@ export function SidebarAccount() {
 
 function AccountMenu({ username, photo }: { username: string; photo: number | null }) {
   const { signOut } = useAuth();
+  const theme = useThemeSwitch();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,7 +61,7 @@ function AccountMenu({ username, photo }: { username: string; photo: number | nu
   const startAt = useRef<'first' | 'last'>('first');
   const id = useId();
 
-  const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])];
+  const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role^=menuitem]') ?? [])];
   const show = (from: 'first' | 'last' = 'first') => { startAt.current = from; setError(null); setOpen(true); };
   const close = () => { setOpen(false); button.current?.focus(); };
 
@@ -95,9 +97,12 @@ function AccountMenu({ username, photo }: { username: string; photo: number | nu
   return <div className="sidebar__account" ref={box}>
     {open && <div className="account-menu">
       {error && <FlashNotice tone="error" onClose={() => setError(null)}>{error}</FlashNotice>}
+      {!error && theme.notice}
       <div role="menu" id={id} aria-label="Account" ref={menu} onKeyDown={menuKeys}>
         <Link role="menuitem" tabIndex={-1} to="/you" onClick={close} {...youPage}>You</Link>
         <Link role="menuitem" tabIndex={-1} to="/you/settings" onClick={close}>Settings</Link>
+        {/* The menu stays open, so you see the change and can flip back. */}
+        <button type="button" role="menuitemcheckbox" aria-checked={theme.dark} tabIndex={-1} onClick={theme.flip}>Dark mode<SwitchTrack /></button>
         <button type="button" role="menuitem" tabIndex={-1} aria-disabled={busy} onClick={leave}>Sign out</button>
       </div>
     </div>}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { isNotLooking, NOT_LOOKING } from '../lastAlbum';
 
 /** How long a timed message stays (SPEC › Messages): green 8 s, red 10 s. */
 export const FLASH_MS = { ok: 8_000, error: 10_000 };
@@ -73,7 +74,7 @@ export function useFlashState<T>(read: (state: Record<string, unknown>) => T | n
     const next = read(location.state ?? {}) ?? null;
     if (next === null) return;
     setValue(next);
-    navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+    navigate(location.pathname + location.search + location.hash, { replace: true, state: isNotLooking(location.state) ? NOT_LOOKING : null });
   }, [location.key]);
   return value;
 }

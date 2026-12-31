@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api';
 import { useAuth } from '../AuthContext';
 import { ordinal } from '../collection';
 import { Cover } from '../components/AlbumTile';
+import { NOT_LOOKING } from '../lastAlbum';
+import { forgetPageData, peek, share } from '../pageData';
 import { BACK_CAMERA, cameraAvailable, chooseReader, grades, keepFocusing, lookupBarcode, type Detector, type ScanMatch, type ScanResult } from '../scan';
 import '../styles/scan.css';
 
@@ -16,8 +18,15 @@ export function ScanPage() {
   const [hasCamera] = useState(cameraAvailable);
   const detector = useRef<Detector | null>(null);
   const [camera, setCamera] = useState<Camera>('off');
-  const [typed, setTyped] = useState('');
-  const [result, setResult] = useState<Result>({ kind: 'none' });
+  // Back from Compare prices, the album or Add to collection: the same result (rule 3, #301).
+  // Kept for this visit to the page only (its place in the browser's history), in memory.
+  const visit = useRef('');
+  visit.current = `scan:${useLocation().key}`;
+  const [kept] = useState(() => peek<ScanResult>(visit.current));
+  const [typed, setTyped] = useState(kept?.code ?? '');
+  const [result, setResult] = useState<Result>(kept ? { kind: 'done', result: kept } : { kind: 'none' });
+  const turn = useRef(0);  // only the latest lookup may change what's shown
+  const startOver = () => { forgetPageData(visit.current); return ++turn.current; };
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -30,10 +39,15 @@ export function ScanPage() {
   useEffect(() => () => stream.current?.getTracks().forEach((t) => t.stop()), []);
 
   async function look(code: string) {
+    const mine = startOver();
     setResult({ kind: 'looking', code });
     try {
-      setResult({ kind: 'done', result: await lookupBarcode(code) });
+      const found = await lookupBarcode(code);
+      if (turn.current !== mine) return;
+      share(visit.current, found);
+      setResult({ kind: 'done', result: found });
     } catch (err) {
+      if (turn.current !== mine) return;
       setResult({ kind: 'error', message: err instanceof ApiError && err.status < 500 ? err.message : "Can't reach Binhopper right now." });
     }
   }
@@ -48,8 +62,21 @@ export function ScanPage() {
     if (code.length >= 8 && code.length <= 14) { setTyped(code); look(code); }
   }, []);
 
+  // The kept result may be old news by now (you just added the record, or signed in): check it
+  // quietly. A match is in the catalog already, so this doesn't ask Discogs again.
+  useEffect(() => {
+    if (!kept || !(kept.matches.length || kept.discogs === 'sign_in')) return;
+    const mine = turn.current;
+    lookupBarcode(kept.code).then((fresh) => {
+      if (turn.current !== mine || (kept.matches.length && !fresh.matches.length)) return;
+      share(visit.current, fresh);
+      setResult({ kind: 'done', result: fresh });
+    }).catch(() => {});  // what's shown still stands
+  }, []);
+
   async function startCamera() {
     if (!hasCamera) return;
+    startOver();
     setCamera('starting'); setResult({ kind: 'none' });
     // Ask for the camera straight away (Safari wants that right after the tap), and get the
     // reader ready meanwhile: the browser's own, or the in-page one (loaded once, then kept).
@@ -99,7 +126,7 @@ export function ScanPage() {
     if (digits.length < 8 || digits.length > 14) { setResult({ kind: 'error', message: 'A barcode has 8 to 14 digits. Type the numbers under the bars.' }); return; }
     look(digits);
   };
-  const again = () => { setResult({ kind: 'none' }); setTyped(''); input.current?.focus(); };
+  const again = () => { startOver(); setResult({ kind: 'none' }); setTyped(''); input.current?.focus(); };
 
   return <main id="content" className="page scan-page">
     <Link className="back-link" to="/collection">← Collection</Link>
@@ -149,7 +176,7 @@ function MatchCard({ match }: { match: ScanMatch }) {
   return <article className="scan-match" aria-labelledby={`match-${pressing.id}`}>
     <div className="scan-match__head">
       <div className="scan-match__cover"><Cover url={album.cover_url} title={album.title} /></div>
-      <div><h2 id={`match-${pressing.id}`} className="scan-match__title"><Link to={`/albums/${album.id}`}>{album.title}</Link></h2>
+      <div><h2 id={`match-${pressing.id}`} className="scan-match__title"><Link to={`/albums/${album.id}`} state={NOT_LOOKING}>{album.title}</Link></h2>
         <p className="muted">{meta}</p></div>
     </div>
     {mine ? <>
@@ -162,7 +189,7 @@ function MatchCard({ match }: { match: ScanMatch }) {
     </> : <>
       {auth.status === 'signed-in' && <p className="scan-match__status">Not in your collection{match.on_wishlist ? ' · on your wishlist' : ''}</p>}
       <div className="scan-match__actions">
-        <Link className="button button--secondary" to={`/albums/${album.id}/stores`}>Compare prices</Link>
+        <Link className="button button--secondary" to={`/albums/${album.id}/stores`} state={NOT_LOOKING}>Compare prices</Link>
         <Link className="button button--primary" to={add}>Add to collection</Link>
       </div>
     </>}

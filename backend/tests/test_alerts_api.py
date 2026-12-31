@@ -1,6 +1,6 @@
 """Alerts and notifications (#51): AC-25 to AC-28."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -132,12 +132,22 @@ def test_AC_28_settings_choose_kinds_and_hold_digests_until_evening(client, worl
     assert [n["title"] for n in inbox(client)["items"]] == ["Blue is in stock nearby"]
 
 
-def test_deliver_at_for_each_frequency():
-    monday_noon = NOW.replace(year=2026, month=12, day=14, hour=12)
-    assert deliver_at("instant", monday_noon) == monday_noon
-    assert deliver_at("digest", monday_noon) == monday_noon.replace(hour=23)
-    assert deliver_at("digest", monday_noon.replace(hour=23, minute=30)) == monday_noon.replace(day=15, hour=23)
-    assert deliver_at("weekly", monday_noon) == monday_noon.replace(day=20, hour=23)   # Sunday
+@pytest.mark.parametrize("frequency, now, expected", [
+    ("instant", "2026-12-14 17:00", "2026-12-14 17:00"),
+    ("digest", "2026-12-14 17:00", "2026-12-14 23:00"),   # winter: 6 pm Eastern is 23:00 UTC
+    ("digest", "2026-07-14 17:00", "2026-07-14 22:00"),   # summer: 22:00 UTC
+    ("digest", "2026-12-14 23:00", "2026-12-15 23:00"),   # at 6 pm sharp: the next one
+    ("digest", "2026-07-14 22:30", "2026-07-15 22:00"),
+    ("digest", "2026-12-15 03:00", "2026-12-15 23:00"),   # Monday 10 pm in New York: Tuesday's
+    ("weekly", "2026-12-14 17:00", "2026-12-20 23:00"),   # Monday: Sunday
+    ("weekly", "2026-12-20 22:59", "2026-12-20 23:00"),
+    ("weekly", "2026-12-20 23:00", "2026-12-27 23:00"),
+    ("weekly", "2026-12-21 02:00", "2026-12-27 23:00"),   # Sunday 9 pm in New York: next week's
+    ("digest", "2027-03-13 23:30", "2027-03-14 22:00"),   # the clocks change overnight
+    ("weekly", "2026-10-28 12:00", "2026-11-01 23:00"),
+])
+def test_311_digests_go_out_at_6_pm_eastern_all_year(frequency, now, expected):
+    assert deliver_at(frequency, datetime.fromisoformat(now)) == datetime.fromisoformat(expected)
 
 
 def test_reading_one_or_all_and_privacy(client, world, session, sign_in):
@@ -213,3 +223,107 @@ def test_saving_an_alert_looks_again_at_once(client, world):
     alert(client, w, radius_mi=25)
     at(NOW + timedelta(seconds=10))                       # inside the once-a-minute window
     assert [n["title"] for n in inbox(client)["items"]] == ["Blue is in stock nearby"]
+
+
+# --- Checked for #311: every kind, and what must not notify ---------------------------------------
+
+def test_311_the_same_copy_never_tells_twice(client, world, session):
+    w = world
+    alert(client, w, max_price=30, radius_mi=25)
+    row = stock(w, "near", "original", 25)
+    at(NOW)
+    assert len(inbox(client)["items"]) == 1
+    for minutes, change in ((2, {"quantity": 0}), (4, {"quantity": 1}), (6, {"price": 15}), (8, {"price": 40}), (10, {"price": 20})):
+        for field, value in change.items():               # sold, back, cheaper, dearer, cheaper again
+            setattr(row, field, value)
+        session.commit()
+        at(NOW + timedelta(minutes=minutes))
+        assert len(inbox(client)["items"]) == 1, change
+
+
+def test_311_a_drop_that_stays_over_the_alert_price_says_nothing(client, world, session):
+    w = world
+    alert(client, w, max_price=30, radius_mi=25)
+    row = stock(w, "near", "original", 45)
+    at(NOW)
+    inbox(client)
+    row.price = 31
+    session.commit()
+    at(NOW + timedelta(minutes=2))
+    assert inbox(client)["items"] == []
+
+
+def test_311_a_later_batch_from_a_followed_shop_is_its_own_news(client, world, session):
+    w = world
+    session.add(StoreFollow(user_id=w["user"].id, store_id=w["near"].id, created_at=NOW - timedelta(days=1)))
+    session.commit()
+    stock(w, "near", "court_lp", 18)
+    at(NOW + timedelta(minutes=1))
+    assert [n["title"] for n in inbox(client)["items"]] == ["Second Pressing: 1 new arrival"]
+    later = stock(w, "near", "original", 20)
+    later.first_seen_at = NOW + timedelta(hours=3)
+    session.commit()
+    at(NOW + timedelta(hours=4))
+    items = inbox(client)["items"]
+    assert [(n["title"], n["body"]) for n in items] == [
+        ("Second Pressing: 1 new arrival", "1 on your wishlist"), ("Second Pressing: 1 new arrival", "See what came in")]
+
+
+@pytest.mark.parametrize("setting", ["notify_price", "notify_stores"])
+def test_311_a_kind_that_is_turned_off_stays_quiet(client, world, session, setting):
+    w = world
+    client.patch("/api/me/settings", json={setting: False})
+    alert(client, w, max_price=30, radius_mi=25)
+    session.add(StoreFollow(user_id=w["user"].id, store_id=w["near"].id, created_at=NOW - timedelta(days=1)))
+    row = stock(w, "near", "original", 40)
+    at(NOW)
+    inbox(client)
+    row.price = 22
+    session.commit()
+    at(NOW + timedelta(minutes=2))
+    kinds = {n["kind"] for n in inbox(client)["items"]}
+    assert kinds == ({"store"} if setting == "notify_price" else {"price"})
+
+
+def test_311_weekly_holds_news_until_sunday_evening(client, world):
+    w = world
+    client.patch("/api/me/settings", json={"notify_frequency": "weekly"})
+    alert(client, w, radius_mi=25)
+    stock(w, "near", "original", 25)
+    at(NOW)                                               # Thursday, October 22
+    assert inbox(client)["items"] == []
+    at(datetime.fromisoformat("2026-10-25 21:59"))                  # Sunday, 5:59 pm Eastern (still summer time)
+    assert client.get("/api/me/notifications/unread").json() == {"unread": 0}
+    at(datetime.fromisoformat("2026-10-25 22:00"))
+    assert client.get("/api/me/notifications/unread").json() == {"unread": 1}
+
+
+def test_311_mark_all_read_leaves_news_still_waiting_for_its_digest(client, world):
+    w = world
+    client.patch("/api/me/settings", json={"notify_frequency": "digest"})
+    alert(client, w, radius_mi=25)
+    stock(w, "near", "original", 25)
+    at(NOW)
+    inbox(client)
+    client.post("/api/me/notifications/read")
+    at(NOW + timedelta(days=1))
+    assert client.get("/api/me/notifications/unread").json() == {"unread": 1}
+
+
+def test_311_the_longest_names_still_fit(client, world, session):
+    """Titles are 255 long, and so are album and shop names: on MySQL a longer one failed every check."""
+    w = world
+    w["blue"].title, w["near"].name = "B" * 255, "S" * 255
+    session.add(StoreFollow(user_id=w["user"].id, store_id=w["near"].id, created_at=NOW - timedelta(days=1)))
+    session.commit()
+    alert(client, w, max_price=30, radius_mi=25)
+    row = stock(w, "near", "original", 40)
+    stock(w, "near", "reissue", 20)
+    at(NOW)
+    inbox(client)
+    row.price = 22
+    session.commit()
+    at(NOW + timedelta(minutes=2))
+    items = inbox(client)["items"]
+    assert sorted(n["kind"] for n in items) == ["price", "stock", "store"]
+    assert all(len(n["title"]) <= 255 and "…" in n["title"] and len(n["body"]) <= 500 for n in items)

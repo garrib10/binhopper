@@ -143,3 +143,21 @@ def test_deleting_one_account_leaves_others(client, sign_in, records, session):
     assert client.delete("/api/me").status_code == 204
     assert session.scalar(select(func.count()).select_from(CollectionItem)) == 1
     assert session.get(User, other.id) is not None
+
+
+def test_an_account_without_a_settings_row_gets_private_ones(client, sign_in, session):  # #305
+    user = sign_in()
+    session.delete(user.settings)
+    session.commit()
+    session.expire_all()
+    body = client.get("/api/me/settings").json()
+    assert [body[k] for k in ("privacy_profile", "privacy_collection", "privacy_wishlist")] == ["private"] * 3
+    assert client.patch("/api/me/settings", json={"privacy_wishlist": "public"}).json()["privacy_wishlist"] == "public"
+
+
+@pytest.mark.parametrize("field", ["username", "default_radius_mi", "theme", "notify_stock"])
+def test_required_settings_cannot_be_emptied(client, sign_in, field):  # #305
+    sign_in()
+    before = client.get("/api/me/settings").json()[field]
+    assert client.patch("/api/me/settings", json={field: None}).status_code == 200
+    assert client.get("/api/me/settings").json()[field] == before

@@ -85,6 +85,31 @@ test('coming back to Search shows its results at once', async ({ page }) => {
   await expect(page.getByText('Searching records…')).toHaveCount(0);
 });
 
+// #300: the numbers load after the buttons show; the buttons must not move under someone's finger.
+const EMPTY = { records: 0, artists: 0, duplicates: 0, wishlist: 0, paid_total: 0, paid_copies: 0 };
+for (const theme of ['light', 'dark'] as const) for (const [name, stats, answer] of [
+  ['with duplicates and prices', { records: 40, artists: 21, duplicates: 3, wishlist: 12, paid_total: 1312.5, paid_copies: 12 }, 200],
+  ['with no prices', { ...EMPTY, records: 2, artists: 1 }, 200], ['when empty', EMPTY, 200], ["when it can't load", EMPTY, 500],
+] as const) {
+  test(`Collection's buttons stay put when a slow first load finishes, ${name} (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    let finish!: () => void;
+    const slow = new Promise<void>((resolve) => { finish = resolve; });
+    await page.route(/\/api\/me\/collection\?/, async (route) => { await slow; await route.fulfill({ status: answer, json: { items: [], stats } }); });
+    await page.goto('/collection');
+    const buttons = [page.getByRole('button', { name: 'Recently added' }), page.getByRole('button', { name: 'List', exact: true }),
+      page.getByRole('link', { name: /^Import from Discogs/ }).filter({ visible: true })];
+    await expect(page.getByText('Loading your collection…')).toBeAttached();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const places = async () => Promise.all(buttons.map(async (b) => Math.round((await b.boundingBox())!.y)));
+    const before = await places();
+    finish();
+    await expect(answer === 500 ? page.getByRole('alert') : page.getByRole('heading', { name: 'No records yet' })).toBeVisible();
+    expect(await places()).toEqual(before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
+}
+
 test('You opens complete from the header', async ({ page }) => {
   const early = page.waitForResponse(/\/api\/me\/settings$/);
   await page.goto('/search');
@@ -92,7 +117,7 @@ test('You opens complete from the header', async ({ page }) => {
   await slowFromNowOn(page, /\/api\/me\/settings$/);
   await openYou(page);
   await opensComplete(page, 'You');
-  await expect(page.getByRole('tab', { name: 'Profile' })).toBeVisible({ timeout: 500 });
+  await expect(page.getByRole('region', { name: 'Profile' })).toBeVisible({ timeout: 500 });
 });
 
 test('coming back to Nearby from Hold or buy shows its results at once', async ({ page }) => {

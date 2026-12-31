@@ -1,0 +1,180 @@
+"""The monthly Discogs dump import on the shapes the full files have and the 30-release sample doesn't (#215)."""
+from unittest.mock import MagicMock
+
+import pytest
+from sqlalchemy import event, func, select
+
+from app.catalog_refresh import apply_response
+from app.models import Album, AlbumGenre, Artist, Pressing
+from scripts import import_discogs_dump as dump
+from tests.helpers import NOW
+from tests.test_catalog_import import SAMPLE
+
+
+def artist(identifier, name="Someone", profile=""):
+    return f"<artist><id>{identifier}</id><name>{name}</name><profile>{profile}</profile></artist>"
+
+
+def credit(identifier, name="Someone"):
+    return f"<artists><artist>{f'<id>{identifier}</id>' if identifier else ''}<name>{name}</name></artist></artists>"
+
+
+def master(identifier, by, title="Album", year=1971, genres="<genre>Rock</genre>"):
+    return (f'<master id="{identifier}">{credit(by)}<genres>{genres}</genres><styles><style>Folk Rock</style></styles>'
+            f"<year>{year}</year><title>{title}</title></master>")
+
+
+def release(identifier, by, master_id=0, title="Album", fmt="Vinyl", says=("LP",), tracks=("One",), released="1975-03-01",
+            country="US"):
+    return (f'<release id="{identifier}" status="Accepted">{credit(by)}<title>{title}</title>'
+            f'<labels><label name="Label" catno="CAT 1"/></labels>'
+            f'<formats><format name="{fmt}" qty="1" text=""><descriptions>'
+            f'{"".join(f"<description>{d}</description>" for d in says)}</descriptions></format></formats>'
+            f"<genres><genre>Jazz</genre></genres><country>{country}</country><released>{released}</released>"
+            + (f'<master_id is_main_release="true">{master_id}</master_id>' if master_id else "")
+            + f'<tracklist>{"".join(f"<track><position>A{i}</position><title>{t}</title></track>" for i, t in enumerate(tracks, 1))}'
+              "</tracklist></release>")
+
+
+@pytest.fixture
+def load(session, tmp_path):
+    def run(artists=(), masters=(), releases=(), **options):
+        for kind, found in (("artists", artists), ("masters", masters), ("releases", releases)):
+            (tmp_path / f"{kind}.xml").write_text(f"<{kind}>\n" + "\n".join(found) + f"\n</{kind}>", encoding="utf-8")
+        said = []
+        return dump.import_path(session, tmp_path, say=said.append, **options), said
+    return run
+
+
+def titles(session):
+    return dict(session.execute(select(Album.discogs_master_id, Album.title)).all())
+
+
+def writes(session):
+    """Counts the INSERT, UPDATE and DELETE statements sent from here on."""
+    sent = []
+
+    @event.listens_for(session.get_bind(), "before_cursor_execute")
+    def note(conn, cursor, statement, *_):
+        if statement.split()[0] in ("INSERT", "UPDATE", "DELETE"):
+            sent.append(statement)
+    return sent
+
+
+def test_an_album_whose_artist_has_no_id_does_not_stop_the_import(session, load):
+    """One in about 13,000 albums has it, and it ended the whole import."""
+    counts, said = load([artist(1)], [master(10, None, "No id"), master(20, 1, "Fine")],
+                        [release(100, None, 10), release(200, 1, 20), release(300, None),
+                         release(400, "0"), release(500, "²")])
+    assert titles(session) == {20: "Fine"}
+    assert counts["releases"] == 1
+    assert said[-1] == "Skipped 4 releases that can't be read or have no artist id"
+
+
+def test_the_release_can_name_the_artist_its_album_has_no_id_for(session, load):
+    load([artist(1, "Known")], [master(10, None, "Kept")], [release(100, None, 10), release(101, 1, 10)])
+    album = session.scalar(select(Album))
+    assert (album.title, album.artist.name) == ("Kept", "Known")
+    assert session.scalars(select(Pressing.discogs_release_id).order_by(Pressing.discogs_release_id)).all() == [100, 101]
+
+
+def test_only_what_a_vinyl_release_needs_is_stored(session, load):
+    counts, _ = load([artist(1, "On vinyl", "Bio"), artist(2, "Only on CD"), artist(3, "Never credited")],
+                     [master(10, 1), master(20, 2)],
+                     [release(100, 1, 10), release(200, 2, 20, fmt="CD"), release(201, 2, 20, fmt="CD", says=("Vinyl",))])
+    assert counts == {"artists": 1, "masters": 1, "releases": 1}
+    assert session.execute(select(Artist.name, Artist.bio)).all() == [("On vinyl", "Bio")]
+    assert titles(session) == {10: "Album"}
+
+
+def test_a_broken_record_and_very_long_text_do_not_stop_the_import(session, load):
+    counts, said = load([artist(1, "N" * 300, "é" * 60000)], [master(10, 1, "T" * 300)],
+                        ['<release id="1"><formats><format name="Vinyl"/></oops></release>', release(100, 1, 10)])
+    assert counts["releases"] == 1 and "Skipped 1 " in said[-1]
+    album = session.scalar(select(Album))
+    assert (len(album.title), len(album.artist.name)) == (255, 255)
+    assert len(album.artist.bio.encode()) <= 65535  # MySQL TEXT
+
+
+@pytest.mark.parametrize("batch", [1, 2, 1000])
+def test_later_pressings_fill_in_the_album_in_any_batch(session, load, monkeypatch, batch):
+    monkeypatch.setattr(dump, "BATCH", batch)
+    load([artist(1)], [master(10, 1, year=0)],
+         [release(100, 1, 10, tracks=(), released=""), release(101, 1, 10, tracks=("Side one",), released="1980"),
+          release(102, 1, 10, tracks=("Other",), released="1999", says=("LP", "Compilation"))])
+    album = session.scalar(select(Album))
+    assert (album.tracklist, album.year, album.release_type) == ([{"position": "A1", "title": "Side one"}], 1980, "Compilations")
+    assert session.scalar(select(func.count()).select_from(Pressing)) == 3
+
+
+def test_a_release_without_a_master_is_its_own_album(session, load):
+    load([artist(1)], [], [release(100, 1, title="Private press")])
+    album = session.scalar(select(Album))
+    assert (album.discogs_master_id, album.title, album.year) == (-100, "Private press", 1975)
+    assert session.execute(select(AlbumGenre.genre, AlbumGenre.style)).all() == [("Jazz", None)]
+
+
+def test_next_months_import_writes_only_what_changed(session, load):
+    artists, releases = [artist(1), artist(2)], [release(100, 1, 10), release(200, 2, 20), release(300, 2)]
+    load(artists, [master(10, 1), master(20, 2)], releases)
+    sent = writes(session)
+    load(artists, [master(10, 1), master(20, 2)], releases)
+    assert sent == []
+    load(artists, [master(10, 1, "Retitled", genres="<genre>Folk</genre>"), master(20, 2)], releases)
+    assert titles(session) == {10: "Retitled", 20: "Album", -300: "Album"}
+    assert set(session.execute(select(AlbumGenre.genre, AlbumGenre.style).join(Album, Album.id == AlbumGenre.album_id)
+                               .where(Album.discogs_master_id == 10)).all()) == {("Folk", None), ("Folk", "Folk Rock")}
+    assert session.scalar(select(func.count()).select_from(Pressing)) == 3
+
+
+def test_an_album_a_scan_added_becomes_permanent_and_keeps_its_cover(session, load):
+    row = apply_response(session, "masters", {"id": 10, "title": "From Discogs' API", "artists": [{"id": 1, "name": "Someone"}],
+                                              "images": [{"uri": "https://i.discogs.com/cover.jpg"}]}, NOW)
+    session.commit()
+    kept = row.id
+    load([artist(1, "Someone", "Bio")], [master(10, 1, "From the dump")], [release(100, 1, 10)])
+    album = session.scalar(select(Album))
+    assert (album.id, album.title, album.api_fetched_at) == (kept, "From the dump", None)
+    assert album.cover_url == "https://i.discogs.com/cover.jpg"
+    assert (album.artist.api_fetched_at, album.artist.bio) == (None, "Bio")
+
+
+def test_the_number_of_queries_does_not_grow_with_the_number_of_releases(session):
+    """It asked the database about every record in turn, which is days for the full files."""
+    sent = []
+    event.listen(session.get_bind(), "before_cursor_execute", lambda *a: sent.append(a[2]))
+    dump.import_path(session, SAMPLE)
+    assert session.scalar(select(func.count()).select_from(Pressing)) == 30
+    assert len(sent) < 25  # one for each of the 30 releases would be more
+
+
+def test_you_can_import_part_of_the_catalog(session, load):
+    """The full one is about 8 GB; Railway Hobby allows 5."""
+    near = dump.Filter(lps_only=True, countries=frozenset({"US", "Canada", "UK", "Europe"}), bootlegs=False)
+    counts, said = load([artist(1), artist(2, "Only on a single")], [master(10, 1), master(20, 2)], [
+        release(1, 1, 10), release(2, 1, 10, says=("Album",), country="USA, Canada &amp; Europe"),
+        release(3, 1, 10, country="Worldwide"), release(4, 1, 10, country="UK &amp; Ireland"),
+        release(5, 2, 20, says=("7\"", "Single")), release(6, 1, 10, country="Japan"), release(7, 1, 10, country=""),
+        release(8, 1, 10, says=("LP", "Unofficial Release")), release(9, 1, 10, fmt="CD")], only=near)
+    assert session.scalars(select(Pressing.discogs_release_id).order_by(Pressing.discogs_release_id)).all() == [1, 2, 3, 4]
+    assert session.scalars(select(Artist.name)).all() == ["Someone"]
+    assert counts == {"artists": 1, "masters": 1, "releases": 4}
+    assert said[-1] == "Left out 4 vinyl releases you didn't ask for"
+
+
+@pytest.mark.parametrize("typed, expected", [
+    ("US, Canada, UK, Europe", {"US", "Canada", "UK", "Europe"}), ("USA & Canada", {"US", "Canada"}),
+    ("North America (inc Mexico)", {"US"}), ("", set()), (None, set())])
+def test_countries_as_discogs_writes_them(typed, expected):
+    assert dump.places(typed) == expected
+
+
+def test_the_filter_options_reach_the_import(monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(dump, "SessionLocal", MagicMock())  # never the database in .env
+    monkeypatch.setattr(dump, "analyze", lambda _: asked.append("statistics"))  # once the import is done (#215)
+    monkeypatch.setattr(dump, "import_path", lambda s, path, limit, say, only: asked.append(only))
+    for options in ([], ["--lps-only", "--no-bootlegs", "--countries", "US, UK"]):
+        monkeypatch.setattr("sys.argv", ["import_discogs_dump", "--path", str(tmp_path), *options])
+        dump.main()
+    assert asked == [dump.Filter(), "statistics", dump.Filter(True, frozenset({"US", "UK"}), False), "statistics"]

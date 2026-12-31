@@ -80,7 +80,7 @@ test('AC-01 map pins and list refresh together without geolocation', async ({ pa
   await expect(page.getByRole('link', { name: 'Directions to Spin Cycle Records' })).toHaveAttribute('href', /destination=40.75,-74/);
   await expect(page.getByRole('link', { name: 'Call shop' })).toHaveAttribute('href', 'tel:+12125550101');
   await page.getByTitle('1. Spin Cycle Records', { exact: true }).click();
-  await expect(page.locator('.leaflet-popup-content')).toContainText('Spin Cycle Records');
+  await expect(page.getByRole('dialog', { name: 'Spin Cycle Records' })).toBeVisible();
 });
 
 for (const theme of ['Light', 'Dark']) {

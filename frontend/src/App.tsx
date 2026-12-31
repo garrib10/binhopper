@@ -5,7 +5,7 @@ import { ArtistPage } from './pages/ArtistPage';
 import { AlbumPage } from './pages/AlbumPage';
 import { NearbyStockPage } from './pages/NearbyStockPage';
 import { NearbyShopsPage } from './pages/NearbyShopsPage';
-import { forgetLastAlbum, loadLastAlbum, saveLastAlbum } from './lastAlbum';
+import { forgetLastAlbum, isNotLooking, loadLastAlbum, saveLastAlbum } from './lastAlbum';
 import { applyTheme, loadThemePreference, saveThemePreference, type ThemePreference } from './theme';
 import { loadLocation, saveLocation } from './location';
 import { AuthProvider, RequireAuth, useAuth } from './AuthContext';
@@ -43,6 +43,7 @@ import { InboxPage } from './pages/InboxPage';
 import { ScanPage } from './pages/ScanPage';
 import { AddressBanner } from './components/AddressBanner';
 import { ProfileLink } from './components/Account';
+import { VisitorThemeSwitch } from './components/ThemeSwitch';
 import { ScrollToTop } from './components/ScrollToTop';
 import { BrandMark, MainNav, Sidebar, useSidebar } from './components/MainNav';
 
@@ -63,7 +64,8 @@ export function Placeholder({ title }: { title: string }) {
 function StockRoute() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
-  const fromTab = (useLocation().state as { nearbyTab?: boolean } | null)?.nearbyTab === true;
+  const { state: arrived } = useLocation();
+  const fromTab = (arrived as { nearbyTab?: boolean } | null)?.nearbyTab === true;
   const [saved] = useState(loadLocation);
   const [last] = useState(loadLastAlbum);
   if (!/^[1-9]\d*$/.test(id)) return <NotFound />;
@@ -71,7 +73,7 @@ function StockRoute() {
   const known = last?.id === albumId ? last : null;  // its name shows at once, while the API answers
   return <NearbyStockPage key={id} albumId={albumId} albumTitle={known?.title ?? 'Nearby stock'}
     artistName={known?.artist ?? ''} initialZip={saved.zip} initialRadius={saved.radius} onLocationChange={saveLocation}
-    onAlbum={(title, artist) => saveLastAlbum({ id: albumId, title, artist })}
+    onAlbum={(title, artist) => { if (!isNotLooking(arrived)) saveLastAlbum({ id: albumId, title, artist }); }}
     onAlbumGone={() => {
       if (loadLastAlbum()?.id === albumId) forgetLastAlbum();
       if (fromTab) navigate('/nearby', { replace: true });  // the tab never ends on an error for an old album
@@ -125,6 +127,7 @@ export function AppShell() {
     {phone && <Link className="app-header__brand" to="/search"><BrandMark />Binhopper</Link>}
     <SearchEntry />
     <InboxLink />
+    {phone && <VisitorThemeSwitch />}
     {phone && <ProfileLink />}
   </div></header>;
   return <ThemeContext.Provider value={{ theme, setTheme }}>

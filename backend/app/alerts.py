@@ -4,7 +4,8 @@ Matching runs when the collector opens the app (the unread count) or the inbox, 
 minute each, so alerts work without the background worker. Notifications are in-app only.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
@@ -22,17 +23,26 @@ CHECK_EVERY = timedelta(minutes=1)
 KEEP_FOR = timedelta(days=90)
 NEW_FOR = timedelta(days=14)
 REMIND_BEFORE = timedelta(hours=24)
+EASTERN = ZoneInfo("America/New_York")
 HOLD_ENDED_FOR = timedelta(days=7)  # an older ended hold isn't news any more
 
 
 def deliver_at(frequency: str, now: datetime) -> datetime:
-    """Instantly, or held for the digest: 23:00 UTC is 6 pm Eastern in winter (7 pm in summer)."""
+    """Instantly, or held for the digest: 6 pm Eastern, summer and winter. Weekly goes out on Sunday."""
     if frequency == "instant":
         return now
-    at = now.replace(hour=23, minute=0, second=0, microsecond=0)
+    local = now.replace(tzinfo=UTC).astimezone(EASTERN)
+    at = local.replace(hour=18, minute=0, second=0, microsecond=0)
     if frequency == "weekly":
         at += timedelta(days=(6 - at.weekday()) % 7)  # Sunday
-    return at if at > now else at + timedelta(days=7 if frequency == "weekly" else 1)
+    if at <= local:
+        at += timedelta(days=7 if frequency == "weekly" else 1)
+    return at.astimezone(UTC).replace(tzinfo=None)
+
+
+def _name(text: str) -> str:
+    """An album or shop name, cut so a whole notification title always fits its column."""
+    return text if len(text) <= 200 else text[:199].rstrip() + "…"
 
 
 def _notify(db: Session, user: User, prefs: UserSettings, kind: str, key: str, title: str, body: str,
@@ -80,11 +90,11 @@ def _wish_alerts(db: Session, user: User, prefs: UserSettings, now: datetime) ->
                 if (prefs.notify_price if dropped else prefs.notify_stock):
                     where = f"{listing.store.name} · {display_miles(d)} mi · {_price(listing.price)} · {listing.condition}"
                     if dropped:
-                        _notify(db, user, prefs, "price", f"listing:{listing.id}", f"Price drop on {wish.album.title}",
+                        _notify(db, user, prefs, "price", f"listing:{listing.id}", f"Price drop on {_name(wish.album.title)}",
                                 f"{listing.store.name} dropped it to {_price(listing.price)}, under your "
                                 f"{_price(wish.max_price)} alert", f"/albums/{wish.album_id}/stores", now)
                     else:
-                        _notify(db, user, prefs, "stock", f"listing:{listing.id}", f"{wish.album.title} is in stock nearby",
+                        _notify(db, user, prefs, "stock", f"listing:{listing.id}", f"{_name(wish.album.title)} is in stock nearby",
                                 where, f"/albums/{wish.album_id}/stores", now)
                 seen.notified_at = now
 
@@ -110,7 +120,7 @@ def _store_arrivals(db: Session, user: User, prefs: UserSettings, now: datetime)
             w.album_id == listing.pressing.album_id and w.pressing_id in (None, listing.pressing_id) for w in wanted))
         n = len(new)
         _notify(db, user, prefs, "store", f"store:{follow.store_id}:{now.isoformat(timespec='minutes')}",
-                f"{follow.store.name}: {n} new arrival{'' if n == 1 else 's'}",
+                f"{_name(follow.store.name)}: {n} new arrival{'' if n == 1 else 's'}",
                 f"{on_list} on your wishlist" if on_list else "See what came in",
                 f"/stores/{follow.store_id}", now)
 
@@ -124,7 +134,7 @@ def _hold_news(db: Session, user: User, prefs: UserSettings, now: datetime) -> N
                                           Hold.held_until > now - HOLD_ENDED_FOR, Hold.held_until <= now + REMIND_BEFORE)
                        .options(joinedload(Hold.store), joinedload(Hold.pressing))).all()
     for hold in holds:
-        title, shop = hold.pressing.album.title, hold.store.name
+        title, shop = _name(hold.pressing.album.title), hold.store.name
         stamp = hold.held_until.strftime("%Y%m%d%H%M")  # a new end time can remind again
         if hold.held_until > now:
             if hold.held_until - hold.created_at <= REMIND_BEFORE:
@@ -139,6 +149,12 @@ def _hold_news(db: Session, user: User, prefs: UserSettings, now: datetime) -> N
 def check(db: Session, user: User, prefs: UserSettings, now: datetime) -> None:
     """Find what's new for this collector, at most once a minute."""
     if prefs.notifications_checked_at and now - prefs.notifications_checked_at < CHECK_EVERY:
+        return
+    # The bell and the inbox ask at the same moment. One looks; the other waits for it here, then
+    # starts a new transaction, so it sees what the first one found instead of saving it twice (#311).
+    db.refresh(prefs, with_for_update=True)
+    if prefs.notifications_checked_at and now - prefs.notifications_checked_at < CHECK_EVERY:
+        db.commit()
         return
     prefs.notifications_checked_at = now
     _wish_alerts(db, user, prefs, now)

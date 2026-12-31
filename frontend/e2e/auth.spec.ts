@@ -56,6 +56,29 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`#321 a refused "Send a new link" shows as an error, then a success replaces it (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await fakeAuthApi(page);
+    let refused = true;
+    await page.route('**/api/auth/verify', (route) => route.fulfill({ status: 400, json: { detail: 'This link has expired or was already used' } }));
+    await page.route('**/api/auth/resend-verification', (route) => refused ? route.fulfill({ status: 429, json: { detail: 'Too many tries. Wait a minute.' } })
+      : route.fulfill({ status: 202, json: { detail: "If that email is waiting to be confirmed, we've sent a new link." } }));
+    await page.goto('/verify#token=old');
+    await page.getByLabel('Email').fill('collector@example.com');
+    await page.getByRole('button', { name: 'Send a new link' }).click();
+    const refusal = page.getByRole('alert').filter({ hasText: 'Too many tries' });
+    await expect(refusal).toHaveClass(/notice--danger/);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    refused = false;
+    await page.getByRole('button', { name: 'Send a new link' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'sent a new link' })).toHaveClass(/notice--ok/);
+    await expect(refusal).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}
+
 test('AC-20 a wrong password shows one message; protected pages return after sign-in', async ({ page }) => {
   await fakeAuthApi(page);
   await page.goto('/collection');
@@ -73,7 +96,7 @@ test('AC-20 a wrong password shows one message; protected pages return after sig
     sign_in_methods: ['password'], home_zip: null, default_radius_mi: 25, theme: 'system', use_current_location: false,
     privacy_profile: 'private', privacy_collection: 'private', privacy_wishlist: 'private', favorite_genres: [], genres: ['Rock'] } }));
   await openYou(page);
-  await page.getByRole('tab', { name: 'Account' }).click();
+  await page.getByRole('link', { name: 'Account', exact: true }).click();
   await expect(page.getByText('collector@example.com')).toBeVisible();
 });
 

@@ -35,14 +35,16 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | Album.dc.html | Album page: tracklist, pressings, listen links | Album page | v1 |
 | Wishlist.dc.html | Wishlist | Wishlist | v1 |
 | Stores.dc.html | Nearby stock: ZIP + radius, map, list, online sellers | Nearby stock | v1 |
+| map/*.dc.html | **Map: the card for a chosen pin**, on Nearby and the routes (#291) | Nearby stock rule 11 | v1.3 |
 | Record.dc.html | Locate, hold, buy, add to collection | Locate, hold, buy | v1 |
 | Collection.dc.html | Collection grid | Collection | v1 |
 | Owned.dc.html | Your copy: pressing, condition, notes | Collection | v1 |
 | AddRecord.dc.html | Add a record: "Which record?" search, then the form (#187) | Collection rule 1 | v1.1 |
 | Import.dc.html | Import from Discogs | Discogs import | v1 |
 | Report.dc.html | Confirm stock + rate a shop | Nearby stock (reports) | v1 |
-| You.dc.html | Account settings, 4 tabs | Account settings | v1 |
-| NotifySettings.dc.html | Notification settings | Account settings | v1.1 |
+| you/*.dc.html | **You: one page, a card per section, with jump links** (#308), and where the sign-out and delete errors show (#299) | Account settings | v1.3 |
+| You.dc.html | Account settings, 4 tabs; replaced by you/ | Account settings | v1 |
+| NotifySettings.dc.html | Notification settings; replaced by you/ | Account settings | v1.1 |
 | EmptyRadius.dc.html | Empty: no stores in radius | Nearby stock rule 7 | v1 |
 | LocationDenied.dc.html | Error: location off, use ZIP | Onboarding | v1 |
 | StaleStock.dc.html | Warning: stale stock data | Nearby stock rule 5 | v1 |
@@ -66,5 +68,5 @@ The brand name in the mockups is the old placeholder "Spindle"; the app is **Bin
 | DesktopSearch.dc.html | Desktop: search + filters | Search | v1 |
 | DesktopAlbum.dc.html | Desktop: album | Album page | v1 |
 | DesktopCollection.dc.html | Desktop: collection | Collection | v1 |
-| DesktopYou.dc.html | Desktop: account settings, 5 tabs | Account settings | v1 |
+| DesktopYou.dc.html | Desktop: account settings, 5 tabs; replaced by you/ | Account settings | v1 |
 | Navigation.dc.html | Bottom bar, header and desktop sidebar (#174) | Navigation (app shell) | v1.1 |

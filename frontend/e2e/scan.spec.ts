@@ -22,6 +22,28 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('button', { name: /180g reissue/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test(`Back from Compare prices, the album and Add to collection keeps the scan (${theme})`, async ({ page }) => {  // #301
+    await page.emulateMedia({ colorScheme: theme });
+    await fakeApi(page);
+    await page.route('**/api/barcode/012345678905', (route) => route.fulfill({ json: { code: '012345678905', discogs: null, matches: [
+      { album: { id: 1, title: 'Rumours', year: 1977, artist: 'Fleetwood Mac', cover_url: null },
+        pressing: { id: 12, note: '180g reissue', label: 'Warner Bros.', format: 'LP', catalog_no: null }, owned: [], on_wishlist: false }] } }));
+    await page.goto('/collection');
+    await page.getByRole('link', { name: 'Scan a barcode' }).click();
+    await page.getByLabel(/barcode/i).fill('012345678905');
+    await page.getByRole('button', { name: 'Look up' }).click();
+    const card = page.getByRole('article', { name: 'Rumours' });
+    for (const [link, url] of [['Compare prices', /\/albums\/1\/stores$/], ['Rumours', /\/albums\/1$/], ['Add to collection', /\/collection\/add\/1\?pressing=12$/]] as const) {
+      await card.getByRole('link', { name: link }).click();
+      await expect(page).toHaveURL(url);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/scan$/);
+      await expect(card).toBeInViewport();
+    }
+    await page.getByRole('button', { name: 'Scan another' }).click();
+    await expect(card).toHaveCount(0);
+  });
+
   test(`AC-34 no match points to text search (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await fakeApi(page);

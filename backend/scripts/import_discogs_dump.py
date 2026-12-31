@@ -7,6 +7,7 @@ full month), and the releases file is streamed. Safe to run again: only what cha
 import argparse
 import csv
 import gzip
+import html
 import json
 import re
 import sqlite3
@@ -18,6 +19,7 @@ from xml.etree import ElementTree as ET
 
 from sqlalchemy import delete, insert, select, update
 
+from app.bios import ids_in, plain_bio
 from app.db import SessionLocal
 from app.models import Album, AlbumGenre, Artist, Pressing
 from app.scan import barcode_digits
@@ -69,6 +71,10 @@ def number(value):
 
 def clip(value, size):
     return value[:size] if value else None
+
+
+def clip_text(value):
+    return value.encode()[:65000].decode(errors="ignore") if value else value  # MySQL TEXT
 
 
 def artist_name(node):
@@ -226,7 +232,7 @@ def release(s, node, *, from_api=False):
 
 
 class Staged:
-    """The artists and masters files in a temporary SQLite file, to look up by Discogs id."""
+    """The artists, masters and labels files in a temporary SQLite file, to look up by Discogs id."""
 
     def __init__(self, folder):
         self.db = sqlite3.connect(Path(folder) / "staged.sqlite")
@@ -234,7 +240,7 @@ class Staged:
         self.db.execute("PRAGMA synchronous = OFF")
 
     def fill(self, table, rows):
-        self.db.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY, body TEXT)")
+        self.db.execute(f"CREATE TABLE IF NOT EXISTS {table} (id INTEGER PRIMARY KEY, body TEXT)")
         self.db.executemany(f"INSERT OR REPLACE INTO {table} VALUES (?, ?)",
                             ((identifier, json.dumps(body, ensure_ascii=False)) for identifier, body in rows))
         self.db.commit()
@@ -242,6 +248,22 @@ class Staged:
     def album_artists(self):
         """The Discogs ids of the staged albums' main artists."""
         return {json.loads(body)[0] for (body,) in self.db.execute("SELECT body FROM masters")} - {None}
+
+    def ids_in_bios(self):
+        """The Discogs ids the staged artists' bios mention."""
+        found = ids_in("")
+        for (body,) in self.db.execute("SELECT body FROM artists"):
+            for kind, ids in ids_in(json.loads(body)[1]).items():
+                found[kind] |= ids
+        return found
+
+    def plain_bios(self, bios):
+        """Bios with names instead of Discogs' codes, in one lookup for each kind."""
+        wanted = [ids_in(bio) for bio in bios]
+        names = {kind: {identifier: body[column] for identifier, body in
+                        self.get(kind, set().union(*(ids[kind] for ids in wanted))).items()}
+                 for kind, column in (("artists", 0), ("masters", 2), ("labels", 0))}
+        return [plain_bio(bio, names) for bio in bios]
 
     def get(self, table, identifiers):
         marks = ",".join("?" * len(identifiers))
@@ -261,9 +283,7 @@ def artist_rows(path, only=None):
     for node in records(path, "artist", keep=None if only is None else id_in(rb"<id>(\d+)</id>", only)):
         identifier = number(node.findtext("id")) if node is not None else None
         if identifier:
-            profile = node.findtext("profile")
-            bio = profile.encode()[:65000].decode(errors="ignore") if profile is not None else None  # MySQL TEXT
-            yield identifier, [artist_name(node), bio]
+            yield identifier, [artist_name(node), node.findtext("profile")]
 
 
 def master_rows(path, only=None):
@@ -272,6 +292,20 @@ def master_rows(path, only=None):
         if identifier:
             yield identifier, [*credit(node), clip(node.findtext("title"), 255), number(node.findtext("year")) or None,
                                tracks(node), genre_rows(node)]
+
+
+def label_rows(path, only=None):
+    """Only names. Labels hold labels, so records() can't split this file."""
+    named, rest = re.compile(rb"<label><id>(\d+)</id><name>([^<]*)</name>"), b""
+    with (gzip.open if path.suffix == ".gz" else open)(path, "rb") as stream:
+        while chunk := stream.read(1 << 20):
+            text = rest + chunk
+            at = 0
+            for found in named.finditer(text):
+                at = found.end()
+                if only is None or int(found[1]) in only:
+                    yield int(found[1]), [without_number(html.unescape(found[2].decode()))]
+            rest = text[max(at, len(text) - 2000):]
 
 
 def sync(s, model, key, wanted):
@@ -377,11 +411,12 @@ class Importer:
     def add_artists(self, credits):
         new = {identifier: name for identifier, name in credits.items() if identifier not in self.artists}
         staged = self.staged.get("artists", new)
+        bios = dict(zip(staged, self.staged.plain_bios([bio for _, bio in staged.values()]), strict=True))
         wanted = {}
         for identifier, name in new.items():
-            full_name, *bio = staged.get(identifier, (None,))
+            full_name = staged.get(identifier, (None,))[0]
             wanted[identifier] = {"name": full_name or name or f"Artist {identifier}", "api_fetched_at": None,
-                                  **({"bio": bio[0]} if bio else {})}
+                                  **({"bio": clip_text(bios[identifier])} if identifier in bios else {})}
         ids, _ = sync(self.s, Artist, "discogs_artist_id", wanted)
         index_artists(self.s.connection(), ids.values())
         self.artists.update(ids)
@@ -434,10 +469,13 @@ class Importer:
 
 
 def import_path(s, path: Path, limit: int | None = None, say=lambda _: None, only: Filter = EVERYTHING):
-    """Import a folder with one artists, masters and releases dump. `limit`: only the first N releases taken."""
+    """Import a folder with one artists, masters and releases dump, and labels if it's there (only for names in
+    artists' bios). `limit`: only the first N releases taken."""
     files = {}
-    for kind in ("artists", "masters", "releases"):
+    for kind in ("artists", "masters", "releases", "labels"):
         found = sorted(path.glob(f"*{kind}.xml*"))
+        if kind == "labels" and not found:
+            continue
         if len(found) != 1:
             raise ValueError(f"Expected exactly one {kind}.xml[.gz] file in {path}")
         files[kind] = found[0]
@@ -448,6 +486,15 @@ def import_path(s, path: Path, limit: int | None = None, say=lambda _: None, onl
             staged.fill("masters", master_rows(files["masters"], only.albums or None))
             say("Reading artists")
             staged.fill("artists", artist_rows(files["artists"], staged.album_artists() if only.albums else None))
+            staged.fill("labels", ())
+            mentioned = ids_in("")
+            if only.albums:  # the artists and albums in their bios aren't on the list
+                say("Reading names for the artists' bios")
+                mentioned = staged.ids_in_bios()
+                for kind, rows in (("artists", artist_rows), ("masters", master_rows)):
+                    staged.fill(kind, rows(files[kind], mentioned[kind] - staged.get(kind, mentioned[kind]).keys()))
+            if "labels" in files:
+                staged.fill("labels", label_rows(files["labels"], mentioned["labels"] if only.albums else None))
             say("Reading releases")
             importer, batch, taken, left_out, began = Importer(s, staged, only.albums), [], 0, 0, time.monotonic()
             for node in records(files["releases"], "release", containing=b'"Vinyl"',

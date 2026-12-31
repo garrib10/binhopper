@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -91,6 +91,31 @@ describe('NearbyStockPage', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a 5-digit ZIP code');
     expect(fetchSpy.mock.calls.length).toBe(callsBefore);
+  });
+
+  it('uses a new ZIP on leaving the field, as a phone number pad has no Enter', async () => {  // AC-04, #332
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      Response.json({ album_id: 1, zip: new URL(String(url), 'http://x').searchParams.get('zip'), radius_mi: 25, stores: [], nearest_outside_mi: null }));
+    render(page);
+    await screen.findByRole('heading', { name: 'Nothing within 25 mi' });
+    const asked = () => fetchSpy.mock.calls.filter(([url]) => String(url).includes('/stock?')).map(([url]) => new URL(String(url), 'http://x').searchParams.get('zip'));
+    const input = screen.getByLabelText('ZIP code');
+
+    await userEvent.click(input);
+    await userEvent.tab();
+    expect(asked()).toEqual(['10011']);  // nothing changed, nothing asked
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '062');
+    await userEvent.tab();
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a 5-digit ZIP code');
+    expect(asked()).toEqual(['10011']);
+
+    await userEvent.type(input, '38');
+    await userEvent.tab();
+    await waitFor(() => expect(asked()).toEqual(['10011', '06238']));
+    expect(await screen.findByText(/Centered on ZIP 06238/)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('keeps the map and shops on screen while a new radius loads', async () => {

@@ -167,7 +167,7 @@ Mockups: `design/mockups/rsd/` (#57). Works signed out, except your own list.
 
 ### Nearby stock
 
-1. Inputs: ZIP and radius (10 / 25 / 50 / 100 mi). Changing either refreshes the map and list.
+1. Inputs: ZIP and radius (10 / 25 / 50 / 100 mi). Changing either refreshes the map and list. A new ZIP is used on Enter, or on leaving the field: a phone's number pad has no Enter, only a ✓ that closes it.
 2. Distance = straight-line from the ZIP's center point to the store, in miles, rounded to one decimal.
 3. Only active stores within the radius appear, sorted by stock freshness tier, then distance. Inactive stores also contribute no stock to search, browse, album or artist summaries.
 4. Each store shows name, distance, area, quantity, condition, price and a freshness label.
@@ -176,7 +176,7 @@ Mockups: `design/mockups/rsd/` (#57). Works signed out, except your own list.
 7. No stores in radius → show the nearest copy's distance and offer the next radius up and online sellers. Alerts are set from the wishlist (Alerts and notifications rule 1).
 8. Below the store list: "Can't make it? Buy online" with search links for Discogs marketplace, eBay, Amazon and Urban Outfitters. Include the official artist store only when its verified HTTPS URL is configured. No scraped prices or availability claims.
 9. Below the stock list, above "Can't make it? Buy online": "Other record shops nearby — no online inventory. Call to check." It lists active shops within the radius that have no Discogs seller account and no listing for this album, sorted by distance, each with name, distance, area, phone (tap to call) and Directions. They never show a price or stock claim, never count toward "N stores have it" or search stock lines, and aren't pinned on the map. When a user reports the album there as on the shelf, the shop moves into the stock list as a user-reported listing under the freshness rules (rule 5).
-10. **The Nearby tab** (#258) opens nearby stock for the last album opened on this device: its album page or its nearby stock. Searching without opening an album doesn't count.
+10. **The Nearby tab** (#258) opens nearby stock for the last album opened on this device: its album page or its nearby stock. Searching without opening an album doesn't count, and neither does scanning a barcode: adding the record, its album page or Compare prices from the scan leave Nearby as it was, until "Find in stores" is tapped.
    - With no album yet, or when that album is no longer in Binhopper, it shows **Record shops near you**: a "Find a record near you" search, ZIP and radius, and up to 50 active shops in the radius, closest first, each opening its shop page.
    - The album is remembered in the browser only, never sent to the server, and forgotten on sign-out or account deletion.
 
@@ -429,7 +429,7 @@ The riskiest logic is the radius math, stock freshness and duplicate handling, s
 | AC-02 | Nearby stock | Given a store at exactly 25.0 mi, when radius is 25, then it is included | Unit |
 | AC-03 | Nearby stock | Given no stores within 10 mi, when radius is 10, then the empty state shows the nearest copy's distance and a "Try 25 mi" action | E2E |
 | AC-04 | Nearby stock | Given an invalid ZIP (e.g. 4 digits or unknown), when submitted, then an inline error shows and no request is sent | Unit + E2E |
-| AC-45 | Nearby stock | Given an album was opened on this device, when Nearby is tapped, then it opens nearby stock for that album by its real name, and Nearby shows as current; a search alone doesn't change it | Unit + E2E |
+| AC-45 | Nearby stock | Given an album was opened on this device, when Nearby is tapped, then it opens nearby stock for that album by its real name, and Nearby shows as current; a search alone doesn't change it, and neither does scanning a record and adding it to the collection | Unit + E2E |
 | AC-46 | Nearby stock | Given no album was opened yet, or it no longer exists, when Nearby is tapped, then active shops within the ZIP's radius show, closest first, each opening its shop page | API + Unit + E2E |
 | AC-47 | Search | Given words, filters (genre, years, stock nearby, LP, New, Used, highest price, used condition) or both, when the search API is asked, then only albums matching all of them return, in the picked order; with neither, popular records in stock nearby return | API |
 | AC-48 | Search | Given the Search page, when it opens or a search is typed, then the filters are hidden and results (or popular records nearby) show; when "Show filters" is pressed, they open beside the results on desktop or in a sheet on phones, and neither the title nor the button moves | Unit + E2E |

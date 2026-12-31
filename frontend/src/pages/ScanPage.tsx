@@ -4,6 +4,7 @@ import { ApiError } from '../api';
 import { useAuth } from '../AuthContext';
 import { ordinal } from '../collection';
 import { Cover } from '../components/AlbumTile';
+import { NOT_LOOKING } from '../lastAlbum';
 import { forgetPageData, peek, share } from '../pageData';
 import { BACK_CAMERA, cameraAvailable, chooseReader, grades, keepFocusing, lookupBarcode, type Detector, type ScanMatch, type ScanResult } from '../scan';
 import '../styles/scan.css';
@@ -175,7 +176,7 @@ function MatchCard({ match }: { match: ScanMatch }) {
   return <article className="scan-match" aria-labelledby={`match-${pressing.id}`}>
     <div className="scan-match__head">
       <div className="scan-match__cover"><Cover url={album.cover_url} title={album.title} /></div>
-      <div><h2 id={`match-${pressing.id}`} className="scan-match__title"><Link to={`/albums/${album.id}`}>{album.title}</Link></h2>
+      <div><h2 id={`match-${pressing.id}`} className="scan-match__title"><Link to={`/albums/${album.id}`} state={NOT_LOOKING}>{album.title}</Link></h2>
         <p className="muted">{meta}</p></div>
     </div>
     {mine ? <>
@@ -188,7 +189,7 @@ function MatchCard({ match }: { match: ScanMatch }) {
     </> : <>
       {auth.status === 'signed-in' && <p className="scan-match__status">Not in your collection{match.on_wishlist ? ' · on your wishlist' : ''}</p>}
       <div className="scan-match__actions">
-        <Link className="button button--secondary" to={`/albums/${album.id}/stores`}>Compare prices</Link>
+        <Link className="button button--secondary" to={`/albums/${album.id}/stores`} state={NOT_LOOKING}>Compare prices</Link>
         <Link className="button button--primary" to={add}>Add to collection</Link>
       </div>
     </>}

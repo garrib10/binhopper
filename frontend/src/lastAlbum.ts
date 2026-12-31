@@ -17,6 +17,12 @@ export function saveLastAlbum({ id, title, artist }: LastAlbum) {
   try { localStorage.setItem(KEY, JSON.stringify({ id, title, artist })); } catch { /* Optional persistence. */ }
 }
 
+/** Navigation state for an album page the user didn't go looking for: a barcode scan, or the app
+ *  going back to it after Add to collection. It stays on that page's place in the history, so a
+ *  reload or Back doesn't count either (rule 10). */
+export const NOT_LOOKING = { notLooking: true };
+export const isNotLooking = (state: unknown) => (state as { notLooking?: boolean } | null)?.notLooking === true;
+
 export function forgetLastAlbum() {
   try { localStorage.removeItem(KEY); } catch { /* Nothing was saved. */ }
 }

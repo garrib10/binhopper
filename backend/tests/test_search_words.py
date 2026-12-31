@@ -22,6 +22,7 @@ def test_words(text, expected):
     ('kind of blue', [('kind', False), ('blue', False)]),  # small words don't count next to others
     ('the the', [('the', True)]), ('U2', [('u2', False)]), ('R.E.M.', [('r', True), ('e', True), ('m', True)]),
     ('dark side o', [('dark', False), ('side', False)]), ('%%', []),
+    ('Nirvana (12)', [('nirvana', False)]), ('(12)', [('12', False)]),  # copied from Discogs (#353)
 ])
 def test_terms(q, expected):
     assert terms(q) == expected
@@ -77,6 +78,9 @@ def test_words_follow_every_change(client, session):
     artist.name, album.title, pressing.label = 'Unavailable artist', 'Brand New', 'Fresh Records'
     session.commit()
     assert found(client, 'old') == ([], [])
+    album.other_names = 'Known As'  # #353
+    session.commit()
+    assert found(client, 'known')[0] == ['Brand New']
     assert found(client, 'fresh')[0] == found(client, 'brand')[0] == ['Brand New']
     other = add(session, 'Someone', 'Elsewhere')[1]
     pressing.album_id = other.id

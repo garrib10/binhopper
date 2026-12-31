@@ -1,13 +1,11 @@
 """Fast search on a full catalog (#215): word tables, and indexes that hold what lists need.
 
-Adds album_words and artist_words and fills them from what's stored. No data is removed; two
+Adds album_words and artist_words. c35301 fills them from what's stored. No data is removed; two
 indexes are replaced by wider ones.
 """
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import mysql
-
-from app.search_words import analyze, index_everything
 
 revision = "c21501"
 down_revision = "c32001"
@@ -31,8 +29,6 @@ def upgrade():
     op.drop_index("ix_album_genres_genre_style", "album_genres")
     op.create_index("ix_pressings_album_format", "pressings", ["album_id", "format", "api_fetched_at"])
     op.drop_index("ix_pressings_album_id", "pressings")
-    index_everything(op.get_bind())
-    analyze(op.get_bind())
 
 
 def downgrade():

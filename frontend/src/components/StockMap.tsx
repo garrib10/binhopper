@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import type { NearbyStockResponse, NearbyStore } from '../api';
-import { ShopMap } from './ShopMap';
+import { ShopMap, type Chosen } from './ShopMap';
 import { freshnessLine, StockPrice } from './StoreCard';
 
 /** Shops with the album, numbered like the list; choosing one shows its stock (Nearby stock rule 11). */
 export function StockMap({ data, chosen, onChoose }: {
-  data: NearbyStockResponse; chosen: number | null; onChoose: (listingId: number | null) => void;
+  data: NearbyStockResponse; chosen: Chosen | null; onChoose: (chosen: Chosen | null) => void;  // by listing
 }) {
   const pins = useMemo(() => data.stores.map((s) => ({ id: s.listing_id, name: s.store_name, lat: s.lat, lng: s.lng })), [data.stores]);
   return <section className="stock-map-panel" aria-label={`Map of shops within ${data.radius_mi} miles of ZIP ${data.zip}`}>

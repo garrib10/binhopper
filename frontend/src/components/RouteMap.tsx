@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { RouteStop } from '../route';
 import { PopupActions } from './StockMap';
-import { ShopMap } from './ShopMap';
+import { ShopMap, type Chosen } from './ShopMap';
 
 type MapStop = Pick<RouteStop, 'store_id' | 'lat' | 'lng' | 'name' | 'leg_mi'>;
 
@@ -9,7 +9,7 @@ type MapStop = Pick<RouteStop, 'store_id' | 'lat' | 'lng' | 'name' | 'leg_mi'>;
  *  stop shows its card, with `note` as its tag ("2 from your wishlist"). */
 export function RouteMap<S extends MapStop>({ start, stops, zip, note, chosen, onChoose }: {
   start: [number, number]; stops: S[]; zip: string; note: (stop: S) => string | null;
-  chosen: number | null; onChoose: (storeId: number | null) => void;
+  chosen: Chosen | null; onChoose: (chosen: Chosen | null) => void;  // by shop
 }) {
   const pins = useMemo(() => stops.map((s) => ({ id: s.store_id, name: s.name, lat: s.lat, lng: s.lng })), [stops]);
   const card = (id: number) => {

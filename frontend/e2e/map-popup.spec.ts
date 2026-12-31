@@ -100,6 +100,92 @@ test('#291 keyboard: Enter opens the card and moves to it, Escape closes it and 
   await expect(pin(page, 3)).toBeFocused();
 });
 
+const number = (page: Page, n: number, name: string) => page.getByRole('button', { name: `${n}. Show ${name} on the map` });
+const onScreen = (page: Page, selector: string) => page.locator(selector).evaluate((el) => {
+  const r = el.getBoundingClientRect(); return r.top >= -1 && r.bottom <= window.innerHeight + 1; });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`#337 a shop's number in the list chooses its pin, and the page goes to the map (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await open(page);
+    const third = number(page, 3, 'Third Side Vinyl');
+    await third.scrollIntoViewIfNeeded();
+    if (phone(page)) await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));  // the map is off screen
+    const size = (await third.boundingBox())!;
+    expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(43.5);
+    await third.click();
+    await expect(card(page, 'Third Side Vinyl')).toBeFocused();
+    await expect(pin(page, 3)).toHaveClass(/shop-marker--chosen/);
+    await expect(third).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.store-card[aria-current]')).toContainText('Third Side Vinyl');
+    await expect.poll(() => onScreen(page, '.stock-map')).toBe(true);
+    await expect.poll(() => onScreen(page, '.shop-popup__card')).toBe(true);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    await number(page, 1, 'Waxwing Records').click();  // straight on to another
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect(card(page, 'Waxwing Records')).toBeFocused();
+    await expect(page.locator('.shop-marker--chosen')).toHaveText('1');
+    await expect(third).toHaveAttribute('aria-expanded', 'false');
+
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.locator('.store-card[aria-current], .shop-marker--chosen')).toHaveCount(0);
+    await pin(page, 3).click();  // a pin still outlines its card
+    await expect(page.locator('.store-card[aria-current]')).toContainText('Third Side Vinyl');
+  });
+}
+
+test('#337 keyboard: Enter on a number opens the card, Escape goes back to the number', async ({ page }) => {
+  await open(page);
+  const third = number(page, 3, 'Third Side Vinyl');
+  await third.focus();
+  await page.keyboard.press('Enter');
+  await expect(card(page, 'Third Side Vinyl')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(third).toBeFocused();
+  await expect(third).toBeInViewport();
+});
+
+test('#337 a number brings a pin that was dragged out of sight back into the map', async ({ page }) => {
+  await open(page);
+  const map = (await page.locator('.stock-map').boundingBox())!;
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.move(map.x + 80, map.y + 120);
+    await page.mouse.down();
+    await page.mouse.move(map.x + map.width - 10, map.y + 120, { steps: 5 });
+    await page.mouse.up();
+  }
+  await expect.poll(() => inside(page, '.shop-marker', '.stock-map')).toBe(false);
+  await number(page, 1, 'Waxwing Records').click();
+  await expect(card(page, 'Waxwing Records')).toBeVisible();
+  await expect.poll(() => inside(page, '.shop-marker--chosen', '.stock-map')).toBe(true);
+});
+
+test('#337 a new radius after choosing by number leaves the focus on the radius', async ({ page }) => {
+  await open(page);
+  await number(page, 1, 'Waxwing Records').click();
+  await expect(card(page, 'Waxwing Records')).toBeFocused();
+  await page.getByRole('button', { name: '50 mi' }).click();
+  await expect(page.getByText(/^50 mi radius/)).toBeVisible();
+  await expect(card(page, 'Waxwing Records')).toBeVisible();
+  await expect(page.getByRole('button', { name: '50 mi' })).toBeFocused();
+});
+
+test('#337 the route pages work the same way', async ({ page }) => {
+  await fakeApi(page);
+  for (const [path, name] of [['/wishlist/route', route.fewest.stops[1].name], ['/record-store-day/route', dropRoute.stops[1].name]] as const) {
+    await page.goto(path);
+    await number(page, 2, name).click();
+    await expect(card(page, name)).toBeFocused();
+    await expect(page.locator('.route-stop[aria-current]')).toContainText(name);
+    await expect(page.locator('.shop-marker--chosen')).toHaveText('2');
+    await expect.poll(() => onScreen(page, '.stock-map')).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(number(page, 2, name)).toBeFocused();
+  }
+});
+
 test('#291 pins never cover each other, at any zoom, even at the same address', async ({ page }) => {
   await open(page, [...NEARBY, shop(4, 'Upstairs Records', 40.742, -74.0), shop(5, 'Basement Records', 40.742, -74.0)]);
   const apart = async () => {

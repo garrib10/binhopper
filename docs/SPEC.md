@@ -183,7 +183,8 @@ Mockups: `design/mockups/rsd/` (#57). Works signed out, except your own list.
 11. **Choosing a pin** (#291; mockups `design/mockups/map/`) shows that shop's card: name, distance, area, quantity, condition, price, the freshness line or warning (rule 5), **View shop** and **Directions**. Discogs copies link their listing with "Data provided by Discogs."
    - On computers the card opens above the pin, inside the map. On phones it joins the bottom of the map, so it never covers it.
    - The chosen pin gets a thin white outline and stays the same size; the others are plain. Its card in the list is outlined too.
-   - Opening a card moves the keyboard and screen readers to it. Close or Escape goes back to the pin.
+   - A shop's number in the list is a button that chooses its pin (#337), the same as tapping the pin. The page scrolls to the map when it's off screen, and a pin outside the shown part of the map is brought into view. A shop without a place on the map keeps a plain number. The rest of the card isn't a button: it has its own links.
+   - Opening a card moves the keyboard and screen readers to it. Close or Escape goes back to what opened it: the pin, or the number in the list.
    - The nearby map shows only the numbered shop pins and the radius circle: no dot for the ZIP, no lines. Pins that would cover each other are drawn apart; zooming in brings them to their real places.
    - The route maps (Crate-digging route, Record Store Day) work the same way, plus a dot under the pins where the route starts, the route's line, and a short line from a moved pin to its real place: the card shows the stop number, the miles and how many of your records are there.
 

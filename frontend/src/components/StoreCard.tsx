@@ -3,6 +3,7 @@ import type { NearbyStore, OtherShop } from '../api';
 import { fetchListing } from '../handoff';
 import { loadsOnIntent } from '../pageData';
 import { fetchListing as fetchStockReport } from '../reports';
+import { ShopNumber } from './ShopNumber';
 
 /** "2 hr ago", "9 days ago" (mockup StaleStock.dc.html); the API sends naive UTC times. */
 export function age(iso: string | null | undefined, now = Date.now()): string | null {
@@ -41,6 +42,8 @@ interface Props {
   now?: number;
   /** Its pin is chosen on the map. */
   chosen?: boolean;
+  /** Choose its pin, from its number's button. Left out when it has no pin. */
+  onShow?: (button: HTMLElement) => void;
 }
 
 /** Call and Directions, shared by stock cards and call-to-check cards. */
@@ -58,14 +61,12 @@ function ShopActions({ name, phone, lat, lng, callLabel }: {
   );
 }
 
-export function StoreCard({ store, index, now = Date.now(), chosen = false }: Props) {
+export function StoreCard({ store, index, now = Date.now(), chosen = false, onShow }: Props) {
   const stale = store.freshness === 'out_of_date';
   return (
     <li className={`store-card store-card--${store.freshness}`} aria-current={chosen || undefined}>
       <div className="store-card__row">
-        <span className="store-card__pin" aria-hidden="true">
-          {index + 1}
-        </span>
+        <ShopNumber n={index + 1} name={store.store_name} chosen={chosen} onShow={onShow} />
         <div className="store-card__info">
           <h3 className="store-card__name"><Link to={`/stores/${store.store_id}`}>{store.store_name}</Link></h3>
           <p className="store-card__meta">

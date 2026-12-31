@@ -4,6 +4,9 @@ import { RADII, type Radius } from '../api';
 import { LocationControls } from '../components/LocationControls';
 import { ListPlaceholder } from '../components/ListPlaceholder';
 import { RouteMap } from '../components/RouteMap';
+import { hasPin } from '../components/mapTiles';
+import type { Chosen } from '../components/ShopMap';
+import { ShopNumber } from '../components/ShopNumber';
 import { fetchListing } from '../handoff';
 import { loadLocation, saveLocation } from '../location';
 import { loadsOnIntent, peek, share } from '../pageData';
@@ -24,7 +27,7 @@ export function RoutePage() {
   const [error, setError] = useState<{ message: string; canRetry: boolean } | null>(null);
   const [busy, setBusy] = useState(true);
   const [attempt, setAttempt] = useState(0);
-  const [chosen, setChosen] = useState<number | null>(null);  // the stop picked on the map
+  const [chosen, setChosen] = useState<Chosen | null>(null);  // the stop picked on the map or by its number
   useEffect(() => {
     const controller = new AbortController();
     setBusy(true); setError(null);
@@ -62,7 +65,8 @@ export function RoutePage() {
         <RouteMap start={[data.start_lat, data.start_lng]} stops={plan.stops} zip={data.zip} note={(s) => `${s.finds.length} from your wishlist`} chosen={chosen} onChoose={setChosen} />
         <div className="route-stops-panel">
           <h2 className="sr-only">Stops</h2>
-          <ol className="route-stops">{plan.stops.map((stop, i) => <Stop key={stop.store_id} stop={stop} n={i + 1} chosen={stop.store_id === chosen} />)}</ol>
+          <ol className="route-stops">{plan.stops.map((stop, i) => <Stop key={stop.store_id} stop={stop} n={i + 1} chosen={stop.store_id === chosen?.id}
+            onShow={hasPin([data.start_lat, data.start_lng], stop) ? (from) => setChosen({ id: stop.store_id, from }) : undefined} />)}</ol>
           {plan.left_out.length > 0 && <section className="route-left-out" aria-labelledby="left-out-heading">
             <h2 id="left-out-heading">Not on this route</h2>
             <ul>{leftOutLines(plan.left_out, data.radius_mi).map((line) => <li key={line}>{line}</li>)}</ul>
@@ -75,13 +79,13 @@ export function RoutePage() {
   </main>;
 }
 
-function Stop({ stop, n, chosen }: { stop: RouteStop; n: number; chosen: boolean }) {
+function Stop({ stop, n, chosen, onShow }: { stop: RouteStop; n: number; chosen: boolean; onShow?: (button: HTMLElement) => void }) {
   const today = todayLine(stop.hours_week);
   const closed = today === 'Closed today' || today === 'Closed now';
   const digits = stop.phone?.replace(/[^+\d]/g, '');
   const old = stop.finds.some((f) => f.out_of_date);
   return <li className="route-stop" aria-current={chosen || undefined}>
-    <span className="store-card__pin" aria-hidden="true">{n}</span>
+    <ShopNumber n={n} name={stop.name} chosen={chosen} onShow={onShow} />
     <div className="route-stop__info">
       <h3 className="store-card__name"><Link to={`/stores/${stop.store_id}`}>{stop.name}</Link></h3>
       <p className="muted">{stop.leg_mi} mi {n === 1 ? 'from your start' : 'from the last stop'}{today && <> · <span className={closed ? 'route-stop__closed' : undefined}>{today}</span></>}</p>

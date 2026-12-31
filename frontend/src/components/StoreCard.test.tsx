@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { it, expect } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { it, expect, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { OtherShopCard, StoreCard } from './StoreCard';
 import type { NearbyStore, OtherShop } from '../api';
@@ -52,4 +53,17 @@ it('StaleStock: verified says when, and reported-missing says how many people', 
   expect(screen.getByText('Verified on the shelf 2 hr ago')).toBeVisible();
   expect(screen.getByText("Reported missing today: 2 people didn't find it")).toBeVisible();
   expect(screen.getAllByRole('link', { name: /Report stock/ })).toHaveLength(2);
+});
+
+it("#337 a shop's number is a button that chooses its pin; without a pin it's a plain number", async () => {
+  const onShow = vi.fn();
+  const { rerender } = render(<MemoryRouter><ol><StoreCard store={base} index={1} chosen onShow={onShow} /></ol></MemoryRouter>);
+  const number = screen.getByRole('button', { name: '2. Show Groove Merchant on the map' });
+  expect(number).toHaveTextContent('2');
+  expect(number).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.click(number);
+  expect(onShow).toHaveBeenCalledExactlyOnceWith(number);
+  rerender(<MemoryRouter><ol><StoreCard store={base} index={1} /></ol></MemoryRouter>);
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByText('2')).toBeInTheDocument();
 });

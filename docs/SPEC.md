@@ -124,7 +124,7 @@ One page: a search box, with filters you can show or hide (#256, #276; layouts i
 
 ### Artist page
 
-1. Shows photo, genres, origin, a short bio with "Read full bio," and Follow.
+1. Shows photo, genres, origin, and a short bio with "Read full bio." Only shops can be followed, not artists.
 2. Discography is grouped Studio / Live / Compilations, oldest first. Each album shows a "N nearby" or "Not nearby" badge.
 
 ### Album page
@@ -184,8 +184,8 @@ Mockups: `design/mockups/rsd/` (#57). Works signed out, except your own list.
    - On computers the card opens above the pin, inside the map. On phones it joins the bottom of the map, so it never covers it.
    - The chosen pin gets a thin white outline and stays the same size; the others are plain. Its card in the list is outlined too.
    - Opening a card moves the keyboard and screen readers to it. Close or Escape goes back to the pin.
-   - Pins that would cover each other are drawn apart, each with a line to where the shop really is.
-   - The route maps (Crate-digging route, Record Store Day) work the same way: the card shows the stop number, the miles and how many of your records are there.
+   - The nearby map shows only the numbered shop pins and the radius circle: no dot for the ZIP, no lines. Pins that would cover each other are drawn apart; zooming in brings them to their real places.
+   - The route maps (Crate-digging route, Record Store Day) work the same way, plus a dot under the pins where the route starts, the route's line, and a short line from a moved pin to its real place: the card shows the stop number, the miles and how many of your records are there.
 
 ### Locate, hold, buy
 

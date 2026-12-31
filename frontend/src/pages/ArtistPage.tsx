@@ -30,7 +30,6 @@ export function ArtistPage() {
   const bio = artist.bio ?? '';
   return <main id="content" className="catalog-page artist-page"><aside className="artist-profile"><Cover key={artist.id} url={artist.image_url} title={artist.name} portrait />
     <h1 className="display">{artist.name}</h1><p className="muted">{artist.genres.join(' · ')}{artist.genres.length ? ' · ' : ''}{artist.origin ?? 'Origin unavailable'}</p>
-    <button className="button button--disabled" disabled>Sign in to follow</button>
     <Link className="artist-search-link" to={`/search?q=${encodeURIComponent(artist.name)}`}>Find records nearby</Link>
     <section aria-labelledby="bio-heading"><h2 className="eyebrow" id="bio-heading">About</h2><p id="artist-bio" className="artist-bio">{bio ? (full || bio.length <= 220 ? bio : `${bio.slice(0, 220).trimEnd()}…`) : 'Biography unavailable.'}</p>
       {bio.length > 220 && <button className="text-button" aria-expanded={full} aria-controls="artist-bio" onClick={() => setFull(!full)}>{full ? 'Show less' : 'Read full bio'}</button>}</section>

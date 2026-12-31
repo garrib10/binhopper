@@ -139,14 +139,15 @@ def id_in(pattern: bytes, identifiers):
 def read_albums(path):
     """The Discogs master ids in a list of albums to import (docs/CATALOG.md); the names are for people."""
     with path.open(newline="", encoding="utf-8-sig") as source:
-        reader = csv.DictReader(source)
+        reader = csv.DictReader(source, strict=True)
         if reader.fieldnames != ALBUM_COLUMNS:
             raise ValueError(f"The columns must be {','.join(ALBUM_COLUMNS)}")
         albums = set()
-        for line, row in enumerate(reader, 2):
+        for row in reader:
             identifier = number(row["discogs_master_id"])
-            if not identifier or identifier in albums or not row["artist"] or not row["title"] or None in row:
-                raise ValueError(f"Line {line}: needs a new Discogs master id, an artist and a title")
+            named = None not in row and all((row[name] or "").strip() for name in ("artist", "title"))
+            if not identifier or identifier in albums or not named or "\n" in row["artist"] + row["title"]:
+                raise ValueError(f"Line {reader.line_num}: needs a new Discogs master id, an artist and a title")
             albums.add(identifier)
     if not albums:
         raise ValueError("No albums in the list")
@@ -304,7 +305,7 @@ class Importer:
     def __init__(self, s, staged):
         self.s, self.staged = s, staged
         self.artists = {}  # Discogs id -> row id, for what this run has stored
-        self.albums = {}  # Discogs master id -> [row id, has tracks, has a year, type]
+        self.albums = {}  # Discogs master id -> [row id, has tracks, has a year, pressings, live ones, compilations]
         self.counts = {"artists": 0, "masters": 0, "releases": 0}
         self.skipped = 0
 
@@ -354,12 +355,12 @@ class Importer:
         self.add_artists(dict(fields["artist"] for fields in albums.values()))
         wanted = {identifier: dict(artist_id=self.artists[fields["artist"][0]], title=fields["title"],
                                    year=fields["year"], tracklist=fields["tracklist"], api_fetched_at=None,
-                                   **({"release_type": fields["kind"]} if fields["kind"] else {}))
+                                   **({"release_type": fields["kind"]} if identifier < 0 and fields["kind"] else {}))
                   for identifier, fields in albums.items()}
         ids, old = sync(self.s, Album, "discogs_master_id", wanted)
         for identifier, fields in wanted.items():
-            self.albums[identifier] = [ids[identifier], bool(fields["tracklist"]), bool(fields["year"]),
-                                       fields.get("release_type")]
+            self.albums[identifier] = [ids[identifier], bool(fields["tracklist"]), bool(fields["year"]), 0, 0, 0]
+            self.count_type(identifier, albums[identifier]["kind"])
         self.set_genres({ids[k]: genres[k] for k in wanted}, {ids[k] for k in old})
         self.counts["masters"] += len(wanted)
 
@@ -401,12 +402,25 @@ class Importer:
             new["tracklist"] = played
         if not known[2] and (year := released_year(node)):
             new["year"] = year
-        if (kind := release_type(node)) and kind != known[3]:
-            new["release_type"] = kind
+        self.count_type(identifier, release_type(node))
         if new:
             self.s.execute(update(Album).where(Album.id == known[0]).values(**new))
-            self.albums[identifier] = [known[0], known[1] or "tracklist" in new, known[2] or "year" in new,
-                                       new.get("release_type", known[3])]
+            known[1:3] = known[1] or "tracklist" in new, known[2] or "year" in new
+
+    def count_type(self, identifier, kind):
+        known = self.albums[identifier]
+        known[3] += 1
+        known[4] += kind == "Live"
+        known[5] += kind == "Compilations"
+
+    def set_types(self):
+        """An album is live or a compilation when most of its pressings say so: one odd pressing doesn't count."""
+        types = [(identifier, "Compilations" if 2 * compilations > pressings else "Live" if 2 * live > pressings else "Studio")
+                 for identifier, (_, _, _, pressings, live, compilations) in self.albums.items()]
+        for start in range(0, len(types), BATCH):
+            sync(self.s, Album, "discogs_master_id",
+                 {identifier: {"release_type": kind} for identifier, kind in types[start:start + BATCH]})
+            self.s.commit()
 
 
 def import_path(s, path: Path, limit: int | None = None, say=lambda _: None, only: Filter = EVERYTHING):
@@ -447,11 +461,12 @@ def import_path(s, path: Path, limit: int | None = None, say=lambda _: None, onl
                     break
             if batch:
                 importer.add(batch)
+            importer.set_types()
         finally:
             staged.db.close()
     if left_out:
         say(f"Left out {left_out:,} vinyl releases you didn't ask for")
-    if missing := only.albums - importer.albums.keys():
+    if taken != limit and (missing := only.albums - importer.albums.keys()):
         say(f"No release to import for {len(missing)} of the listed albums: {', '.join(map(str, sorted(missing)))}")
     if importer.skipped:
         say(f"Skipped {importer.skipped:,} releases that can't be read or have no artist id")
@@ -475,7 +490,7 @@ def main():
     path = Path(__file__).resolve().parents[1] / "tests/fixtures/discogs_cc0" if args.sample else args.path
     try:
         albums = read_albums(args.albums) if args.albums else frozenset()
-    except (OSError, ValueError) as problem:
+    except (OSError, ValueError, csv.Error) as problem:
         parser.error(f"--albums: {problem}")
     with SessionLocal() as session:
         print(import_path(session, path, args.limit, say=lambda text: print(text, flush=True),

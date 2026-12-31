@@ -162,6 +162,91 @@ test('#337 a number brings a pin that was dragged out of sight back into the map
   await expect.poll(() => inside(page, '.shop-marker--chosen', '.stock-map')).toBe(true);
 });
 
+/** Nothing is drawn over the middle of it. */
+const uncovered = (target: ReturnType<Page['locator']>) => target.evaluate((el) => {
+  const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+
+test('#337 a number never brings its pin in under the zoom buttons', async ({ page }) => {
+  await open(page);
+  const map = (await page.locator('.stock-map').boundingBox())!;
+  const at = (await pin(page, 1).boundingBox())!;
+  await page.mouse.move(map.x + map.width - 20, map.y + 150);
+  await page.mouse.down();
+  await page.mouse.move(map.x + map.width - 20 - (at.x - map.x) + 10, map.y + 150 - (at.y - map.y) + 30, { steps: 5 });  // the pin goes to the top left corner
+  await page.mouse.up();
+  await expect.poll(() => uncovered(pin(page, 1))).toBe(false);
+  await number(page, 1, 'Waxwing Records').click();
+  await expect(card(page, 'Waxwing Records')).toBeFocused();
+  await expect.poll(() => uncovered(pin(page, 1))).toBe(true);
+});
+
+test('#337 closing the card shows the number again, not hidden by the bottom bar', async ({ page }) => {
+  test.skip(!phone(page), 'computers have no bottom bar');
+  for (const height of [664, 690, 720]) {  // an iPhone's window with Safari's toolbars showing
+    await page.setViewportSize({ width: 390, height });
+    await open(page);
+    const second = number(page, 2, 'Needle & Groove');
+    await second.focus();
+    await page.keyboard.press('Enter');
+    await expect(card(page, 'Needle & Groove')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(second).toBeFocused();
+    expect(await uncovered(second), `${height} px high`).toBe(true);
+  }
+});
+
+test('#337 on a phone held sideways, a number still shows its pin', async ({ page }) => {
+  test.skip(!phone(page), 'a phone case');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await open(page);
+  await number(page, 3, 'Third Side Vinyl').click();
+  await expect(card(page, 'Third Side Vinyl')).toBeFocused();
+  await expect.poll(() => onScreen(page, '.shop-marker--chosen')).toBe(true);
+});
+
+test('#337 a chosen shop that leaves the results and comes back is shown again', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  await page.route('**/api/albums/*/stock?*', (r) => { const radius = Number(new URL(r.request().url()).searchParams.get('radius'));
+    return r.fulfill({ json: { album_id: 1, zip: '10011', radius_mi: radius, center_lat: 40.74, center_lng: -74, stores: radius === 10 ? NEARBY.slice(0, 1) : NEARBY, nearest_outside_mi: null } }); });
+  await pin(page, 3).click();
+  await page.getByRole('button', { name: '10 mi' }).click();
+  await expect(page.locator('.shop-marker')).toHaveCount(1);
+  await page.getByRole('button', { name: '25 mi' }).click();
+  await expect(page.locator('.shop-marker')).toHaveCount(3);
+  await expect(card(page, 'Third Side Vinyl')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('#337 a chosen stop survives switching between the two routes', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await fakeApi(page);
+  await page.goto('/wishlist/route?stops=most');
+  const last = route.most.stops.length;
+  await pin(page, last).click();
+  await page.getByRole('button', { name: 'Fewest stops' }).click();
+  await expect(page.locator('.shop-marker')).toHaveCount(route.fewest.stops.length);
+  await page.getByRole('button', { name: 'Most wishlist finds' }).click();
+  await expect(page.locator('.shop-marker')).toHaveCount(last);
+  await expect(card(page, route.most.stops[last - 1].name)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('#337 a card keeps the focus when new results redraw the map under it', async ({ page }) => {
+  await open(page);
+  await page.route('**/api/albums/*/stock?*', async (r) => { await new Promise((done) => setTimeout(done, 1500));
+    await r.fulfill({ json: { album_id: 1, zip: '10011', radius_mi: 50, center_lat: 40.74, center_lng: -74, stores: NEARBY, nearest_outside_mi: null } }); });
+  await page.getByRole('button', { name: '50 mi' }).click();
+  await number(page, 1, 'Waxwing Records').click();
+  await expect(card(page, 'Waxwing Records')).toBeFocused();
+  await expect(page.getByText(/^50 mi radius/)).toBeVisible();
+  await expect(card(page, 'Waxwing Records')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('#337 a new radius after choosing by number leaves the focus on the radius', async ({ page }) => {
   await open(page);
   await number(page, 1, 'Waxwing Records').click();

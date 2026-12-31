@@ -15,7 +15,8 @@
 .stock-map[data-card='below'] { border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 .shop-popup--below { border: 1px solid var(--color-border-strong); border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: var(--color-surface); }
 .shop-popup__card { display: flex; flex-direction: column; gap: var(--space-2); padding: 14px; color: var(--color-text); font-family: var(--font-body); font-size: var(--text-sm); line-height: 1.4;
-  overflow-wrap: anywhere; scroll-margin-bottom: 96px; }  /* clear of the phone's bottom bar */
+  overflow-wrap: anywhere; }
+@media (max-width: 899px) and (min-height: 480px) { .shop-popup__card, .shop-number, .shop-marker { scroll-margin-bottom: 96px; } }  /* clear of the phone's bottom bar */
 .shop-popup__card:focus { outline: none; }
 .stock-map .shop-popup__card p, .shop-popup__card p { margin: 0; }
 .shop-popup__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }

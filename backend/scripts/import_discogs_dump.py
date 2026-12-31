@@ -492,8 +492,11 @@ def import_path(s, path: Path, limit: int | None = None, say=lambda _: None, onl
                 say("Reading names for the artists' bios")
                 mentioned = staged.ids_in_bios()
                 for kind, rows in (("artists", artist_rows), ("masters", master_rows)):
-                    staged.fill(kind, rows(files[kind], mentioned[kind] - staged.get(kind, mentioned[kind]).keys()))
-            if "labels" in files:
+                    if missing := mentioned[kind] - staged.get(kind, mentioned[kind]).keys():
+                        staged.fill(kind, rows(files[kind], missing))
+            if "labels" not in files:
+                say("No labels file: a label that a bio links to by number reads \"a label\"")
+            elif mentioned["labels"] or not only.albums:
                 staged.fill("labels", label_rows(files["labels"], mentioned["labels"] if only.albums else None))
             say("Reading releases")
             importer, batch, taken, left_out, began = Importer(s, staged, only.albums), [], 0, 0, time.monotonic()

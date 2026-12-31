@@ -1,4 +1,5 @@
 """Artist bios without Discogs' codes (#355)."""
+import time
 from datetime import timedelta
 
 import pytest
@@ -30,6 +31,10 @@ NAMES = {"artists": {46481: "John Lennon"}, "masters": {28578: "Free Jazz"}, "la
     ("born Saul [Slash] Hudson [passed away 1987], side [A1]", "born Saul [Slash] Hudson [passed away 1987], side [A1]"),
     # Codes that were cut off or never closed.
     ("[b]Open and [a=Unclosed", "Open and Unclosed"), ("cut [a464", "cut"), ("cut [url=http://exam", "cut"), ("stray[/url] [/b]", "stray"),
+    ("[a=] x [quote=Bob]hi[/quote]", "x hi"), ("[url=http://a.com/x[1]]T[/url]", "T"),
+    ("[M=28578], [R=12]", "Free Jazz, a record"),
+    ("\"Hello\"[a9]\"World\" and '[a9]'s", "\"Hello\"another artist\"World\" and 'another artist's"),
+    ("[a" + "9" * 5000 + "] and [m=99999999999999999999]", "another artist and an album"),  # too long to be ids
     ("<script>alert(1)</script>", "<script>alert(1)</script>"),  # shown as text by the page
     ("", ""), (None, None),
 ])
@@ -38,7 +43,21 @@ def test_plain_bio(bio, plain):
     assert plain_bio(plain, NAMES) == plain  # again changes nothing
 
 
+def test_a_name_that_looks_like_a_code_stays():
+    assert plain_bio("[a1] made [m2]", {"artists": {1: "Foo [m9] Bar"}, "masters": {2: "Rio [b]"}}) == "Foo [m9] Bar made Rio [b]"
+
+
+@pytest.mark.parametrize("piece", ["[url]", "[url=", "[url=a ", "[a=", "[a=x", "[a=x [y", "[b]", "\"[i]", "'", "[", "[a1", "[a1]", "[quote=x"])
+def test_a_broken_bio_is_not_slow(piece):  # it's cleaned on each visit when it came from the API
+    bio = (piece * 65000)[:65000]
+    began = time.perf_counter()
+    plain_bio(bio, {})
+    ids_in(bio)
+    assert time.perf_counter() - began < 2  # the first version took up to 15 seconds
+
+
 def test_ids_in():
+    assert ids_in("[a" + "1" * 20 + "]")["artists"] == set()
     assert ids_in("[a1] [a=2] [l3] [m=4] [m5] [r6]") == {"artists": {1}, "labels": {3}, "masters": {4, 5}, "releases": {6}}
     assert not any(ids_in(None).values())
 
@@ -54,7 +73,8 @@ LABELS = ('<labels>\n<label><id>7</id><name>Rock &amp; Roll (2)</name><sublabels
 def test_the_import_stores_bios_with_names(session, load, tmp_path, only, labels, on):  # noqa: F811
     if labels:
         (tmp_path / "labels.xml").write_text(labels, encoding="utf-8")
-    load(*DUMP, only=only)
+    _, said = load(*DUMP, only=only)
+    assert any("No labels file" in text for text in said) == (labels is None)
     assert dict(session.execute(select(Artist.name, Artist.bio)).all()) == {
         "One": f"By Two and Tool, on {on}, after Second, another artist."}
     sent = writes(session)

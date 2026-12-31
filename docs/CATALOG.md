@@ -105,7 +105,9 @@ left out; the Discogs id tells artists apart (#353).
 artists and masters files, and in the **labels** file if it's in the same folder (`discogs_YYYYMM01_labels.xml.gz`, under
 100 MB; optional), and stores plain text. An id it can't name becomes "another artist", "a label", "an album" or "a
 record". Bios stored before this, or fetched from the API, are cleaned when the artist page shows them, with the names
-the database has. Importing again gives them their full names.
+the database has. Importing again gives them their full names, so do that soon
+after deploying this. Keep the labels file in the folder every time: an import without it says so, and turns label names
+back into "a label".
 
 Discogs limits dump downloads. After HTTP 429, wait as long as its `Retry-After` header says, and
 fetch one file at a time. Run one importer at a time, separately from the worker, and take a backup before a

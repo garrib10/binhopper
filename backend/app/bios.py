@@ -5,38 +5,54 @@ from app.search_words import without_number
 
 KINDS = {"a": "artists", "l": "labels", "m": "masters", "r": "releases"}
 UNKNOWN = {"artists": "another artist", "labels": "a label", "masters": "an album", "releases": "a record"}
-# [a46481], [m=27457] and [r=1222236] hold an id. An artist or label after "=" is a name: [a=311] is the band.
-BY_ID = re.compile(r"\[(?:([alrm])|([mr])=)(\d+)\]")  # small letters only: "[A1]" can be a side
-QUOTED = re.compile(r"([\"“”'‘’])((?:\[[biusBIUS]\])*)" + BY_ID.pattern + r"((?:\[/[biusBIUS]\])*)([\"“”'‘’])")
-BY_NAME = re.compile(r"\[[almru]=((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]", re.I)
-LINK = re.compile(r"\[url(?:=[^\]\n]*)?\](.*?)\[/url\]", re.I | re.S)
-# What's left over: bold and italic, and codes that were never closed.
-LEFTOVER = re.compile(r"\[/?(?:[bius]|url|img|quote)\]|\[(?:url|img)=[^\]\s]*\]?|\[[almru]=|\[[almr]\d*$", re.I)
+LONGEST_ID = 9  # digits; more isn't an id, and a database can't look it up
+
+# [a46481], [m=27457] and [r=1222236] hold an id. An artist or label after "=" is a name: [a=311] is the band. Without
+# "=" only small letters count: "[A1]" can be a side.
+ID = r"\[(?:[alrm]|[mrMR]=)\d+\]"
+INSIDE = r"(?:[^\[\]\n]|\[[^\[\]\n]*\])"  # text that may hold a pair of brackets
+STYLE = r"(?:\[/?[biusBIUS]\])*"
+# One pass, so a name that's put in isn't read as a code itself. Every part stops at the next bracket: a bio full of
+# codes that never close stays fast.
+CODE = re.compile("|".join([
+    rf"(?<!\w)(?:\"{STYLE}{ID}{STYLE}\"|“{STYLE}{ID}{STYLE}”|'{STYLE}{ID}{STYLE}'|‘{STYLE}{ID}{STYLE}’)(?!\w)",
+    ID,
+    rf"\[[almruALMRU]=(?P<name>{INSIDE}+)\]",
+    rf"(?i:\[/?(?:url|img|quote)(?:={INSIDE}*)?\]|\[/?[bius]\])",
+    r"(?i:\[(?:url|img|quote)=[^\[\]\s]*|\[[almru]=\]?)|\[[almr]\d*$",  # cut off, or never closed
+]))
+ONE_ID = re.compile(ID)
+
+
+def parts(code):
+    """("artists", 46481) for "[a46481]"; the id is None when it's too long to be one."""
+    digits = re.sub(r"\D", "", code)
+    return KINDS[code[1].lower()], int(digits) if len(digits) <= LONGEST_ID else None
 
 
 def ids_in(bio):
     """The Discogs ids a bio mentions: {"artists": {46481}, ...}."""
     found = {kind: set() for kind in KINDS.values()}
-    for match in BY_ID.finditer(bio or ""):
-        found[KINDS[match[1] or match[2]]].add(int(match[3]))
+    for code in ONE_ID.findall(bio or ""):
+        kind, identifier = parts(code)
+        if identifier is not None:
+            found[kind].add(identifier)
     return found
 
 
 def plain_bio(bio, names):
     """The bio without codes. `names`: {"artists": {46481: "John Lennon"}, ...}; an id that isn't there gets a
     general word, so the sentence still reads. Ordinary brackets stay."""
-    if not bio:
-        return bio
+    def plain(match):
+        if match["name"]:
+            return without_number(match["name"])
+        code = ONE_ID.search(match[0])
+        if not code:
+            return ""
+        kind, identifier = parts(code[0])
+        name = names.get(kind, {}).get(identifier)
+        if not name:
+            return UNKNOWN[kind]  # without quotes: the song "a record" would read oddly
+        return name if match[0] == code[0] else f"{match[0][0]}{name}{match[0][-1]}"
 
-    def known(kind, identifier):
-        return names.get(KINDS[kind], {}).get(int(identifier))
-
-    def unquoted(match):  # his song "a record" would read oddly in quotes
-        kind = match[3] or match[4]
-        return match[0] if known(kind, match[5]) else UNKNOWN[KINDS[kind]]
-
-    text = LINK.sub(lambda match: match[1], bio)
-    text = QUOTED.sub(unquoted, text)
-    text = BY_ID.sub(lambda match: known(match[1] or match[2], match[3]) or UNKNOWN[KINDS[match[1] or match[2]]], text)
-    text = BY_NAME.sub(lambda match: without_number(match[1]), text)
-    return LEFTOVER.sub("", text).strip()
+    return CODE.sub(plain, bio).strip() if bio else bio

@@ -25,7 +25,7 @@ Missing tracklists are filled from a vinyl release with its original side positi
 1. Open https://data.discogs.com/ and choose the same monthly artists, masters and releases
    dumps. Use the site's download links and checksum file. Direct anonymous S3 listing
    may be denied. Example URL pattern: `https://data.discogs.com/?download=data/YYYY/discogs_YYYYMM01_releases.xml.gz`.
-2. Download all three `.xml.gz` files to a local directory with adequate free disk space;
+2. Download all three `.xml.gz` files (and labels, for names in artists' bios) to a local directory with adequate free disk space;
    verify the published checksums. Do not commit full dumps or download them in CI.
 3. Back up the destination database, migrate, then run from backend:
 
@@ -100,6 +100,14 @@ a time, each batch with its own commit. If it stops part way, run it again: rows
 aren't written again, so next month's files also only write what changed. An album is filed under
 Live or Compilations when most of its pressings say so. Discogs' number after an artist's name, as in "Adele (3)", is
 left out; the Discogs id tells artists apart (#353).
+
+**Artists' bios (#355).** Discogs writes links as codes: `[a46481]` is John Lennon. The import looks the ids up in the
+artists and masters files, and in the **labels** file if it's in the same folder (`discogs_YYYYMM01_labels.xml.gz`, under
+100 MB; optional), and stores plain text. An id it can't name becomes "another artist", "a label", "an album" or "a
+record". Bios from the
+API, and those stored before this, use the names the database has. Importing again gives them their full names, so do that soon
+after deploying this. Keep the labels file in the folder every time: an import without it says so, and turns label names
+back into "a label".
 
 Discogs limits dump downloads. After HTTP 429, wait as long as its `Retry-After` header says, and
 fetch one file at a time. Run one importer at a time, separately from the worker, and take a backup before a

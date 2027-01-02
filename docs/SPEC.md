@@ -124,7 +124,7 @@ One page: a search box, with filters you can show or hide (#256, #276; layouts i
 
 ### Artist page
 
-1. Shows photo, genres, origin, and a short bio with "Read full bio." Only shops can be followed, not artists.
+1. Shows photo, genres, origin, and a short bio with "Read full bio." The bio is plain text: names, not Discogs' codes like `[a46481]`; an id nobody can name reads "another artist", "a label", "an album" or "a record" (#355). Only shops can be followed, not artists.
 2. Discography is grouped Studio / Live / Compilations, oldest first. Each album shows a "N nearby" or "Not nearby" badge.
 
 ### Album page

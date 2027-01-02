@@ -176,6 +176,9 @@ class Album(Base):
     title: Mapped[str] = mapped_column(String(255), index=True)
     # What people call it when Discogs doesn't: "Led Zeppelin IV" for "Untitled" (#353). Only for Search.
     other_names: Mapped[str | None] = mapped_column(String(255))
+    # Its page on Apple Music, when scripts/find_apple_music.py was sure; else the button searches (#351).
+    apple_music_url: Mapped[str | None] = mapped_column(String(300))
+    apple_music_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
     year: Mapped[int | None] = mapped_column(Integer, index=True)
     cover_url: Mapped[str | None] = mapped_column(String(500))
     cover_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)

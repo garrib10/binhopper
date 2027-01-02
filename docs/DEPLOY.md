@@ -552,6 +552,8 @@ run import_discogs_dump --sample                         # the 30-release CC0 sa
 # About 450 well-known albums from the monthly dumps (CATALOG.md, #344); safe to re-run
 run import_discogs_dump --path /path/to/monthly-dumps --albums ../data/catalog/well-known-albums.csv \
   --lps-only --no-bootlegs --countries "US, Canada, UK, Europe"
+# Then their Apple Music links, once (#351)
+run find_apple_music
 ```
 
 Record Store Day is loaded once a year the same way: [DROP_DAY.md](DROP_DAY.md).

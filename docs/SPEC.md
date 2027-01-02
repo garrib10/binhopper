@@ -133,7 +133,7 @@ One page: a search box, with filters you can show or hide (#256, #276; layouts i
 2. "Find in stores" shows the count within the user's radius and the lowest price.
 3. Tracklist is split by side (A1, A2… B1…) when the catalog provides vinyl positions.
 4. Pressings tab lists every vinyl release of the album. Exclusive variants carry a "Retailer exclusive" or "Artist store exclusive" badge.
-5. Listen links open the album in Spotify or Apple Music.
+5. Listen links: Apple Music opens the album when its page there is known for certain, and a search otherwise. Spotify opens a search, because its terms don't allow storing its links (#351).
 
 ### Wishlist
 
@@ -309,7 +309,7 @@ Thirty-three tables cover v1 to v1.3 in MySQL 8: the twenty-two below, and eleve
 | drop\_shops | id, drop\_day\_id, store\_id, doors, expects (release ids; null: hasn't said) | drop\_days, stores |
 | drop\_picks | id, user\_id, release\_id, created\_at | users, drop\_releases |
 | barcode\_misses | code, checked\_at (Discogs had nothing; kept 24 hours) | — |
-| albums (Discogs "master") | id, discogs\_master\_id, artist\_id, title, other\_names (only for Search, #353), year, cover\_url, tracklist (JSON with side positions) | artists, pressings |
+| albums (Discogs "master") | id, discogs\_master\_id, artist\_id, title, other\_names (only for Search, #353), apple\_music\_url, apple\_music\_checked\_at (#351), year, cover\_url, tracklist (JSON with side positions) | artists, pressings |
 | pressings (Discogs "release") | id, discogs\_release\_id, album\_id, label, catalog\_no, barcode, barcode\_digits, format, variant\_note, exclusive\_to | albums, stock\_listings |
 | stores | shop\_key (unique), osm\_id (nullable, unique), active, verified\_at, id, name, address, lat, lng, phone, website, hours, discogs\_seller\_name, source | stock\_listings, stock\_reports |
 | stock\_listings | id, store\_id, pressing\_id, price, condition, quantity, source, last\_synced\_at, last\_verified\_at, first\_seen\_at | stores, pressings |
@@ -336,7 +336,7 @@ Launch data comes from Discogs (catalog and shop inventory), a places API (shop 
 | Places API (Google Places or similar) | Shop names, addresses, coordinates, hours | Search "record store" in the area being mapped, review results by hand | Pricing and terms per provider; store only what terms allow |
 | User stock reports | "On the shelf" / "missing" / "different price"; "I saw it here" at a shop with no online inventory | Report screen on store and stock pages (signed in) | One report per user per listing per day, and at most 30 reports per user per hour. "Different price" updates manual and user-reported listings, never Discogs listings. "I saw it here" asks for the pressing, new or used, and the sticker price, and becomes a user-reported listing |
 | Online sellers | Fallback links | Deep links to a search on the seller's site (artist store, retailer, eBay, Amazon) | No stock data or scraping; affiliate links later |
-| Spotify / Apple Music | Listen links | Album search link or ID match | Link out only |
+| Spotify / Apple Music | Listen links | Spotify: search link. Apple Music: the album's page, looked up once by a script (#351), or a search link | Link out only; no covers, previews or other data kept |
 
 **Refresh rules**
 

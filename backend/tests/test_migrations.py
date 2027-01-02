@@ -103,3 +103,17 @@ def test_bios_migration_replaces_discogs_codes(tmp_path, monkeypatch):  # #355
     with engine.connect() as conn:
         assert dict(conn.execute(text("SELECT id, bio FROM artists")).all()) == {
             1: "With Artist 2 and another artist", 2: None, 3: bios[3], 4: "On Second by Tool" + "x" * 40000}
+
+
+def test_apple_music_migration_can_be_tried_again(tmp_path, monkeypatch):  # #351
+    from sqlalchemy import text
+    url = f"sqlite:///{tmp_path / 'legacy.db'}"
+    monkeypatch.setattr(settings, 'database_url', url)
+    cfg = Config(str(BACKEND / 'alembic.ini'))
+    cfg.set_main_option('script_location', str(BACKEND / 'migrations'))
+    command.upgrade(cfg, 'c35501')
+    engine = create_engine(url)
+    with engine.begin() as conn:  # it stopped after the first column
+        conn.execute(text('ALTER TABLE albums ADD COLUMN apple_music_url VARCHAR(300)'))
+    command.upgrade(cfg, 'head')
+    assert {'apple_music_url', 'apple_music_checked_at'} <= {c['name'] for c in inspect(engine).get_columns('albums')}

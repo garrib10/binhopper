@@ -320,6 +320,8 @@ def sync(s, model, key, wanted):
         if identifier in existing:
             row = existing[identifier]
             new = {name: value for name, value in fields.items() if getattr(row, name) != value}  # only what changed
+            if model is Album and new.keys() & {"title", "artist_id", "year", "other_names"}:
+                new |= {"apple_music_url": None, "apple_music_checked_at": None}  # look it up again (#351)
             if new:
                 changed.setdefault(tuple(sorted(new)), []).append({"id": row.id, **new})
     for rows in changed.values():
@@ -388,13 +390,14 @@ class Importer:
             genres[identifier] = [tuple(tag) for tag in tags]
         self.add_artists(dict(fields["artist"] for fields in albums.values()))
         wanted = {identifier: dict(artist_id=self.artists[fields["artist"][0]], title=fields["title"],
-                                   year=fields["year"], tracklist=fields["tracklist"], api_fetched_at=None,
+                                   tracklist=fields["tracklist"], api_fetched_at=None,
+                                   **({"year": fields["year"]} if fields["year"] else {}),  # keep one a later pressing gave
                                    **({"release_type": fields["kind"]} if identifier < 0 and fields["kind"] else {}),
                                    **({"other_names": self.other_names(identifier, fields)} if self.common_names else {}))
                   for identifier, fields in albums.items()}
         ids, old = sync(self.s, Album, "discogs_master_id", wanted)
         for identifier, fields in wanted.items():
-            self.albums[identifier] = [ids[identifier], bool(fields["tracklist"]), bool(fields["year"]), 0, 0, 0]
+            self.albums[identifier] = [ids[identifier], bool(fields["tracklist"]), "year" in fields, 0, 0, 0]
             self.count_type(identifier, albums[identifier]["kind"])
         self.set_genres({ids[k]: genres[k] for k in wanted}, {ids[k] for k in old})
         self.counts["masters"] += len(wanted)
@@ -445,7 +448,7 @@ class Importer:
             new["year"] = year
         self.count_type(identifier, release_type(node))
         if new:
-            self.s.execute(update(Album).where(Album.id == known[0]).values(**new))
+            sync(self.s, Album, "discogs_master_id", {identifier: new})
             known[1:3] = known[1] or "tracklist" in new, known[2] or "year" in new
 
     def count_type(self, identifier, kind):

@@ -7,6 +7,7 @@ export interface AlbumSummary {
 }
 export interface AlbumDetail extends AlbumSummary {
   genres: string[]; tracklist: { position: string; title: string }[]; release_type: string;
+  apple_music_url?: string | null;  // its page there, when we have it (#351)
   pressings: { id: number; label: string | null; format: string; variant_note: string | null;
     exclusive_kind: 'artist' | 'retailer' | null; exclusive_to: string | null }[];
 }
